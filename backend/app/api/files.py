@@ -85,66 +85,83 @@ async def extract_text(
         except Exception as e:
             raise HTTPException(status_code=422, detail=f"Word extraction failed: {e}")
 
-    # ── Images — Gemini Vision, then Ollama fallback ──────────────
+    # ── Images — Free Gemini Vision chain, then OpenRouter free multimodal fallback ──
     elif mime in IMAGE_TYPES or ext in {"png", "jpg", "jpeg", "gif", "webp", "bmp"}:
         if settings.gemini_api_key:
-            try:
-                from google import genai
-                from google.genai import types
+            from google import genai
+            from google.genai import types
 
-                client = genai.Client(api_key=settings.gemini_api_key)
-                response = await client.aio.models.generate_content(
-                    model=settings.gemini_chat_model,
-                    contents=[
-                        types.Part.from_bytes(
-                            data=content,
-                            mime_type=mime or "image/png",
-                        ),
-                        "Describe this image in detail. If it contains text, code, "
-                        "diagrams, charts, or tables, transcribe and explain them fully.",
-                    ],
-                )
-                extracted = (response.text or "").strip()
-                file_type = "image"
-            except Exception as exc:
-                extracted = ""
-                logger.warning("Gemini image extraction failed: %s", exc)
+            client = genai.Client(api_key=settings.gemini_api_key)
+            vision_models = [settings.gemini_chat_model]
+            for fallback_model in ("gemini-3.5-flash-lite", "gemma-4-31b-it"):
+                if fallback_model not in vision_models:
+                    vision_models.append(fallback_model)
 
-        if not extracted:
+            for model_id in vision_models:
+                try:
+                    response = await client.aio.models.generate_content(
+                        model=model_id,
+                        contents=[
+                            types.Part.from_bytes(
+                                data=content,
+                                mime_type=mime or "image/png",
+                            ),
+                            "Describe this image in detail. If it contains text, code, "
+                            "diagrams, charts, or tables, transcribe and explain them fully.",
+                        ],
+                    )
+                    extracted = (response.text or "").strip()
+                    if extracted:
+                        file_type = "image"
+                        break
+                except Exception as exc:
+                    logger.warning("Gemini image extraction (%s) failed: %s", model_id, exc)
+
+        if not extracted and settings.openrouter_api_key:
             try:
-                from app.services.ollama_service import OLLAMA_BASE_URL
+                import httpx
+                from app.services.openai_compat_service import OPENROUTER_BASE_URL
 
                 b64_image = base64.b64encode(content).decode("utf-8")
-                payload = {
-                    "model": "gemma4:31b-cloud",
-                    "messages": [{
-                        "role": "user",
-                        "content": "Describe this image in detail. If it contains text, "
-                                   "code, diagrams, charts, or tables, transcribe and explain them fully.",
-                        "images": [b64_image],
-                    }],
-                    "stream": False,
-                    "options": {"temperature": 0.1},
-                }
-
-                def _ollama_extract() -> str:
-                    import httpx
-                    with httpx.Client(timeout=120.0) as client:
-                        resp = client.post(f"{OLLAMA_BASE_URL}/api/chat", json=payload)
-                        if resp.status_code != 200:
-                            raise RuntimeError(f"Ollama HTTP {resp.status_code}")
-                        return resp.json().get("message", {}).get("content", "")
-
-                extracted = await asyncio.to_thread(_ollama_extract)
-                file_type = "image"
+                data_url = f"data:{mime or 'image/png'};base64,{b64_image}"
+                async with httpx.AsyncClient(timeout=120.0) as client:
+                    resp = await client.post(
+                        f"{OPENROUTER_BASE_URL}/chat/completions",
+                        headers={
+                            "Authorization": f"Bearer {settings.openrouter_api_key}",
+                            "Content-Type": "application/json",
+                            "HTTP-Referer": "http://localhost:3000",
+                            "X-Title": "Intelligent Coding Agent",
+                        },
+                        json={
+                            "model": "meta/muse-ember-1.1:free",
+                            "messages": [{
+                                "role": "user",
+                                "content": [
+                                    {
+                                        "type": "text",
+                                        "text": "Describe this image in detail. If it contains text, "
+                                                "code, diagrams, charts, or tables, transcribe and explain them fully.",
+                                    },
+                                    {"type": "image_url", "image_url": {"url": data_url}},
+                                ],
+                            }],
+                            "temperature": 0.1,
+                        },
+                    )
+                    if resp.status_code == 200:
+                        choices = resp.json().get("choices") or []
+                        extracted = ((choices[0].get("message") or {}).get("content") or "").strip() if choices else ""
+                        if extracted:
+                            file_type = "image"
             except Exception as exc:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"Image analysis failed: {exc}",
-                )
+                logger.warning("OpenRouter image extraction failed: %s", exc)
 
         if not extracted:
-            extracted = "[No description generated]"
+            raise HTTPException(
+                status_code=422,
+                detail="Image analysis failed: configure GEMINI_API_KEY or OPENROUTER_API_KEY in backend/.env.",
+            )
 
     # ── Plain text / code ─────────────────────────────────────────
     elif mime in TEXT_TYPES or ext in {"txt", "md", "py", "js", "ts", "tsx", "jsx",

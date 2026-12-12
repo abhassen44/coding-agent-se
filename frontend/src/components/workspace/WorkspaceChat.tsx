@@ -67,17 +67,19 @@ interface WorkspaceChatProps {
 
 const PROVIDER_OPTIONS: Array<{ value: AgentProvider; label: string }> = [
     { value: 'auto', label: 'Auto' },
-    { value: 'gemini', label: 'Gemini' },
+    { value: 'gemini', label: 'Gemini 3.8 Flash (Free)' },
+    { value: 'gemini-hydrogen', label: 'Gemini 4 Hydrogen (Free)' },
+    { value: 'gemini-3.6-flash', label: 'Gemini 3.6 Flash (Free)' },
+    { value: 'gemini-flash-lite', label: 'Gemini 3.5 Flash-Lite (Free)' },
+    { value: 'gemma4', label: 'Gemma 4 31B (Gemini Free)' },
+    { value: 'gemma4-26b', label: 'Gemma 4 26B (Gemini Free)' },
+    { value: 'openrouter-free', label: 'OpenRouter Auto (Free)' },
+    { value: 'or-nemotron-ultra', label: 'Nemotron 3 Ultra (OpenRouter Free)' },
+    { value: 'or-nemotron-lightning', label: 'Nemotron 3.5 Lightning (OpenRouter Free)' },
+    { value: 'or-muse-ember', label: 'Muse Ember 1.1 (OpenRouter Free)' },
+    { value: 'groq-gpt-oss-120b', label: 'GPT-OSS 120B (Groq Free)' },
+    { value: 'groq-qwen3.8-27b', label: 'Qwen 3.8 27B (Groq Free)' },
     { value: 'qwen', label: 'Qwen 3.5 (Local)' },
-    { value: 'gemma4', label: 'Gemma 4 (Cloud)' },
-    { value: 'gpt-oss-cloud', label: 'GPT-OSS 120B (Cloud)' },
-    { value: 'minimax-cloud', label: 'MiniMax m2.5 (Cloud)' },
-    { value: 'deepseek-cloud', label: 'DeepSeek v4 Flash (Cloud)' },
-    { value: 'nemotron-cloud', label: 'Nemotron 3 Super (Cloud)' },
-    { value: 'hf-qwen-7b', label: 'HF Qwen 7B' },
-    { value: 'hf-qwen-35b', label: 'HF Qwen 35B' },
-    { value: 'hf-llama-8b', label: 'HF Llama 8B' },
-    { value: 'hf-llama-70b', label: 'HF Llama 70B' },
 ];
 
 export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({

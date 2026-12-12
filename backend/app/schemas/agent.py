@@ -16,13 +16,15 @@ class AgentRequest(BaseModel):
         description="Specific file paths to include as context. If None, agent auto-discovers key files.",
     )
     provider: Optional[Literal[
-        "auto", "gemini", "qwen", "gemma4",
-        "hf-qwen-7b", "hf-qwen-35b",
-        "hf-llama-8b", "hf-llama-70b",
-        "gpt-oss-cloud", "minimax-cloud", "deepseek-cloud", "nemotron-cloud"
+        "auto",
+        "gemini", "gemini-hydrogen", "gemini-3.6-flash", "gemini-flash-lite",
+        "gemma4", "gemma4-26b",
+        "openrouter-free", "or-nemotron-ultra", "or-nemotron-lightning", "or-muse-ember",
+        "groq-gpt-oss-120b", "groq-qwen3.8-27b",
+        "qwen",
     ]] = Field(
         default="auto",
-        description="Model selection: auto, gemini, qwen, gemma4, or hf-* HuggingFace models.",
+        description="Model selection: auto, Gemini/Gemma4 free models, OpenRouter/Groq free models, or local qwen.",
     )
 
 

@@ -24,10 +24,11 @@ class Settings(BaseSettings):
     
     # Gemini AI
     gemini_api_key: str = ""
-    gemini_chat_model: str = "gemini-3-flash-preview"
-    
-    # HuggingFace
-    hf_api_token: str = ""
+    gemini_chat_model: str = "gemini-3.8-flash"
+
+    # OpenRouter & Groq (Free Cloud APIs)
+    openrouter_api_key: str = ""
+    groq_api_key: str = ""
     
     github_token: str = ""
     # Vector DB
@@ -70,6 +71,7 @@ class Settings(BaseSettings):
     class Config:
         env_file = ".env"
         env_file_encoding = "utf-8"
+        extra = "ignore"
 
 
 @lru_cache

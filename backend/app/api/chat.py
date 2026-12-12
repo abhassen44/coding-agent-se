@@ -15,6 +15,7 @@ from app.schemas.chat import (
 )
 from app.services.gemini_service import get_gemini_service
 from app.services.ollama_service import get_ollama_service, is_ollama_provider
+from app.services.openai_compat_service import get_cloud_service, is_cloud_provider
 from app.services.rag_service import RAGService
 from app.core.database import get_db, async_session_maker
 from app.api.deps import get_current_user
@@ -64,7 +65,9 @@ def get_ai_service(provider: str = "gemini"):
     """Get the appropriate AI service based on provider."""
     if is_ollama_provider(provider):
         return get_ollama_service(provider)
-    return get_gemini_service()
+    if is_cloud_provider(provider):
+        return get_cloud_service(provider)
+    return get_gemini_service(provider)
 
 
 @router.post("/message", response_model=ChatResponse)
@@ -256,9 +259,9 @@ async def generate_code(
     current_user: User = Depends(get_current_user),
 ):
     """Generate code for a specific task."""
-    gemini = get_gemini_service()
+    ai_service = get_ai_service(request.provider or "gemini")
 
-    result = await gemini.generate_code(
+    result = await ai_service.generate_code(
         task=request.task,
         language=request.language,
         context=request.context,
@@ -273,9 +276,9 @@ async def explain_code(
     current_user: User = Depends(get_current_user),
 ):
     """Explain a piece of code."""
-    gemini = get_gemini_service()
+    ai_service = get_ai_service(request.provider or "gemini")
 
-    result = await gemini.explain_code(
+    result = await ai_service.explain_code(
         code=request.code,
         language=request.language,
     )
@@ -289,9 +292,9 @@ async def debug_code(
     current_user: User = Depends(get_current_user),
 ):
     """Debug code and suggest fixes."""
-    gemini = get_gemini_service()
+    ai_service = get_ai_service(request.provider or "gemini")
 
-    result = await gemini.debug_code(
+    result = await ai_service.debug_code(
         code=request.code,
         error=request.error,
         language=request.language,

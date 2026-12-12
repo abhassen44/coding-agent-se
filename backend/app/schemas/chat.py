@@ -18,7 +18,7 @@ class ChatRequest(BaseModel):
     history: Optional[List[ChatMessage]] = None
     repository_id: Optional[int] = None  # For RAG context injection
     context: Optional[str] = None  # Pre-fetched context
-    provider: Optional[str] = "gemini"  # "gemini" or "qwen"
+    provider: Optional[str] = "gemini"  # Gemini, OpenRouter, Groq, or local qwen
 
 
 class ChatResponse(BaseModel):
@@ -34,12 +34,14 @@ class CodeGenerateRequest(BaseModel):
     task: str
     language: str
     context: Optional[str] = None
+    provider: Optional[str] = "gemini"
 
 
 class CodeExplainRequest(BaseModel):
     """Schema for code explanation request."""
     code: str
     language: str
+    provider: Optional[str] = "gemini"
 
 
 class CodeDebugRequest(BaseModel):
@@ -47,6 +49,7 @@ class CodeDebugRequest(BaseModel):
     code: str
     error: str
     language: str
+    provider: Optional[str] = "gemini"
 
 
 class CodeResponse(BaseModel):

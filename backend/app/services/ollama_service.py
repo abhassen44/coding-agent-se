@@ -9,14 +9,9 @@ logger = logging.getLogger(__name__)
 
 OLLAMA_BASE_URL = get_settings().ollama_base_url
 
-# Map frontend provider keys to backend Ollama models
+# Map frontend provider keys to local free Ollama models
 MODEL_MAPPING = {
     "qwen": "qwen3.5:9b",
-    "gemma4": "gemma4:31b-cloud",
-    "gpt-oss-cloud": "gpt-oss:120b-cloud",
-    "minimax-cloud": "minimax-m2.5:cloud",
-    "deepseek-cloud": "deepseek-v4-flash:cloud",
-    "nemotron-cloud": "nemotron-3-super:cloud",
 }
 
 class OllamaService:

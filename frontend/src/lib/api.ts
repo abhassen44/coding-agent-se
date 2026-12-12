@@ -20,7 +20,7 @@ export interface ChatRequest {
     history?: ChatMessage[];
     repository_id?: number;  // For RAG context injection
     context?: string;        // Pre-fetched context
-    provider?: "gemini" | "qwen" | "gemma4" | "hf-qwen-7b" | "hf-qwen-35b" | "hf-llama-8b" | "hf-llama-70b" | "gpt-oss-cloud" | "minimax-cloud" | "deepseek-cloud" | "nemotron-cloud";
+    provider?: ChatProvider;
 }
 
 export interface ChatResponse {
@@ -114,7 +114,7 @@ class ApiClient {
 
         if (!response.ok) {
             const error = await response.json().catch(() => ({}));
-            throw new Error(error.detail || `API error: ${response.status}`);
+            throw new Error(formatApiErrorDetail(error.detail, `API error: ${response.status}`));
         }
 
         return response.json();
@@ -148,7 +148,7 @@ class ApiClient {
 
             if (!response.ok) {
                 const err = await response.json().catch(() => ({}));
-                throw new Error(err.detail || `API error: ${response.status}`);
+                throw new Error(formatApiErrorDetail(err.detail, `API error: ${response.status}`));
             }
 
             meta = {
@@ -349,7 +349,7 @@ class ApiClient {
 
                 if (!response.ok) {
                     const err = await response.json().catch(() => ({}));
-                    throw new Error(err.detail || `API error: ${response.status}`);
+                    throw new Error(formatApiErrorDetail(err.detail, `API error: ${response.status}`));
                 }
 
                 const reader = response.body?.getReader();
@@ -475,10 +475,35 @@ class ApiClient {
         });
         if (!response.ok) {
             const err = await response.json().catch(() => ({}));
-            throw new Error(err.detail || `Extraction failed: ${response.status}`);
+            throw new Error(formatApiErrorDetail(err.detail, `Extraction failed: ${response.status}`));
         }
         return response.json();
     }
+}
+
+export function formatApiErrorDetail(detail: unknown, fallback: string): string {
+    if (typeof detail === "string" && detail.trim()) {
+        return detail;
+    }
+    if (Array.isArray(detail)) {
+        const parts = detail
+            .map((item) => {
+                if (typeof item === "string") return item;
+                if (item && typeof item === "object") {
+                    const obj = item as { msg?: unknown; loc?: unknown };
+                    const msg = typeof obj.msg === "string" ? obj.msg : JSON.stringify(item);
+                    const loc = Array.isArray(obj.loc) ? obj.loc.join(".") : "";
+                    return loc ? `${loc}: ${msg}` : msg;
+                }
+                return String(item);
+            })
+            .filter(Boolean);
+        if (parts.length > 0) return parts.join("; ");
+    }
+    if (detail && typeof detail === "object") {
+        return JSON.stringify(detail);
+    }
+    return fallback;
 }
 
 export const apiClient = new ApiClient();
@@ -554,16 +579,28 @@ export interface AgentAction {
 export type AgentProvider =
     | "auto"
     | "gemini"
+    | "gemini-hydrogen"
+    | "gemini-3.6-flash"
+    | "gemini-flash-lite"
     | "qwen"
     | "gemma4"
-    | "hf-qwen-7b"
-    | "hf-qwen-35b"
-    | "hf-llama-8b"
-    | "hf-llama-70b"
-    | "gpt-oss-cloud"
-    | "minimax-cloud"
-    | "deepseek-cloud"
-    | "nemotron-cloud";
+    | "gemma4-26b"
+    | "openrouter-free"
+    | "or-nemotron-ultra"
+    | "or-nemotron-lightning"
+    | "or-muse-ember"
+    | "groq-gpt-oss-120b"
+    | "groq-qwen3.8-27b";
+
+
+
+
+
+
+
+
+
+export type ChatProvider = Exclude<AgentProvider, "auto">;
 
 export interface AgentRequest {
     workspace_id: number;

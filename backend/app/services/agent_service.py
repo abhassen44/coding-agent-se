@@ -113,12 +113,35 @@ You MUST follow this chain of thought for every request:
 
 
 # ── Helpers ──────────────────────────────────────────────────────
-def _clean_think_tags(text: str) -> str:
-    """Remove Qwen's <think>...</think> wrapper from responses."""
-    if not text:
-        return text
-    cleaned = re.sub(r'<think>.*?</think>', '', text, flags=re.DOTALL).strip()
-    return cleaned if cleaned else text
+def _extract_text_content(content: Any) -> str:
+    """Extract plain text from string or LangChain multimodal/thinking content blocks."""
+    if not content:
+        return ""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts: list[str] = []
+        for item in content:
+            if isinstance(item, str):
+                parts.append(item)
+            elif isinstance(item, dict):
+                # Skip internal reasoning blocks (e.g. Gemma 4 / Gemini thinking blocks)
+                if item.get("type") in ("thinking", "reasoning"):
+                    continue
+                text = item.get("text")
+                if isinstance(text, str):
+                    parts.append(text)
+        return "".join(parts)
+    return str(content)
+
+
+def _clean_think_tags(text: Any) -> str:
+    """Normalize LLM content to text and strip <think>...</think> wrappers."""
+    raw = _extract_text_content(text)
+    if not raw:
+        return ""
+    cleaned = re.sub(r'<think>.*?</think>', '', raw, flags=re.DOTALL).strip()
+    return cleaned if cleaned else raw.strip()
 
 
 # ── LangGraph State ──────────────────────────────────────────────
@@ -450,52 +473,30 @@ class AgentService:
     def _get_llm(self, provider: str = "auto", context_size: int = 0):
         """Get the appropriate LangChain LLM based on provider selection."""
         
-        # ── HuggingFace models (via Inference API) ───────────────────────────────
-        HF_MODELS = {
-            "hf-qwen-7b": (
-                "Qwen/Qwen2.5-7B-Instruct",
-                "Qwen 2.5 7B Instruct",
-            ),
-            "hf-qwen-35b": (
-                "Qwen/Qwen3.5-35B-A3B",
-                "Qwen 3.5 35B",
-            ),
-            "hf-llama-8b": (
-                "meta-llama/Llama-3.1-8B-Instruct",
-                "Llama 3.1 8B Instruct",
-            ),
-            "hf-llama-70b": (
-                "meta-llama/Llama-3.1-70B-Instruct",
-                "Llama 3.1 70B Instruct",
-            ),
-        }
-        
-        if provider in HF_MODELS:
-            model_id, display_name = HF_MODELS[provider]
+        from app.services.gemini_service import is_gemini_provider, get_gemini_langchain_model
+        from app.services.ollama_service import is_ollama_provider, get_ollama_langchain_model
+        from app.services.openai_compat_service import is_cloud_provider, get_cloud_langchain_model
+
+        # ── Explicit Gemini / Gemma 4 Free Tier selection ──
+        if is_gemini_provider(provider):
             try:
-                from langchain_huggingface import ChatHuggingFace, HuggingFaceEndpoint
-                from app.core.config import get_settings
-                settings = get_settings()
-                
-                logger.info(f"Agent using {display_name} via HuggingFace (context ~{context_size} tokens)")
-                llm = HuggingFaceEndpoint(
-                    repo_id=model_id,
-                    huggingfacehub_api_token=settings.hf_api_token,
-                    temperature=0.1,
-                    max_new_tokens=8192,
-                    task="text-generation",
-                )
-                return ChatHuggingFace(llm=llm), provider
+                return get_gemini_langchain_model(provider, context_size), provider
             except Exception as e:
-                logger.error(f"HuggingFace {display_name} failed: {e}")
-                raise RuntimeError(f"HuggingFace {display_name} unavailable: {e}")
-        
+                logger.error(f"Gemini ({provider}) unavailable: {e}")
+                raise RuntimeError(f"Gemini ({provider}) unavailable: {e}")
+
+        # ── OpenRouter / Groq Free Cloud selection ──
+        if is_cloud_provider(provider):
+            try:
+                return get_cloud_langchain_model(provider, context_size), provider
+            except Exception as e:
+                logger.error(f"Cloud provider ({provider}) unavailable: {e}")
+                raise RuntimeError(str(e))
+
         # ── Ollama Models (Local & Cloud) ──
         # Provide fallback logic: if auto and token count > 1500, use qwen
         effective_provider = "qwen" if (provider == "auto" and context_size > GEMINI_TOKEN_THRESHOLD) else provider
-        
-        from app.services.ollama_service import is_ollama_provider, get_ollama_langchain_model
-        
+
         if is_ollama_provider(effective_provider):
             if not self._ollama_reachable():
                 logger.warning(
@@ -511,15 +512,7 @@ class AgentService:
 
         # ── Gemini (fallback/default) ──
         try:
-            from langchain_google_genai import ChatGoogleGenerativeAI
-            api_key = os.getenv("GEMINI_API_KEY", "")
-            logger.info(f"Agent using Gemini (context ~{context_size} tokens)")
-            return ChatGoogleGenerativeAI(
-                model=os.getenv("GEMINI_CHAT_MODEL", "gemini-3-flash-preview"),
-                google_api_key=api_key,
-                temperature=0,
-                max_output_tokens=8192,
-            ), "gemini"
+            return get_gemini_langchain_model("gemini", context_size), "gemini"
         except Exception as e:
             logger.error(f"Gemini unavailable: {e}")
             raise RuntimeError("No LLM available")
@@ -690,15 +683,11 @@ class AgentService:
             error_str = str(e)
             logger.error(f"LangGraph agent error: {e}", exc_info=True)
             
-            # Detect HuggingFace payment / quota errors
-            if "402" in error_str or "Payment Required" in error_str or "depleted" in error_str.lower():
+            if "429" in error_str or "rate" in error_str.lower():
                 explanation = (
-                    "⚠️ **HuggingFace API credits depleted**\n\n"
-                    "Your monthly HuggingFace Inference API credits have run out.\n\n"
-                    "**Options:**\n"
-                    "- Switch to **Gemini** or **Qwen** (local) using the model selector above\n"
-                    "- Purchase more HuggingFace credits at [huggingface.co](https://huggingface.co/settings/billing)\n"
-                    "- Subscribe to HuggingFace PRO for 20x more usage"
+                    "⚠️ **Provider rate limit reached**\n\n"
+                    f"The selected model hit a rate or token-per-minute limit: {error_str}\n\n"
+                    "Try switching to another free Gemini, OpenRouter, or Groq model."
                 )
             else:
                 explanation = f"⚠️ **Agent error:** {error_str}"
@@ -824,10 +813,7 @@ class AgentService:
                     break
 
                 # Extract and clean text
-                full_content = response_msg.content or ""
-                if isinstance(full_content, list):
-                    full_content = "".join(str(c) for c in full_content)
-                full_content = _clean_think_tags(full_content)
+                full_content = _clean_think_tags(response_msg.content)
 
                 messages.append(response_msg)
                 
@@ -1007,11 +993,8 @@ class AgentService:
                     inside_summary_think = False
                     
                     async for chunk in llm.astream(summary_messages):
-                        if chunk.content:
-                            text = chunk.content
-                            if isinstance(text, list):
-                                text = "".join(str(t) for t in text)
-                            
+                        text = _extract_text_content(chunk.content)
+                        if text:
                             if "<think>" in text:
                                 inside_summary_think = True
                                 text = text.split("<think>")[0]
@@ -1072,8 +1055,8 @@ class AgentService:
             error_str = str(e)
             logger.error(f"Agent streaming error: {e}", exc_info=True)
 
-            if "402" in error_str or "Payment Required" in error_str or "depleted" in error_str.lower():
-                yield {"type": "error", "message": "HuggingFace API credits depleted. Switch to Gemini or Qwen."}
+            if "429" in error_str or "rate" in error_str.lower():
+                yield {"type": "error", "message": f"Rate limit reached on {model_name}. Switch to another free model or retry shortly."}
             else:
                 yield {"type": "error", "message": f"Agent error: {error_str}"}
 

@@ -76,4 +76,54 @@ describe("ChatInterface streaming", () => {
             expect(screen.getByText("fallback")).toBeInTheDocument();
         });
     });
+
+    it("lets users select free Gemini models and sends the chosen provider", async () => {
+        const streamSpy = vi
+            .spyOn(apiClient, "streamMessage")
+            .mockImplementation(async (_request, onChunk, onComplete, _onError, onStart) => {
+                onStart?.({ conversationId: 12, sessionId: "s3" });
+                onChunk("ok");
+                onComplete();
+                return { conversationId: 12, sessionId: "s3" };
+            });
+
+        render(<ChatInterface />);
+        const select = screen.getByRole("combobox", { name: /ai model/i });
+        fireEvent.change(select, { target: { value: "gemini-hydrogen" } });
+        fireEvent.change(screen.getByPlaceholderText("Ask me anything about code..."), {
+            target: { value: "test hydrogen" },
+        });
+        fireEvent.click(screen.getByRole("button", { name: /send message/i }));
+
+        await waitFor(() => {
+            expect(streamSpy).toHaveBeenCalledWith(
+                expect.objectContaining({ provider: "gemini-hydrogen" }),
+                expect.any(Function),
+                expect.any(Function),
+                expect.any(Function),
+                expect.any(Function)
+            );
+        });
+    });
+
+    it("includes OpenRouter and Groq free models and removes paid options", () => {
+        render(<ChatInterface />);
+        const select = screen.getByRole("combobox", { name: /ai model/i });
+        const values = Array.from(select.querySelectorAll("option")).map((o) => o.value);
+
+        expect(values).toEqual(
+            expect.arrayContaining([
+                "openrouter-free",
+                "or-nemotron-ultra",
+                "or-nemotron-lightning",
+                "or-muse-ember",
+                "groq-gpt-oss-120b",
+                "groq-qwen3.8-27b",
+            ])
+        );
+        expect(values).not.toContain("gpt-oss-cloud");
+        expect(values).not.toContain("minimax-cloud");
+        expect(values).not.toContain("deepseek-cloud");
+        expect(values).not.toContain("nemotron-cloud");
+    });
 });

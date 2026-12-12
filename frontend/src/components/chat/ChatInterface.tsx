@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import MessageBubble from "./MessageBubble";
-import { apiClient, ChatMessage as ApiChatMessage, ChatStreamMeta, ConversationMessage } from "@/lib/api";
+import { apiClient, ChatMessage as ApiChatMessage, ChatProvider, ChatStreamMeta, ConversationMessage } from "@/lib/api";
 
 interface Message {
     id: string;
@@ -53,7 +53,7 @@ export default function ChatInterface() {
     const [repositories, setRepositories] = useState<Repository[]>([]);
     const [selectedRepoId, setSelectedRepoId] = useState<number | null>(null);
     const [showRepoDropdown, setShowRepoDropdown] = useState(false);
-    const [provider, setProvider] = useState<"gemini" | "qwen" | "gemma4" | "gpt-oss-cloud" | "minimax-cloud" | "deepseek-cloud" | "nemotron-cloud">("gemini");
+    const [provider, setProvider] = useState<ChatProvider>("gemini");
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLTextAreaElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -419,24 +419,32 @@ export default function ChatInterface() {
                     <div className="relative">
                         <select
                             value={provider}
-                            onChange={(e) => setProvider(e.target.value as typeof provider)}
-                            className={`appearance-none cursor-pointer px-3 py-1.5 pr-7 rounded-lg text-xs font-medium transition-all duration-200 border focus:outline-none ${provider === "gemini"
+                            onChange={(e) => setProvider(e.target.value as ChatProvider)}
+                            className={`appearance-none cursor-pointer px-3 py-1.5 pr-7 rounded-lg text-xs font-medium transition-all duration-200 border focus:outline-none ${provider.startsWith("gemini")
                                     ? "bg-[#2EFF7B]/10 text-[#2EFF7B] border-[#2EFF7B]/30 hover:bg-[#2EFF7B]/20"
-                                    : provider === "gemma4"
+                                    : provider.startsWith("gemma4")
                                         ? "bg-blue-500/10 text-blue-400 border-blue-500/30 hover:bg-blue-500/20"
-                                        : provider.endsWith("-cloud")
-                                            ? "bg-orange-500/10 text-orange-400 border-orange-500/30 hover:bg-orange-500/20"
-                                            : "bg-purple-500/10 text-purple-400 border-purple-500/30 hover:bg-purple-500/20"
+                                        : provider === "openrouter-free" || provider.startsWith("or-")
+                                            ? "bg-cyan-500/10 text-cyan-400 border-cyan-500/30 hover:bg-cyan-500/20"
+                                            : provider.startsWith("groq-")
+                                                ? "bg-amber-500/10 text-amber-400 border-amber-500/30 hover:bg-amber-500/20"
+                                                : "bg-purple-500/10 text-purple-400 border-purple-500/30 hover:bg-purple-500/20"
                                 }`}
                             aria-label="AI model"
                         >
-                            <option value="gemini">✦ Gemini</option>
-                            <option value="gemma4">◆ Gemma 4 (Cloud)</option>
+                            <option value="gemini">✦ Gemini 3.8 Flash (Free)</option>
+                            <option value="gemini-hydrogen">✦ Gemini 4 Hydrogen (Free)</option>
+                            <option value="gemini-3.6-flash">✦ Gemini 3.6 Flash (Free)</option>
+                            <option value="gemini-flash-lite">✦ Gemini 3.5 Flash-Lite (Free)</option>
+                            <option value="gemma4">◆ Gemma 4 31B (Gemini Free)</option>
+                            <option value="gemma4-26b">◆ Gemma 4 26B (Gemini Free)</option>
+                            <option value="openrouter-free">☁ OpenRouter Auto (Free)</option>
+                            <option value="or-nemotron-ultra">☁ Nemotron 3 Ultra (OpenRouter Free)</option>
+                            <option value="or-nemotron-lightning">☁ Nemotron 3.5 Lightning (OpenRouter Free)</option>
+                            <option value="or-muse-ember">☁ Muse Ember 1.1 (OpenRouter Free)</option>
+                            <option value="groq-gpt-oss-120b">⚡ GPT-OSS 120B (Groq Free)</option>
+                            <option value="groq-qwen3.8-27b">⚡ Qwen 3.8 27B (Groq Free)</option>
                             <option value="qwen">■ Qwen 3.5 (Local)</option>
-                            <option value="gpt-oss-cloud">☁ GPT-OSS 120B (Cloud)</option>
-                            <option value="minimax-cloud">☁ MiniMax m2.5 (Cloud)</option>
-                            <option value="deepseek-cloud">☁ DeepSeek v4 Flash (Cloud)</option>
-                            <option value="nemotron-cloud">☁ Nemotron 3 Super (Cloud)</option>
                         </select>
                         <svg className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 w-3 h-3 text-[#5A7268]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />

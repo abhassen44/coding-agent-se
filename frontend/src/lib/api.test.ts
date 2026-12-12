@@ -1,5 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { apiClient } from "./api";
+import { apiClient, formatApiErrorDetail } from "./api";
+
+describe("formatApiErrorDetail", () => {
+    it("formats FastAPI 422 validation arrays without [object Object]", () => {
+        const msg = formatApiErrorDetail(
+            [{ loc: ["body", "provider"], msg: "Input should be 'gemini'" }],
+            "API error: 422"
+        );
+        expect(msg).toBe("body.provider: Input should be 'gemini'");
+        expect(msg).not.toContain("[object Object]");
+    });
+});
 
 describe("apiClient.streamMessage", () => {
     beforeEach(() => {
