@@ -1,6 +1,8 @@
-'use client';
+"use client";
 
-import React from 'react';
+import React from "react";
+import { FileSearch, Search } from "lucide-react";
+import { MonoBadge } from "@/components/ui";
 
 interface ChunkResult {
     id: number;
@@ -20,115 +22,42 @@ interface ContextPanelProps {
     onChunkClick?: (chunk: ChunkResult) => void;
 }
 
-function RelevanceBar({ score }: { score: number }) {
+function getScoreBadgeVariant(score: number): "emerald" | "amber" | "periwinkle" {
     const percentage = Math.round(score * 100);
-    const getColor = () => {
-        if (percentage >= 80) return 'var(--success-color, #22c55e)';
-        if (percentage >= 60) return 'var(--warning-color, #f59e0b)';
-        return 'var(--text-muted, #6b7280)';
-    };
-
-    return (
-        <div className="relevance-bar">
-            <div
-                className="relevance-fill"
-                style={{
-                    width: `${percentage}%`,
-                    background: getColor(),
-                }}
-            />
-            <span className="relevance-label">{percentage}%</span>
-            <style>{`
-        .relevance-bar {
-          position: relative;
-          width: 60px;
-          height: 6px;
-          background: var(--bg-tertiary, #374151);
-          border-radius: 3px;
-          overflow: hidden;
-        }
-        .relevance-fill {
-          height: 100%;
-          border-radius: 3px;
-          transition: width 0.3s ease;
-        }
-        .relevance-label {
-          position: absolute;
-          right: -30px;
-          top: -4px;
-          font-size: 10px;
-          color: var(--text-muted, #6b7280);
-        }
-      `}</style>
-        </div>
-    );
+    if (percentage >= 80) return "emerald";
+    if (percentage >= 60) return "amber";
+    return "periwinkle";
 }
 
 function ChunkCard({ chunk, onClick }: { chunk: ChunkResult; onClick?: () => void }) {
-    const truncatedContent = chunk.content.length > 200
-        ? chunk.content.substring(0, 200) + '...'
-        : chunk.content;
+    const scoreVariant = getScoreBadgeVariant(chunk.relevance_score);
 
     return (
-        <div className="chunk-card" onClick={onClick}>
-            <div className="chunk-header">
-                <span className="chunk-file" title={chunk.file_path}>
-                    {chunk.file_name || 'Unknown file'}
+        <button
+            type="button"
+            onClick={onClick}
+            className="w-full border border-[#323663] border-l-2 border-l-[#6366F1] bg-[#181C32] p-3.5 text-left transition-colors hover:bg-[#212645]"
+        >
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+                <span
+                    className="truncate font-mono text-xs font-semibold text-[#EEF1FA]"
+                    title={chunk.file_path || chunk.file_name}
+                >
+                    {chunk.file_name || chunk.file_path || `File #${chunk.file_id}`}
                 </span>
-                <RelevanceBar score={chunk.relevance_score} />
+                <MonoBadge variant={scoreVariant}>
+                    score: {chunk.relevance_score.toFixed(2)}
+                </MonoBadge>
             </div>
-            <div className="chunk-lines">
-                Lines {chunk.start_line} - {chunk.end_line}
+
+            <div className="mb-2 font-mono text-[10px] uppercase tracking-wider text-[#93C5FD]">
+                LINES {chunk.start_line}–{chunk.end_line}
             </div>
-            <pre className="chunk-content">
-                <code>{truncatedContent}</code>
+
+            <pre className="max-h-24 overflow-hidden border border-[#1F2233] bg-[#090B12] p-2.5 font-mono text-[11px] leading-relaxed text-[#9BA3BC] whitespace-pre-wrap break-words">
+                {chunk.content}
             </pre>
-            <style>{`
-        .chunk-card {
-          background: var(--bg-secondary, #1f2937);
-          border: 1px solid var(--border-color, #374151);
-          border-radius: 8px;
-          padding: 12px;
-          cursor: pointer;
-          transition: all 0.2s ease;
-        }
-        .chunk-card:hover {
-          border-color: var(--primary-color, #6366f1);
-          transform: translateY(-1px);
-        }
-        .chunk-header {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          margin-bottom: 8px;
-        }
-        .chunk-file {
-          font-weight: 600;
-          color: var(--primary-color, #6366f1);
-          font-size: 13px;
-          max-width: 150px;
-          overflow: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-        }
-        .chunk-lines {
-          font-size: 11px;
-          color: var(--text-muted, #6b7280);
-          margin-bottom: 8px;
-        }
-        .chunk-content {
-          margin: 0;
-          padding: 8px;
-          background: var(--bg-code, #0d1117);
-          border-radius: 4px;
-          font-size: 11px;
-          color: var(--text-secondary, #9ca3af);
-          max-height: 100px;
-          overflow: hidden;
-          font-family: 'Fira Code', 'JetBrains Mono', monospace;
-        }
-      `}</style>
-        </div>
+        </button>
     );
 }
 
@@ -139,28 +68,33 @@ export default function ContextPanel({
     onChunkClick,
 }: ContextPanelProps) {
     return (
-        <div className="context-panel">
-            <div className="context-header">
-                <span className="context-title">🔍 Related Code</span>
-                {chunks.length > 0 && (
-                    <span className="context-count">{chunks.length} results</span>
-                )}
+        <div className="flex h-full flex-col bg-[#131629] text-[#EEF1FA]">
+            <div className="flex items-center justify-between border-b border-[#323663] bg-[#0E1019] px-4 py-3">
+                <span className="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#EEF1FA]">
+                    <Search className="h-3.5 w-3.5 text-[#34D399]" />
+                    RELATED CHUNKS
+                </span>
+                {chunks.length > 0 ? (
+                    <MonoBadge variant="indigo">{chunks.length} HITS</MonoBadge>
+                ) : null}
             </div>
 
-            {query && (
-                <div className="context-query">
-                    Query: <span className="query-text">{query}</span>
+            {query ? (
+                <div className="border-b border-[#323663] bg-[#181C32] px-4 py-2 font-mono text-[11px] text-[#9BA3BC]">
+                    QUERY: <span className="text-[#93C5FD]">&ldquo;{query}&rdquo;</span>
                 </div>
-            )}
+            ) : null}
 
-            <div className="context-content">
+            <div className="flex-1 overflow-y-auto p-3">
                 {isLoading ? (
-                    <div className="context-loading">
-                        <div className="loading-spinner" />
-                        <span>Searching...</span>
+                    <div className="flex h-full flex-col items-center justify-center gap-3 py-12">
+                        <div className="h-6 w-6 animate-spin border-2 border-[#323663] border-t-[#6366F1]" />
+                        <span className="font-mono text-xs uppercase tracking-wider text-[#9BA3BC]">
+                            SEARCHING PGVECTOR...
+                        </span>
                     </div>
                 ) : chunks.length > 0 ? (
-                    <div className="chunks-list">
+                    <div className="space-y-3">
                         {chunks.map((chunk) => (
                             <ChunkCard
                                 key={chunk.id}
@@ -170,114 +104,18 @@ export default function ContextPanel({
                         ))}
                     </div>
                 ) : (
-                    <div className="context-empty">
-                        <span className="empty-icon">📭</span>
-                        <span className="empty-text">
+                    <div className="flex h-full flex-col items-center justify-center gap-3 px-4 py-12 text-center">
+                        <div className="flex h-10 w-10 items-center justify-center border border-[#323663] bg-[#090B12] text-[#666F8D]">
+                            <FileSearch className="h-5 w-5" />
+                        </div>
+                        <span className="font-mono text-xs text-[#9BA3BC]">
                             {query
-                                ? 'No matching code found'
-                                : 'Enter a query to find related code'}
+                                ? "No matching code chunks found."
+                                : "Run a semantic query to retrieve vector chunks."}
                         </span>
                     </div>
                 )}
             </div>
-
-            <style>{`
-        .context-panel {
-          height: 100%;
-          display: flex;
-          flex-direction: column;
-          background: var(--bg-secondary, #1a1a2e);
-          border-left: 1px solid var(--border-color, #2d2d44);
-        }
-        
-        .context-header {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          padding: 12px 16px;
-          border-bottom: 1px solid var(--border-color, #2d2d44);
-        }
-        
-        .context-title {
-          font-weight: 600;
-          color: var(--text-primary, #fff);
-          font-size: 14px;
-        }
-        
-        .context-count {
-          font-size: 12px;
-          color: var(--text-muted, #6b7280);
-          background: var(--bg-tertiary, #374151);
-          padding: 2px 8px;
-          border-radius: 10px;
-        }
-        
-        .context-query {
-          padding: 8px 16px;
-          background: var(--bg-tertiary, #111827);
-          font-size: 12px;
-          color: var(--text-muted, #6b7280);
-        }
-        
-        .query-text {
-          color: var(--text-primary, #fff);
-          font-style: italic;
-        }
-        
-        .context-content {
-          flex: 1;
-          overflow-y: auto;
-          padding: 12px;
-        }
-        
-        .chunks-list {
-          display: flex;
-          flex-direction: column;
-          gap: 12px;
-        }
-        
-        .context-loading {
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          justify-content: center;
-          height: 100%;
-          gap: 12px;
-          color: var(--text-muted, #6b7280);
-        }
-        
-        .loading-spinner {
-          width: 24px;
-          height: 24px;
-          border: 3px solid var(--border-color, #374151);
-          border-top-color: var(--primary-color, #6366f1);
-          border-radius: 50%;
-          animation: spin 1s linear infinite;
-        }
-        
-        @keyframes spin {
-          to { transform: rotate(360deg); }
-        }
-        
-        .context-empty {
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          justify-content: center;
-          height: 100%;
-          gap: 8px;
-          color: var(--text-muted, #6b7280);
-          text-align: center;
-        }
-        
-        .empty-icon {
-          font-size: 32px;
-        }
-        
-        .empty-text {
-          font-size: 13px;
-        }
-      `}</style>
         </div>
     );
 }

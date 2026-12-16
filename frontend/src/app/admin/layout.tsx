@@ -3,14 +3,15 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { BarChart3, ChevronLeft, ClipboardList, Shield, Users } from "lucide-react";
+import { BarChart3, ChevronLeft, ClipboardList, Users } from "lucide-react";
+import { BrandMark, MonoBadge } from "@/components/ui";
 import { getJwtPayload, isTokenExpired, useAuthToken } from "@/lib/auth";
 import { apiClient } from "@/lib/api";
 
 const NAV_ITEMS = [
-    { href: "/admin/users", label: "Users", icon: Users },
-    { href: "/admin/stats", label: "Stats", icon: BarChart3 },
-    { href: "/admin/logs", label: "Logs", icon: ClipboardList },
+    { href: "/admin/users", label: "Users", num: "01", icon: Users },
+    { href: "/admin/stats", label: "System Telemetry", num: "02", icon: BarChart3 },
+    { href: "/admin/logs", label: "Audit Logs", num: "03", icon: ClipboardList },
 ];
 
 type AccessState = "loading" | "authorized" | "unauthorized" | "forbidden";
@@ -72,63 +73,82 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
     if (accessState !== "authorized") {
         return (
-            <div className="flex min-h-screen items-center justify-center bg-[color:var(--bg-primary)]">
+            <div className="flex min-h-screen items-center justify-center bg-[#07080D]">
                 <div className="flex flex-col items-center gap-3">
-                    <div className="h-8 w-8 animate-spin rounded-full border-2 border-[color:var(--accent-primary)] border-t-transparent" />
-                    <span className="text-sm text-[color:var(--text-muted)]">Loading admin area</span>
+                    <div className="h-8 w-8 animate-spin border-2 border-[#323663] border-t-[#6366F1]" />
+                    <span className="font-mono text-xs uppercase tracking-[0.14em] text-[#9BA3BC]">
+                        VERIFYING ADMIN RBAC...
+                    </span>
                 </div>
             </div>
         );
     }
 
     return (
-        <div className="flex min-h-screen bg-[color:var(--bg-primary)]">
-            <aside className="flex w-64 shrink-0 flex-col border-r border-[color:var(--border-color)] bg-[color:var(--bg-surface)]">
-                <div className="border-b border-[color:var(--border-color)] px-5 py-6">
-                    <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-[color:var(--accent-primary)]/30 bg-[color:var(--accent-primary)]/10 text-[color:var(--accent-primary)]">
-                            <Shield className="h-5 w-5" />
+        <div className="flex min-h-screen bg-[#07080D] text-[#EEF1FA]">
+            <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col justify-between border-r border-[#1F2233] bg-[#0E1019]">
+                <div>
+                    <div className="border-b border-[#1F2233] p-5">
+                        <BrandMark label="ICA // ADMIN" />
+                        <div className="mt-3 mb-4 font-mono text-[10px] uppercase tracking-[0.14em] text-[#9BA3BC]">
+                            ICA ADMIN // CONTROL PANEL
                         </div>
-                        <div>
-                            <div className="text-sm font-semibold tracking-wide text-[color:var(--text-primary)]">ICA Admin</div>
-                            <div className="text-xs uppercase tracking-[0.2em] text-[color:var(--text-muted)]">Control Panel</div>
-                        </div>
+                        <Link
+                            href="/dashboard"
+                            className="inline-flex items-center gap-1.5 font-mono text-xs text-[#93C5FD] transition-colors hover:text-[#EEF1FA]"
+                        >
+                            <ChevronLeft className="h-3.5 w-3.5" />
+                            Back to App
+                        </Link>
                     </div>
+
+                    <nav aria-label="Admin Navigation" className="flex flex-col divide-y divide-[#1F2233] border-b border-[#1F2233]">
+                        {NAV_ITEMS.map((item) => {
+                            const Icon = item.icon;
+                            const active = pathname.startsWith(item.href);
+                            return (
+                                <Link
+                                    key={item.href}
+                                    href={item.href}
+                                    className={`flex items-center justify-between border-l-2 px-5 py-3.5 text-sm transition-colors ${
+                                        active
+                                            ? "border-l-[#6366F1] bg-[#181C32] font-medium text-[#EEF1FA]"
+                                            : "border-l-transparent text-[#9BA3BC] hover:bg-[#141538]/60 hover:text-[#EEF1FA]"
+                                    }`}
+                                >
+                                    <span className="flex items-center gap-2.5">
+                                        <Icon
+                                            className={`h-4 w-4 ${
+                                                active ? "text-[#6366F1]" : "text-[#666F8D]"
+                                            }`}
+                                        />
+                                        <span>{item.label}</span>
+                                    </span>
+                                    <span
+                                        className={`font-mono text-[10px] ${
+                                            active ? "text-[#93C5FD]" : "text-[#666F8D]"
+                                        }`}
+                                    >
+                                        {item.num}
+                                    </span>
+                                </Link>
+                            );
+                        })}
+                    </nav>
                 </div>
 
-                <nav className="flex-1 space-y-1 px-3 py-4">
-                    {NAV_ITEMS.map((item) => {
-                        const Icon = item.icon;
-                        const active = pathname.startsWith(item.href);
-                        return (
-                            <Link
-                                key={item.href}
-                                href={item.href}
-                                className={`flex items-center gap-3 rounded-2xl px-3 py-2.5 text-sm transition-colors ${
-                                    active
-                                        ? "border border-[color:var(--accent-primary)]/30 bg-[color:var(--accent-primary)]/10 text-[color:var(--accent-primary)]"
-                                        : "text-[color:var(--text-secondary)] hover:bg-[color:var(--bg-elevated)] hover:text-[color:var(--text-primary)]"
-                                }`}
-                            >
-                                <Icon className="h-4 w-4" />
-                                {item.label}
-                            </Link>
-                        );
-                    })}
-                </nav>
-
-                <div className="border-t border-[color:var(--border-color)] px-5 py-4">
-                    <Link
-                        href="/dashboard"
-                        className="inline-flex items-center gap-2 text-xs text-[color:var(--text-muted)] transition-colors hover:text-[color:var(--text-secondary)]"
-                    >
-                        <ChevronLeft className="h-3.5 w-3.5" />
-                        Back to app
-                    </Link>
+                <div className="border-t border-[#1F2233] bg-[#07080D] p-4">
+                    <MonoBadge variant="emerald" pulseDot className="w-full justify-center py-1">
+                        ADMIN RBAC VERIFIED
+                    </MonoBadge>
                 </div>
             </aside>
 
-            <main className="flex-1 overflow-auto">{children}</main>
+            <main className="min-w-0 flex-1 overflow-auto bg-[#07080D]">
+                <div className="mx-auto min-h-screen max-w-[1280px] border-x border-[#1F2233]">
+                    {children}
+                </div>
+            </main>
         </div>
     );
 }

@@ -9,24 +9,100 @@ import { CodeEditor } from '@/components/workspace/CodeEditor';
 import { WorkspaceTerminal } from '@/components/workspace/Terminal';
 import { WorkspaceChat } from '@/components/workspace/WorkspaceChat';
 import { LivePreview } from '@/components/workspace/LivePreview';
-import { 
-    Play, 
-    Square, 
-    Trash2, 
-    Loader2, 
-    FolderGit2, 
+import {
+    Play,
+    Square,
+    Trash2,
+    Loader2,
     AlertCircle,
     ArrowLeft,
     Terminal as TerminalIcon,
     PanelBottomClose,
     PanelBottomOpen,
+    PanelLeftClose,
+    PanelLeftOpen,
     Check,
     RefreshCw,
     Sparkles,
     PanelRightClose,
     PanelRightOpen,
-    ExternalLink
+    ExternalLink,
+    X
 } from 'lucide-react';
+import { BrandMark, MonoBadge, MonoBadgeVariant, SpectralDivider } from '@/components/ui';
+
+type ResizeTarget = 'explorer' | 'preview' | 'ai' | 'terminal';
+
+const DEFAULT_EXPLORER_WIDTH = 224;
+const DEFAULT_PREVIEW_WIDTH = 450;
+const DEFAULT_AI_WIDTH = 340;
+const DEFAULT_TERMINAL_HEIGHT = 240;
+const MIN_EDITOR_WIDTH = 240;
+const MIN_EDITOR_HEIGHT = 160;
+
+function ResizeHandle({
+    orientation,
+    active,
+    onMouseDown,
+    onDoubleClick,
+    label,
+    className = '',
+}: {
+    orientation: 'vertical' | 'horizontal';
+    active: boolean;
+    onMouseDown: (e: React.MouseEvent) => void;
+    onDoubleClick: () => void;
+    label: string;
+    className?: string;
+}) {
+    if (orientation === 'vertical') {
+        return (
+            <div
+                role="separator"
+                aria-orientation="vertical"
+                aria-label={label}
+                title="Drag to resize · Double-click to reset"
+                onMouseDown={onMouseDown}
+                onDoubleClick={onDoubleClick}
+                className={`group relative z-20 -mx-1 hidden h-full w-2 shrink-0 cursor-ew-resize select-none items-center justify-center sm:flex ${className}`}
+            >
+                <span
+                    className={`pointer-events-none absolute inset-y-0 left-1/2 w-[2px] -translate-x-1/2 transition-colors ${
+                        active ? 'bg-[#6366F1]' : 'bg-transparent group-hover:bg-[#6366F1]/80'
+                    }`}
+                />
+                <span
+                    className={`pointer-events-none relative h-8 w-[3px] transition-colors ${
+                        active ? 'bg-[#6366F1]' : 'bg-[#323663]/70 group-hover:bg-[#6366F1]'
+                    }`}
+                />
+            </div>
+        );
+    }
+
+    return (
+        <div
+            role="separator"
+            aria-orientation="horizontal"
+            aria-label={label}
+            title="Drag to resize · Double-click to reset"
+            onMouseDown={onMouseDown}
+            onDoubleClick={onDoubleClick}
+            className={`group relative z-20 -my-1 flex h-2 w-full shrink-0 cursor-ns-resize select-none items-center justify-center ${className}`}
+        >
+            <span
+                className={`pointer-events-none absolute inset-x-0 top-1/2 h-[2px] -translate-y-1/2 transition-colors ${
+                    active ? 'bg-[#6366F1]' : 'bg-transparent group-hover:bg-[#6366F1]/80'
+                }`}
+            />
+            <span
+                className={`pointer-events-none relative h-[3px] w-10 transition-colors ${
+                    active ? 'bg-[#6366F1]' : 'bg-[#323663]/70 group-hover:bg-[#6366F1]'
+                }`}
+            />
+        </div>
+    );
+}
 
 interface OpenFile {
     path: string;
@@ -60,117 +136,195 @@ export default function WorkspacePage() {
     const openFilesRef = useRef(openFiles);
     openFilesRef.current = openFiles;
 
+    // Panel visibility & layout sizing state
+    const [showExplorer, setShowExplorer] = useState(true);
+    const [explorerWidth, setExplorerWidth] = useState(DEFAULT_EXPLORER_WIDTH);
     const [showTerminal, setShowTerminal] = useState(false);
-
-    // AI panel state
     const [showAI, setShowAI] = useState(false);
-
-    // Preview state
     const [showPreview, setShowPreview] = useState(false);
-    const [previewWidth, setPreviewWidth] = useState(450);
-    const isPreviewDraggingRef = useRef(false);
-    const previewDragStartXRef = useRef(0);
-    const previewDragStartWidthRef = useRef(0);
+    const [previewWidth, setPreviewWidth] = useState(DEFAULT_PREVIEW_WIDTH);
+    const [terminalHeight, setTerminalHeight] = useState(DEFAULT_TERMINAL_HEIGHT);
+    const [aiPanelWidth, setAiPanelWidth] = useState(DEFAULT_AI_WIDTH);
+    const [activeResize, setActiveResize] = useState<ResizeTarget | null>(null);
+    const [actionError, setActionError] = useState<string | null>(null);
 
     // Save toast state
     const [showSaveToast, setShowSaveToast] = useState(false);
 
-    // Terminal resize state
-    const [terminalHeight, setTerminalHeight] = useState(256); // default ~16rem
-    const isDraggingRef = useRef(false);
-    const dragStartYRef = useRef(0);
-    const dragStartHeightRef = useRef(0);
+    // Layout measurement refs for iframe-safe & viewport-bounded resizing
+    const ideBodyRef = useRef<HTMLDivElement>(null);
+    const ideRowRef = useRef<HTMLDivElement>(null);
+    const dragCleanupRef = useRef<(() => void) | null>(null);
+    const panelSizesRef = useRef({
+        explorerWidth,
+        previewWidth,
+        aiPanelWidth,
+        terminalHeight,
+        showExplorer,
+        showPreview,
+        showAI,
+        showTerminal,
+    });
+    panelSizesRef.current = {
+        explorerWidth,
+        previewWidth,
+        aiPanelWidth,
+        terminalHeight,
+        showExplorer,
+        showPreview,
+        showAI,
+        showTerminal,
+    };
 
-    // AI panel horizontal resize state
-    const [aiPanelWidth, setAiPanelWidth] = useState(320); // default w-80 = 320px
-    const isAiDraggingRef = useRef(false);
-    const aiDragStartXRef = useRef(0);
-    const aiDragStartWidthRef = useRef(0);
+    // Keep panel widths/heights bounded inside container when resizing window or toggling panes
+    const clampPanelsToContainer = useCallback(() => {
+        const rowWidth = ideRowRef.current?.clientWidth ?? 0;
+        const bodyHeight = ideBodyRef.current?.clientHeight ?? 0;
+        const s = panelSizesRef.current;
 
-    // Drag-to-resize handlers
-    const handleDragStart = useCallback((e: React.MouseEvent) => {
+        if (rowWidth >= 640) {
+            let nextExplorer = s.explorerWidth;
+            let nextPreview = s.previewWidth;
+            let nextAI = s.aiPanelWidth;
+
+            const activeTotal =
+                (s.showExplorer ? nextExplorer : 0) +
+                (s.showPreview ? nextPreview : 0) +
+                (s.showAI ? nextAI : 0);
+            const maxAllowedTotal = Math.max(0, rowWidth - MIN_EDITOR_WIDTH);
+            let excess = activeTotal - maxAllowedTotal;
+
+            if (excess > 0 && s.showPreview) {
+                const shrink = Math.min(excess, Math.max(0, nextPreview - 240));
+                nextPreview -= shrink;
+                excess -= shrink;
+            }
+            if (excess > 0 && s.showAI) {
+                const shrink = Math.min(excess, Math.max(0, nextAI - 260));
+                nextAI -= shrink;
+                excess -= shrink;
+            }
+            if (excess > 0 && s.showExplorer) {
+                const shrink = Math.min(excess, Math.max(0, nextExplorer - 160));
+                nextExplorer -= shrink;
+            }
+
+            if (nextExplorer !== s.explorerWidth) setExplorerWidth(nextExplorer);
+            if (nextPreview !== s.previewWidth) setPreviewWidth(nextPreview);
+            if (nextAI !== s.aiPanelWidth) setAiPanelWidth(nextAI);
+        }
+
+        if (bodyHeight > 0 && s.showTerminal) {
+            const maxTermHeight = Math.max(120, bodyHeight - MIN_EDITOR_HEIGHT);
+            if (s.terminalHeight > maxTermHeight) {
+                setTerminalHeight(maxTermHeight);
+            }
+        }
+    }, []);
+
+    useEffect(() => {
+        if (status !== 'running') return;
+        clampPanelsToContainer();
+
+        const observer = typeof ResizeObserver !== 'undefined'
+            ? new ResizeObserver(() => clampPanelsToContainer())
+            : null;
+        if (observer) {
+            if (ideRowRef.current) observer.observe(ideRowRef.current);
+            if (ideBodyRef.current) observer.observe(ideBodyRef.current);
+        }
+        window.addEventListener('resize', clampPanelsToContainer);
+
+        return () => {
+            observer?.disconnect();
+            window.removeEventListener('resize', clampPanelsToContainer);
+        };
+    }, [status, showExplorer, showPreview, showAI, showTerminal, clampPanelsToContainer]);
+
+    useEffect(() => {
+        return () => {
+            dragCleanupRef.current?.();
+        };
+    }, []);
+
+    // Unified iframe-safe drag-to-resize handler
+    const startPanelResize = useCallback((target: ResizeTarget, e: React.MouseEvent) => {
         e.preventDefault();
-        isDraggingRef.current = true;
-        dragStartYRef.current = e.clientY;
-        dragStartHeightRef.current = terminalHeight;
-        document.body.style.cursor = 'ns-resize';
+        dragCleanupRef.current?.();
+
+        const startX = e.clientX;
+        const startY = e.clientY;
+        const snapshot = panelSizesRef.current;
+        const rowWidth = ideRowRef.current?.clientWidth || window.innerWidth;
+        const bodyHeight = ideBodyRef.current?.clientHeight || window.innerHeight - 48;
+
+        const initialValue =
+            target === 'explorer'
+                ? snapshot.explorerWidth
+                : target === 'preview'
+                  ? snapshot.previewWidth
+                  : target === 'ai'
+                    ? snapshot.aiPanelWidth
+                    : snapshot.terminalHeight;
+
+        const cursor = target === 'terminal' ? 'ns-resize' : 'ew-resize';
+        setActiveResize(target);
+        document.body.style.cursor = cursor;
         document.body.style.userSelect = 'none';
 
         const handleMouseMove = (ev: MouseEvent) => {
-            if (!isDraggingRef.current) return;
-            const delta = dragStartYRef.current - ev.clientY;
-            const newHeight = Math.min(Math.max(dragStartHeightRef.current + delta, 120), 600);
-            setTerminalHeight(newHeight);
+            if (target === 'explorer') {
+                const maxExplorer = Math.max(
+                    160,
+                    rowWidth -
+                        (snapshot.showPreview ? snapshot.previewWidth : 0) -
+                        (snapshot.showAI ? snapshot.aiPanelWidth : 0) -
+                        MIN_EDITOR_WIDTH
+                );
+                const next = Math.min(Math.max(initialValue + (ev.clientX - startX), 160), maxExplorer);
+                setExplorerWidth(next);
+            } else if (target === 'preview') {
+                const maxPreview = Math.max(
+                    240,
+                    rowWidth -
+                        (snapshot.showExplorer ? snapshot.explorerWidth : 0) -
+                        (snapshot.showAI ? snapshot.aiPanelWidth : 0) -
+                        MIN_EDITOR_WIDTH
+                );
+                const next = Math.min(Math.max(initialValue + (startX - ev.clientX), 240), maxPreview);
+                setPreviewWidth(next);
+            } else if (target === 'ai') {
+                const maxAI = Math.max(
+                    260,
+                    rowWidth -
+                        (snapshot.showExplorer ? snapshot.explorerWidth : 0) -
+                        (snapshot.showPreview ? snapshot.previewWidth : 0) -
+                        MIN_EDITOR_WIDTH
+                );
+                const next = Math.min(Math.max(initialValue + (startX - ev.clientX), 260), maxAI);
+                setAiPanelWidth(next);
+            } else {
+                const maxTerm = Math.max(120, bodyHeight - MIN_EDITOR_HEIGHT);
+                const next = Math.min(Math.max(initialValue + (startY - ev.clientY), 120), maxTerm);
+                setTerminalHeight(next);
+            }
         };
 
-        const handleMouseUp = () => {
-            isDraggingRef.current = false;
+        const cleanup = () => {
+            setActiveResize(null);
             document.body.style.cursor = '';
             document.body.style.userSelect = '';
             window.removeEventListener('mousemove', handleMouseMove);
-            window.removeEventListener('mouseup', handleMouseUp);
+            window.removeEventListener('mouseup', cleanup);
+            window.removeEventListener('blur', cleanup);
+            dragCleanupRef.current = null;
         };
 
+        dragCleanupRef.current = cleanup;
         window.addEventListener('mousemove', handleMouseMove);
-        window.addEventListener('mouseup', handleMouseUp);
-    }, [terminalHeight]);
-
-    // AI panel horizontal drag-to-resize handlers
-    const handleAiDragStart = useCallback((e: React.MouseEvent) => {
-        e.preventDefault();
-        isAiDraggingRef.current = true;
-        aiDragStartXRef.current = e.clientX;
-        aiDragStartWidthRef.current = aiPanelWidth;
-        document.body.style.cursor = 'ew-resize';
-        document.body.style.userSelect = 'none';
-
-        const handleMouseMove = (ev: MouseEvent) => {
-            if (!isAiDraggingRef.current) return;
-            // Dragging left = increase width, dragging right = decrease width
-            const delta = aiDragStartXRef.current - ev.clientX;
-            const newWidth = Math.min(Math.max(aiDragStartWidthRef.current + delta, 260), 600);
-            setAiPanelWidth(newWidth);
-        };
-
-        const handleMouseUp = () => {
-            isAiDraggingRef.current = false;
-            document.body.style.cursor = '';
-            document.body.style.userSelect = '';
-            window.removeEventListener('mousemove', handleMouseMove);
-            window.removeEventListener('mouseup', handleMouseUp);
-        };
-
-        window.addEventListener('mousemove', handleMouseMove);
-        window.addEventListener('mouseup', handleMouseUp);
-    }, [aiPanelWidth]);
-
-    // Preview drag handler
-    const handlePreviewDragStart = useCallback((e: React.MouseEvent) => {
-        e.preventDefault();
-        isPreviewDraggingRef.current = true;
-        previewDragStartXRef.current = e.clientX;
-        previewDragStartWidthRef.current = previewWidth;
-        document.body.style.cursor = 'ew-resize';
-        document.body.style.userSelect = 'none';
-
-        const handleMouseMove = (ev: MouseEvent) => {
-            if (!isPreviewDraggingRef.current) return;
-            const delta = previewDragStartXRef.current - ev.clientX;
-            const newWidth = Math.min(Math.max(previewDragStartWidthRef.current + delta, 260), 800);
-            setPreviewWidth(newWidth);
-        };
-
-        const handleMouseUp = () => {
-            isPreviewDraggingRef.current = false;
-            document.body.style.cursor = '';
-            document.body.style.userSelect = '';
-            window.removeEventListener('mousemove', handleMouseMove);
-            window.removeEventListener('mouseup', handleMouseUp);
-        };
-
-        window.addEventListener('mousemove', handleMouseMove);
-        window.addEventListener('mouseup', handleMouseUp);
-    }, [previewWidth]);
+        window.addEventListener('mouseup', cleanup);
+        window.addEventListener('blur', cleanup);
+    }, []);
 
 
     // --- Data Fetching ---
@@ -269,6 +423,14 @@ export default function WorkspacePage() {
     // --- Workspace Actions ---
 
     const handleAction = async (action: 'start' | 'stop' | 'destroy') => {
+        if (action === 'destroy') {
+            if (!confirm('Are you sure you want to destroy this workspace? All unsaved changes and files inside the sandbox will be lost forever.')) {
+                return;
+            }
+        }
+
+        const previousStatus = workspace?.status || status;
+        setActionError(null);
         setStatus('loading');
         try {
             if (action === 'start') {
@@ -284,16 +446,12 @@ export default function WorkspacePage() {
                 setOpenFiles({});
                 setActivePath(null);
             } else if (action === 'destroy') {
-                if (!confirm('Are you sure you want to destroy this workspace? All unsaved changes and files inside the sandbox will be lost forever.')) {
-                    setStatus(workspace?.status || 'error');
-                    return;
-                }
                 await apiClient.destroyWorkspace(id);
                 router.push('/repository');
             }
         } catch (error) {
-            setError(getErrorMessage(error, `Failed to ${action} workspace`));
-            setStatus('error');
+            setActionError(getErrorMessage(error, `Failed to ${action} workspace`));
+            setStatus(previousStatus === 'loading' ? 'error' : previousStatus);
         }
     };
 
@@ -379,10 +537,10 @@ export default function WorkspacePage() {
         }));
     };
 
-    const handleSaveFile = async () => {
+    const handleSaveFile = useCallback(async () => {
         if (!activePath) return;
-        const file = openFiles[activePath];
-        if (file.content === file.originalContent) return;
+        const file = openFilesRef.current[activePath];
+        if (!file || file.content === file.originalContent) return;
 
         try {
             await apiClient.writeWorkspaceFile(id, activePath, file.content);
@@ -399,7 +557,20 @@ export default function WorkspacePage() {
         } catch (error) {
             alert(getErrorMessage(error, 'Failed to save file'));
         }
-    };
+    }, [activePath, id]);
+
+    useEffect(() => {
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+                event.preventDefault();
+                if (statusRef.current === 'running') {
+                    void handleSaveFile();
+                }
+            }
+        };
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [handleSaveFile]);
 
     const closeFileSilently = useCallback((path: string) => {
         setOpenFiles(prev => {
@@ -500,202 +671,313 @@ export default function WorkspacePage() {
 
     if (error) {
         return (
-            <div className="h-screen flex flex-col items-center justify-center bg-[#0B0F0E] text-[#E6F1EC]">
-                <AlertCircle className="w-16 h-16 text-red-500 mb-4" />
-                <h2 className="text-xl font-semibold mb-2">Workspace Error</h2>
-                <p className="text-[#5A7268] mb-6">{error}</p>
-                <button 
-                    onClick={() => router.push('/repository')}
-                    className="flex items-center gap-2 px-4 py-2 bg-[#1A2420] border border-[#1F2D28] rounded-xl hover:text-[#2EFF7B]"
+            <div className="flex h-screen flex-col items-center justify-center bg-[#07080D] p-6 text-center text-[#EEF1FA]">
+                <AlertCircle className="mb-4 h-12 w-12 text-[#FF5543]" />
+                <h2 className="mb-2 font-display text-xl font-medium">Workspace Error</h2>
+                <p className="mb-6 max-w-md font-mono text-xs text-[#FFB4A9]">{error}</p>
+                <button
+                    type="button"
+                    onClick={() => router.push('/workspace')}
+                    className="inline-flex items-center gap-2 border border-[#323663] bg-[#0E1019] px-4 py-2 font-mono text-xs text-[#EEF1FA] transition-colors hover:border-[#6366F1]"
                 >
-                    <ArrowLeft className="w-4 h-4" /> Back to Repositories
+                    <ArrowLeft className="h-4 w-4" /> Back to Workspaces
                 </button>
             </div>
         );
     }
 
+    const statusBadgeVariant: MonoBadgeVariant =
+        status === 'running'
+            ? 'emerald'
+            : status === 'stopped'
+              ? 'periwinkle'
+              : status === 'error'
+                ? 'vermilion'
+                : 'amber';
+
     return (
-        <div className="h-screen flex flex-col bg-[#0B0F0E] text-[#E6F1EC] overflow-hidden">
-            {/* Top Toolbar */}
-            <div className="h-14 flex items-center justify-between px-4 bg-[#111917] border-b border-[#1F2D28] shrink-0">
-                <div className="flex items-center gap-4">
-                    <button 
-                        onClick={() => router.push('/repository')}
-                        className="p-2 hover:bg-[#1A2420] rounded-xl transition-colors text-[#8FAEA2] hover:text-[#E6F1EC]"
-                        title="Back to Repositories"
+        <div className="flex h-screen w-full flex-col overflow-hidden bg-[#07080D] text-[#EEF1FA]">
+            {/* Transparent full-viewport drag shield prevents iframes/Monaco from swallowing resize events */}
+            {activeResize && (
+                <div
+                    className={`fixed inset-0 z-50 select-none ${
+                        activeResize === 'terminal' ? 'cursor-ns-resize' : 'cursor-ew-resize'
+                    }`}
+                />
+            )}
+
+            {/* Top 48px Non-Wrapping IDE Toolbar */}
+            <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-[#1F2233] bg-[#07080D] px-3 whitespace-nowrap overflow-x-auto no-scrollbar">
+                <div className="flex shrink-0 items-center gap-2.5">
+                    <button
+                        type="button"
+                        onClick={() => router.push('/workspace')}
+                        className="inline-flex h-7 items-center gap-1.5 border border-[#323663] bg-[#0E1019] px-2.5 font-mono text-xs text-[#9BA3BC] transition-colors hover:border-[#6366F1] hover:text-[#EEF1FA]"
+                        title="Back to Workspaces"
                     >
-                        <ArrowLeft className="w-5 h-5" />
+                        <ArrowLeft className="h-3.5 w-3.5" />
+                        <span>Workspaces</span>
                     </button>
-                    
-                    <div className="flex items-center gap-2">
-                        <FolderGit2 className="w-5 h-5 text-[#2EFF7B]" />
-                        <div>
-                            <div className="font-semibold leading-tight">{workspace?.name || 'Workspace'}</div>
-                            <div className="text-xs text-[#5A7268] flex items-center gap-1.5">
-                                <span className="flex items-center gap-1">
-                                    <span className={`w-1.5 h-1.5 rounded-full ${
-                                        status === 'running' ? 'bg-[#2EFF7B]' :
-                                        status === 'stopped' ? 'bg-gray-500' :
-                                        status === 'error' ? 'bg-red-500' : 'bg-yellow-500 animate-pulse'
-                                    }`} />
-                                    <span className="capitalize">{status}</span>
-                                </span>
-                                • {workspace?.base_image}
-                            </div>
-                        </div>
+
+                    <div className="h-4 w-px bg-[#1F2233]" />
+
+                    <div className="flex shrink-0 items-center gap-2">
+                        <BrandMark size="sm" label="" />
+                        <h1 className="font-display text-sm font-medium tracking-tight text-[#EEF1FA] whitespace-nowrap">
+                            {workspace?.name || 'Workspace'}
+                        </h1>
                     </div>
+
+                    {workspace?.base_image ? (
+                        <span className="hidden border border-[#1F2233] bg-[#0E1019] px-2 py-0.5 font-mono text-[11px] text-[#9BA3BC] md:inline-block">
+                            {workspace.base_image}
+                        </span>
+                    ) : null}
+
+                    <MonoBadge variant={statusBadgeVariant} pulseDot={status === 'running'}>
+                        {status.toUpperCase()}
+                    </MonoBadge>
                 </div>
 
-                <div className="flex items-center gap-2">
-                    {status === 'stopped' && (
-                        <button 
-                            onClick={() => handleAction('start')}
-                            className="flex items-center gap-2 px-3 py-1.5 bg-[#1A2420] border border-[#1F2D28] rounded-lg text-sm hover:border-[#2EFF7B] hover:text-[#2EFF7B] transition-colors"
+                {/* Center Code | Split Preview Mode Switcher */}
+                {status === 'running' && (
+                    <div className="hidden h-7 shrink-0 items-center border border-[#1F2233] bg-[#0E1019] sm:flex">
+                        <button
+                            type="button"
+                            onClick={() => setShowPreview(false)}
+                            className={`h-full border-b-2 px-3 font-mono text-xs transition-colors ${
+                                !showPreview
+                                    ? 'border-[#6366F1] bg-[#07080D] text-[#EEF1FA]'
+                                    : 'border-transparent text-[#9BA3BC] hover:text-[#EEF1FA]'
+                            }`}
                         >
-                            <Play className="w-4 h-4" /> Start
+                            Code
+                        </button>
+                        <div className="h-full w-px bg-[#1F2233]" />
+                        <button
+                            type="button"
+                            onClick={() => setShowPreview(true)}
+                            className={`h-full border-b-2 px-3 font-mono text-xs transition-colors ${
+                                showPreview
+                                    ? 'border-[#6366F1] bg-[#07080D] text-[#EEF1FA]'
+                                    : 'border-transparent text-[#9BA3BC] hover:text-[#EEF1FA]'
+                            }`}
+                        >
+                            Split Preview
+                        </button>
+                    </div>
+                )}
+
+                <div className="flex shrink-0 items-center gap-1.5">
+                    {status === 'stopped' && (
+                        <button
+                            type="button"
+                            onClick={() => handleAction('start')}
+                            className="inline-flex h-7 items-center gap-1.5 bg-[#6366F1] px-3 font-mono text-xs font-medium text-[#FFFFFF] transition-colors hover:bg-[#7C3AED]"
+                        >
+                            <Play className="h-3.5 w-3.5" /> Start
                         </button>
                     )}
-                    
+
                     {status === 'running' && (
                         <>
                             {/* Save button with toast */}
                             <div className="relative">
-                                <button 
+                                <button
+                                    type="button"
                                     onClick={handleSaveFile}
                                     disabled={!activeFile || activeFile.content === activeFile.originalContent}
-                                    className="flex items-center gap-2 px-4 py-1.5 bg-[#2EFF7B] text-[#0B0F0E] font-medium rounded-lg text-sm hover:bg-[#1ED760] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                    className="inline-flex h-7 items-center gap-1.5 border border-[#323663] bg-[#0E1019] px-2.5 font-mono text-xs text-[#EEF1FA] transition-colors hover:border-[#6366F1] disabled:cursor-not-allowed disabled:opacity-40"
                                     title="Save (Ctrl+S)"
                                 >
-                                    Save
+                                    Save (Ctrl+S)
                                 </button>
-                                
-                                {/* Save toast */}
+
                                 {showSaveToast && (
-                                    <div className="absolute -bottom-10 left-1/2 -translate-x-1/2 flex items-center gap-1.5 px-3 py-1.5 bg-[#2EFF7B] text-[#0B0F0E] text-xs font-medium rounded-lg shadow-lg shadow-[#2EFF7B]/20 whitespace-nowrap animate-fade-in-down">
-                                        <Check className="w-3.5 h-3.5" /> Saved
+                                    <div className="animate-fade-in-down absolute -bottom-9 left-1/2 z-50 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap bg-[#34D399] px-3 py-1 font-mono text-xs font-bold text-[#07080D]">
+                                        <Check className="h-3.5 w-3.5" /> SAVED
                                     </div>
                                 )}
                             </div>
 
-                            <div className="w-px h-6 bg-[#1F2D28] mx-1" />
-
-                            {/* Refresh tree */}
-                            <button 
-                                onClick={() => fetchFiles('.')}
-                                className="p-1.5 text-[#8FAEA2] hover:text-[#2EFF7B] hover:bg-[#1A2420] rounded-lg transition-colors"
-                                title="Refresh file tree"
+                            <button
+                                type="button"
+                                onClick={() => setShowExplorer((prev) => !prev)}
+                                className={`inline-flex h-7 items-center gap-1.5 border px-2 font-mono text-xs transition-colors ${
+                                    showExplorer
+                                        ? 'border-[#6366F1] bg-[#6366F1]/20 text-[#93C5FD]'
+                                        : 'border-[#1F2233] bg-[#0E1019] text-[#9BA3BC] hover:border-[#6366F1] hover:text-[#EEF1FA]'
+                                }`}
+                                title={showExplorer ? 'Hide Explorer' : 'Show Explorer'}
+                                aria-label={showExplorer ? 'Hide Explorer' : 'Show Explorer'}
                             >
-                                <RefreshCw className="w-4 h-4" />
+                                {showExplorer ? <PanelLeftClose className="h-3.5 w-3.5" /> : <PanelLeftOpen className="h-3.5 w-3.5" />}
+                                <span className="hidden xl:inline">Files</span>
                             </button>
 
-                            <button 
-                                onClick={() => handleAction('stop')}
-                                className="flex items-center gap-2 px-3 py-1.5 bg-[#1A2420] border border-[#1F2D28] rounded-lg text-sm hover:text-yellow-400 hover:border-yellow-400/50 transition-colors"
+                            <button
+                                type="button"
+                                onClick={() => fetchFiles('.')}
+                                className="inline-flex h-7 w-7 items-center justify-center border border-[#1F2233] bg-[#0E1019] text-[#9BA3BC] transition-colors hover:border-[#6366F1] hover:text-[#EEF1FA]"
+                                title="Refresh file tree"
+                                aria-label="Refresh file tree"
                             >
-                                <Square className="w-4 h-4" /> Stop
+                                <RefreshCw className="h-3.5 w-3.5" />
+                            </button>
+
+                            <button
+                                type="button"
+                                onClick={() => setShowTerminal(!showTerminal)}
+                                className={`inline-flex h-7 items-center gap-1.5 border px-2.5 font-mono text-xs transition-colors ${
+                                    showTerminal
+                                        ? 'border-[#6366F1] bg-[#6366F1]/20 text-[#93C5FD]'
+                                        : 'border-[#1F2233] bg-[#0E1019] text-[#9BA3BC] hover:border-[#6366F1] hover:text-[#EEF1FA]'
+                                }`}
+                                title={showTerminal ? 'Hide Terminal' : 'Show Terminal'}
+                            >
+                                <TerminalIcon className="h-3.5 w-3.5" />
+                                <span className="hidden lg:inline">Terminal</span>
+                                {showTerminal ? <PanelBottomClose className="h-3 w-3" /> : <PanelBottomOpen className="h-3 w-3" />}
+                            </button>
+
+                            <button
+                                type="button"
+                                onClick={() => setShowAI(!showAI)}
+                                className={`inline-flex h-7 items-center gap-1.5 border px-2.5 font-mono text-xs transition-colors ${
+                                    showAI
+                                        ? 'border-[#6366F1] bg-[#6366F1]/20 text-[#93C5FD]'
+                                        : 'border-[#1F2233] bg-[#0E1019] text-[#9BA3BC] hover:border-[#6366F1] hover:text-[#EEF1FA]'
+                                }`}
+                                title={showAI ? 'Hide Agent Copilot' : 'Show Agent Copilot'}
+                            >
+                                <Sparkles className="h-3.5 w-3.5" />
+                                <span className="hidden lg:inline">AI Copilot</span>
+                                {showAI ? <PanelRightClose className="h-3 w-3" /> : <PanelRightOpen className="h-3 w-3" />}
+                            </button>
+
+                            <button
+                                type="button"
+                                onClick={() => setShowPreview(!showPreview)}
+                                className={`inline-flex h-7 items-center gap-1.5 border px-2.5 font-mono text-xs transition-colors sm:hidden ${
+                                    showPreview
+                                        ? 'border-[#34D399] bg-[#34D399]/15 text-[#34D399]'
+                                        : 'border-[#1F2233] bg-[#0E1019] text-[#9BA3BC]'
+                                }`}
+                                title={showPreview ? 'Hide Preview' : 'Show Preview'}
+                            >
+                                <ExternalLink className="h-3.5 w-3.5" />
+                                <span>Preview</span>
+                            </button>
+
+                            <div className="mx-0.5 h-4 w-px bg-[#1F2233]" />
+
+                            <button
+                                type="button"
+                                onClick={() => handleAction('stop')}
+                                className="inline-flex h-7 items-center gap-1.5 border border-[#1F2233] bg-[#0E1019] px-2.5 font-mono text-xs text-[#EEF1FA] transition-colors hover:border-[#F59E0B] hover:text-[#F59E0B]"
+                            >
+                                <Square className="h-3 w-3" /> Stop
                             </button>
                         </>
                     )}
 
-                    {status === 'running' && (
-                        <button 
-                            onClick={() => setShowTerminal(!showTerminal)}
-                            className={`flex items-center gap-2 px-3 py-1.5 bg-[#1A2420] border rounded-lg text-sm transition-colors ${
-                                showTerminal 
-                                    ? 'border-[#2EFF7B] text-[#2EFF7B]' 
-                                    : 'border-[#1F2D28] text-[#8FAEA2] hover:border-[#2EFF7B]/50 hover:text-[#2EFF7B]'
-                            }`}
-                            title={showTerminal ? 'Hide Terminal' : 'Show Terminal'}
-                        >
-                            <TerminalIcon className="w-4 h-4" />
-                            {showTerminal ? <PanelBottomClose className="w-3.5 h-3.5" /> : <PanelBottomOpen className="w-3.5 h-3.5" />}
-                        </button>
-                    )}
-
-                    {status === 'running' && (
-                        <button 
-                            onClick={() => setShowAI(!showAI)}
-                            className={`flex items-center gap-2 px-3 py-1.5 bg-[#1A2420] border rounded-lg text-sm transition-colors ${
-                                showAI 
-                                    ? 'border-[#BD93F9] text-[#BD93F9]' 
-                                    : 'border-[#1F2D28] text-[#8FAEA2] hover:border-[#BD93F9]/50 hover:text-[#BD93F9]'
-                            }`}
-                            title={showAI ? 'Hide AI Agent' : 'Show AI Agent'}
-                        >
-                            <Sparkles className="w-4 h-4" />
-                            {showAI ? <PanelRightClose className="w-3.5 h-3.5" /> : <PanelRightOpen className="w-3.5 h-3.5" />}
-                        </button>
-                    )}
-
-                    {status === 'running' && (
-                        <button
-                            onClick={() => setShowPreview(!showPreview)}
-                            className={`flex items-center gap-2 px-3 py-1.5 bg-[#1A2420] border rounded-lg text-sm transition-colors ${
-                                showPreview
-                                    ? 'border-[#2EFF7B] text-[#2EFF7B]'
-                                    : 'border-[#1F2D28] text-[#8FAEA2] hover:border-[#2EFF7B]/50 hover:text-[#2EFF7B]'
-                            }`}
-                            title={showPreview ? 'Hide Preview' : 'Show Preview'}
-                        >
-                            <ExternalLink className="w-4 h-4" />
-                            <span>Preview</span>
-                        </button>
-                    )}
-                    
-                    <button 
+                    <button
+                        type="button"
                         onClick={() => handleAction('destroy')}
-                        className="flex items-center gap-2 px-3 py-1.5 bg-[#1A2420] border border-[#1F2D28] rounded-lg text-sm text-red-400 hover:bg-red-500/10 transition-colors ml-2"
+                        className="inline-flex h-7 items-center gap-1.5 bg-[#FF5543] px-2.5 font-mono text-xs font-semibold text-[#FFFFFF] transition-colors hover:bg-[#E04332]"
                         title="Delete Workspace Completely"
                     >
-                        <Trash2 className="w-4 h-4" />
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span className="hidden md:inline">Destroy</span>
                     </button>
                 </div>
-            </div>
+            </header>
 
-            {/* Main Content Area */}
-            <div className="flex-1 flex flex-col min-h-0">
+            {actionError && (
+                <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#FF5543]/60 bg-[#FF5543]/15 px-4 py-1.5 font-mono text-xs text-[#FFB4A9]">
+                    <div className="flex items-center gap-2 min-w-0">
+                        <AlertCircle className="h-3.5 w-3.5 shrink-0 text-[#FF5543]" />
+                        <span className="truncate">{actionError}</span>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => setActionError(null)}
+                        className="shrink-0 p-0.5 text-[#FFB4A9] transition-colors hover:text-[#EEF1FA]"
+                        aria-label="Dismiss error"
+                    >
+                        <X className="h-3.5 w-3.5" />
+                    </button>
+                </div>
+            )}
+
+            {/* Main IDE Content Area */}
+            <div ref={ideBodyRef} className="flex min-h-0 flex-1 flex-col overflow-hidden">
                 {['creating', 'starting', 'loading'].includes(status) ? (
-                    <div className="flex-1 flex flex-col items-center justify-center text-[#5A7268]">
-                        <Loader2 className="w-12 h-12 animate-spin mb-4 text-[#2EFF7B]" />
-                        <h3 className="text-lg font-medium text-[#E6F1EC] mb-2">Preparing Workspace...</h3>
-                        <p className="text-sm">Pulling image and cloning repository if this is the first run.</p>
-                        <p className="text-sm mt-1 opacity-70">This might take a minute or two.</p>
+                    <div className="flex flex-1 flex-col items-center justify-center text-[#9BA3BC]">
+                        <Loader2 className="mb-4 h-10 w-10 animate-spin text-[#6366F1]" />
+                        <h3 className="mb-2 font-display text-lg font-medium text-[#EEF1FA]">
+                            Preparing Workspace...
+                        </h3>
+                        <p className="text-sm">Pulling container image and mounting repository sources.</p>
+                        <p className="mt-1 font-mono text-xs text-[#666F8D]">This may take a minute on cold start.</p>
                     </div>
                 ) : status === 'running' ? (
                     <>
-                        <div className="flex-1 flex min-h-0">
-                            {/* Sidebar: File Explorer */}
-                            <div className="w-64 shrink-0 flex flex-col">
-                                <div className="flex-1 min-h-0 relative">
-                                    {isLoadingFiles ? (
-                                        <div className="absolute inset-0 flex items-center justify-center bg-[#0B0F0E]/80 z-10">
-                                            <Loader2 className="w-6 h-6 animate-spin text-[#8FAEA2]" />
+                        <div ref={ideRowRef} className="flex min-h-0 flex-1 overflow-hidden">
+                            {/* Left Resizable File Explorer */}
+                            {showExplorer && (
+                                <>
+                                    <div
+                                        className="flex h-full min-h-0 w-full shrink-0 flex-col overflow-hidden sm:w-[var(--explorer-w)]"
+                                        style={{ '--explorer-w': `${explorerWidth}px` } as React.CSSProperties}
+                                    >
+                                        <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+                                            {isLoadingFiles ? (
+                                                <div className="absolute inset-0 z-10 flex items-center justify-center bg-[#07080D]/80">
+                                                    <Loader2 className="h-6 w-6 animate-spin text-[#6366F1]" />
+                                                </div>
+                                            ) : null}
+                                            <FileExplorer
+                                                entries={fileTree}
+                                                onFileSelect={handleFileSelect}
+                                                selectedPath={activePath || undefined}
+                                                currentPath="."
+                                                onCreateFile={handleCreateFile}
+                                                onDelete={handleDeleteFile}
+                                                onFetchChildren={fetchChildren}
+                                                refreshTrigger={explorerRefreshKey}
+                                            />
                                         </div>
-                                    ) : null}
-                                    <FileExplorer 
-                                        entries={fileTree}
-                                        onFileSelect={handleFileSelect}
-                                        selectedPath={activePath || undefined}
-                                        currentPath="."
-                                        onCreateFile={handleCreateFile}
-                                        onDelete={handleDeleteFile}
-                                        onFetchChildren={fetchChildren}
-                                        refreshTrigger={explorerRefreshKey}
+                                    </div>
+                                    <ResizeHandle
+                                        orientation="vertical"
+                                        active={activeResize === 'explorer'}
+                                        onMouseDown={(e) => startPanelResize('explorer', e)}
+                                        onDoubleClick={() => setExplorerWidth(DEFAULT_EXPLORER_WIDTH)}
+                                        label="Resize file explorer"
                                     />
-                                </div>
-                            </div>
+                                </>
+                            )}
 
-                            {/* Editor Area */}
-                            <div className="flex-1 flex flex-col min-w-0 bg-[#111917]">
+                            {/* Center Editor + Split Live Preview */}
+                            <div
+                                className={`h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[#090B12] ${
+                                    showAI ? 'hidden sm:flex' : 'flex'
+                                }`}
+                            >
                                 <EditorTabs
                                     tabs={tabs}
                                     activePath={activePath}
                                     onSelect={setActivePath}
                                     onClose={handleTabClose}
                                 />
-                                
-                                <div className="flex-1 flex min-h-0 relative">
-                                    <div className="flex-1 min-h-0 relative">
+
+                                <div className="relative flex min-h-0 flex-1 overflow-hidden">
+                                    <div
+                                        className={`relative h-full min-h-0 min-w-0 flex-1 ${
+                                            showPreview ? 'hidden sm:block' : 'block'
+                                        }`}
+                                    >
                                         {activeFile ? (
                                             <CodeEditor
                                                 content={activeFile.content}
@@ -705,44 +987,53 @@ export default function WorkspacePage() {
                                                 onSave={handleSaveFile}
                                             />
                                         ) : (
-                                            <div className="absolute inset-0 flex flex-col items-center justify-center text-[#5A7268]">
-                                                <div className="w-16 h-16 rounded-2xl bg-[#1A2420] border border-[#1F2D28] flex items-center justify-center mb-4">
-                                                    <TerminalIcon className="w-8 h-8 text-[#2EFF7B]" />
+                                            <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center text-[#9BA3BC]">
+                                                <div className="mb-4 flex h-12 w-12 items-center justify-center border border-[#323663] bg-[#0E1019]">
+                                                    <TerminalIcon className="h-6 w-6 text-[#6366F1]" />
                                                 </div>
-                                                <p className="text-sm">Select a file from the explorer to open in the editor.</p>
-                                                <p className="text-xs text-[#3A4F46] mt-2">Or press the terminal button to run commands</p>
+                                                <p className="font-display text-sm font-medium text-[#EEF1FA]">
+                                                    No file open in editor
+                                                </p>
+                                                <p className="mt-1 font-mono text-xs text-[#666F8D]">
+                                                    Select a file from the left explorer or toggle Terminal / AI Copilot above.
+                                                </p>
                                             </div>
                                         )}
                                     </div>
 
                                     {showPreview && (
                                         <>
-                                            {/* Preview drag handle */}
-                                            <div
-                                                className="w-1 cursor-ew-resize hover:bg-[#2EFF7B]/40 bg-[#1F2D28] transition-colors shrink-0"
-                                                onMouseDown={handlePreviewDragStart}
-                                                onDoubleClick={() => setPreviewWidth(450)}
+                                            <ResizeHandle
+                                                orientation="vertical"
+                                                active={activeResize === 'preview'}
+                                                onMouseDown={(e) => startPanelResize('preview', e)}
+                                                onDoubleClick={() => setPreviewWidth(DEFAULT_PREVIEW_WIDTH)}
+                                                label="Resize live preview"
                                             />
-                                            <div className="shrink-0 overflow-hidden flex flex-col bg-[#0B0F0E]" style={{ width: `${previewWidth}px` }}>
-                                                <LivePreview
-                                                    workspace={workspace}
-                                                    isVisible={showPreview}
-                                                />
+                                            <div
+                                                className="flex h-full min-h-0 w-full shrink-0 flex-col overflow-hidden bg-[#0E1019] sm:w-[var(--preview-w)]"
+                                                style={{ '--preview-w': `${previewWidth}px` } as React.CSSProperties}
+                                            >
+                                                <LivePreview workspace={workspace} isVisible={showPreview} />
                                             </div>
                                         </>
                                     )}
                                 </div>
 
-                                {/* Status Bar */}
+                                {/* Compact 24px Status Bar */}
                                 {activeFile && (
-                                    <div className="h-6 flex items-center justify-between px-3 bg-[#0B0F0E] border-t border-[#1F2D28] text-[10px] text-[#5A7268] shrink-0">
+                                    <div className="flex h-6 shrink-0 items-center justify-between border-t border-[#1F2233] bg-[#07080D] px-3 font-mono text-[10px] text-[#9BA3BC]">
                                         <div className="flex items-center gap-3">
-                                            <span className="font-medium text-[#8FAEA2]">{getLanguageLabel(activeFile.path)}</span>
-                                            <span>UTF-8</span>
+                                            <span className="font-medium text-[#EEF1FA]">
+                                                {getLanguageLabel(activeFile.path)}
+                                            </span>
+                                            <span className="text-[#666F8D]">UTF-8</span>
                                         </div>
                                         <div className="flex items-center gap-3">
-                                            {activeFile.content !== activeFile.originalContent && (
-                                                <span className="text-[#E6CD69]">● Modified</span>
+                                            {activeFile.content !== activeFile.originalContent ? (
+                                                <span className="text-[#F59E0B]">● Modified</span>
+                                            ) : (
+                                                <span className="text-[#34D399]">Clean</span>
                                             )}
                                             <span>Lines: {activeFile.content.split('\n').length}</span>
                                         </div>
@@ -750,74 +1041,82 @@ export default function WorkspacePage() {
                                 )}
                             </div>
 
-                            {/* AI Agent Panel */}
+                            {/* Right AI Agent Copilot Panel (kept mounted while running so unsent drafts persist) */}
                             {showAI && (
-                                <>
-                                    {/* Horizontal drag handle */}
-                                    <div
-                                        className="w-1 cursor-ew-resize hover:bg-[#2EFF7B]/40 bg-[#1F2D28] transition-colors shrink-0"
-                                        onMouseDown={handleAiDragStart}
-                                        onDoubleClick={() => setAiPanelWidth(320)}
-                                    />
-                                    <div className="shrink-0 overflow-hidden flex flex-col" style={{ width: `${aiPanelWidth}px` }}>
-                                        <WorkspaceChat
-                                            workspaceId={id}
-                                            isVisible={showAI}
-                                            activeFilePath={activePath}
-                                            openFilePaths={Object.keys(openFiles)}
-                                            onFileChanged={handleFileChanged}
-                                        />
-                                    </div>
-                                </>
+                                <ResizeHandle
+                                    orientation="vertical"
+                                    active={activeResize === 'ai'}
+                                    onMouseDown={(e) => startPanelResize('ai', e)}
+                                    onDoubleClick={() => setAiPanelWidth(DEFAULT_AI_WIDTH)}
+                                    label="Resize AI copilot"
+                                />
                             )}
+                            <div
+                                className={
+                                    showAI
+                                        ? 'flex h-full min-h-0 w-full shrink-0 flex-col overflow-hidden sm:w-[var(--ai-w)]'
+                                        : 'hidden'
+                                }
+                                style={{ '--ai-w': `${aiPanelWidth}px` } as React.CSSProperties}
+                            >
+                                <WorkspaceChat
+                                    workspaceId={id}
+                                    isVisible={showAI}
+                                    activeFilePath={activePath}
+                                    openFilePaths={Object.keys(openFiles)}
+                                    onFileChanged={handleFileChanged}
+                                />
+                            </div>
                         </div>
 
-                        {/* Terminal Panel */}
+                        {/* Bottom Terminal Dock */}
                         {showTerminal && (
-                            <div className="flex flex-col bg-[#0B0F0E] shrink-0" style={{ height: `${terminalHeight}px` }}>
-                                {/* Drag handle */}
-                                <div
-                                    className="h-1 cursor-ns-resize hover:bg-[#2EFF7B]/40 bg-[#1F2D28] transition-colors shrink-0"
-                                    onMouseDown={handleDragStart}
-                                    onDoubleClick={() => setTerminalHeight(256)}
+                            <div
+                                className="flex shrink-0 flex-col overflow-hidden bg-[#07080D]"
+                                style={{ height: `${terminalHeight}px` }}
+                            >
+                                <SpectralDivider />
+                                <ResizeHandle
+                                    orientation="horizontal"
+                                    active={activeResize === 'terminal'}
+                                    onMouseDown={(e) => startPanelResize('terminal', e)}
+                                    onDoubleClick={() => setTerminalHeight(DEFAULT_TERMINAL_HEIGHT)}
+                                    label="Resize terminal"
                                 />
-                                <div className="flex items-center justify-between px-3 py-1 border-b border-[#1F2D28] bg-[#111917] shrink-0">
-                                    <div className="flex items-center gap-2">
-                                        <TerminalIcon className="w-3.5 h-3.5 text-[#2EFF7B]" />
-                                        <span className="text-xs font-semibold text-[#8FAEA2] uppercase tracking-wider">Terminal</span>
+                                <div className="flex h-8 shrink-0 items-center justify-between border-b border-[#1F2233] bg-[#0E1019] px-3">
+                                    <div className="flex h-full items-center gap-2 border-b-2 border-[#34D399]">
+                                        <TerminalIcon className="h-3.5 w-3.5 text-[#34D399]" />
+                                        <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#EEF1FA]">
+                                            TERMINAL // DOCKER SANDBOX
+                                        </span>
                                     </div>
                                     <button
+                                        type="button"
                                         onClick={() => setShowTerminal(false)}
-                                        className="p-1 text-[#5A7268] hover:text-[#E6F1EC] rounded"
+                                        className="p-1 text-[#666F8D] transition-colors hover:text-[#EEF1FA]"
+                                        title="Collapse Terminal"
                                     >
-                                        <PanelBottomClose className="w-3.5 h-3.5" />
+                                        <PanelBottomClose className="h-3.5 w-3.5" />
                                     </button>
                                 </div>
-                                <div className="flex-1 min-h-0">
+                                <div className="min-h-0 flex-1 overflow-hidden">
                                     <WorkspaceTerminal workspaceId={id} isVisible={showTerminal} />
                                 </div>
                             </div>
                         )}
                     </>
                 ) : (
-                    <div className="flex-1 flex flex-col items-center justify-center text-[#5A7268]">
-                        <Square className="w-12 h-12 mb-4" />
-                        <h3 className="text-lg font-medium text-[#E6F1EC] mb-2">Workspace Stopped</h3>
-                        <p className="text-sm">Start the workspace using the button in the top right to access files.</p>
+                    <div className="flex flex-1 flex-col items-center justify-center text-[#9BA3BC]">
+                        <Square className="mb-4 h-10 w-10 text-[#666F8D]" />
+                        <h3 className="mb-2 font-display text-lg font-medium text-[#EEF1FA]">
+                            Workspace Stopped
+                        </h3>
+                        <p className="font-mono text-xs text-[#666F8D]">
+                            Click Start in the top right toolbar to boot the container and access files.
+                        </p>
                     </div>
                 )}
             </div>
-
-            {/* Global CSS for toast animation */}
-            <style jsx global>{`
-                @keyframes fade-in-down {
-                    from { opacity: 0; transform: translate(-50%, -8px); }
-                    to { opacity: 1; transform: translate(-50%, 0); }
-                }
-                .animate-fade-in-down {
-                    animation: fade-in-down 0.2s ease-out;
-                }
-            `}</style>
         </div>
     );
 }

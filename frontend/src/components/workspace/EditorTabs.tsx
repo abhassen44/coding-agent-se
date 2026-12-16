@@ -1,5 +1,6 @@
 import React from 'react';
-import { X, Circle, FileCode, FileJson, FileText, FileIcon, Image as ImageIcon } from 'lucide-react';
+import { X, Circle } from 'lucide-react';
+import { getWorkspaceFileIcon } from './fileIcons';
 
 export interface EditorTab {
     path: string;
@@ -13,28 +14,9 @@ interface EditorTabsProps {
     onClose: (path: string) => void;
 }
 
-const getTabIcon = (filename: string) => {
-    const ext = filename.split('.').pop()?.toLowerCase();
-    switch (ext) {
-        case 'js': case 'ts': case 'jsx': case 'tsx':
-        case 'py': case 'html': case 'css': case 'java':
-        case 'cpp': case 'c': case 'go': case 'rs':
-        case 'sh': case 'rb': case 'php':
-            return <FileCode className="w-3.5 h-3.5 text-[#2EFF7B] shrink-0" />;
-        case 'json':
-            return <FileJson className="w-3.5 h-3.5 text-[#E6CD69] shrink-0" />;
-        case 'png': case 'jpg': case 'svg': case 'gif': case 'webp':
-            return <ImageIcon className="w-3.5 h-3.5 text-[#69E6E6] shrink-0" />;
-        case 'md': case 'txt': case 'log':
-            return <FileText className="w-3.5 h-3.5 text-[#8FAEA2] shrink-0" />;
-        default:
-            return <FileIcon className="w-3.5 h-3.5 text-[#5A7268] shrink-0" />;
-    }
-};
-
 export const EditorTabs: React.FC<EditorTabsProps> = ({ tabs, activePath, onSelect, onClose }) => {
     return (
-        <div className="flex bg-[#0B0F0E] border-b border-[#1F2D28] overflow-x-auto no-scrollbar">
+        <div className="no-scrollbar flex h-9 shrink-0 overflow-x-auto border-b border-[#323663] bg-[#0E1019]">
             {tabs.map((tab) => {
                 const isActive = tab.path === activePath;
                 const filename = tab.path.split('/').pop() || tab.path;
@@ -43,27 +25,27 @@ export const EditorTabs: React.FC<EditorTabsProps> = ({ tabs, activePath, onSele
                     <div
                         key={tab.path}
                         onClick={() => onSelect(tab.path)}
-                        className={`flex items-center min-w-[120px] max-w-[200px] h-9 px-3 border-r border-[#1F2D28] cursor-pointer transition-colors select-none group ${
-                            isActive 
-                                ? 'bg-[#111917] border-t-2 border-t-[#2EFF7B] text-[#2EFF7B]' 
-                                : 'bg-[#0B0F0E] text-[#8FAEA2] hover:bg-[#111917]'
+                        className={`group flex h-9 min-w-[124px] max-w-[210px] shrink-0 cursor-pointer select-none items-center border-r border-[#323663] px-3 transition-colors ${
+                            isActive
+                                ? 'border-t-2 border-t-[#6366F1] bg-[#090B12] text-[#EEF1FA]'
+                                : 'bg-[#0E1019] text-[#9BA3BC] hover:bg-[#181C32] hover:text-[#EEF1FA]'
                         }`}
                         title={tab.path}
                     >
-                        {getTabIcon(filename)}
-                        <span className="flex-1 text-sm truncate ml-2 mr-2">{filename}</span>
-                        
-                        <div 
-                            className="flex items-center justify-center w-5 h-5 rounded hover:bg-[#1A2420] text-[#5A7268] hover:text-[#E6F1EC]"
+                        {getWorkspaceFileIcon(filename, 'h-3.5 w-3.5 shrink-0')}
+                        <span className="ml-2 mr-2 flex-1 truncate font-mono text-xs">{filename}</span>
+
+                        <div
+                            className="flex h-5 w-5 items-center justify-center text-[#666F8D] transition-colors hover:bg-[#181C32] hover:text-[#EEF1FA]"
                             onClick={(e) => {
                                 e.stopPropagation();
                                 onClose(tab.path);
                             }}
                         >
                             {tab.isDirty ? (
-                                <Circle className="w-2 h-2 fill-current group-hover:hidden" />
+                                <Circle className="h-2 w-2 fill-[#F59E0B] text-[#F59E0B] group-hover:hidden" />
                             ) : null}
-                            <X className={`w-3.5 h-3.5 ${tab.isDirty ? 'hidden group-hover:block' : ''}`} />
+                            <X className={`h-3.5 w-3.5 ${tab.isDirty ? 'hidden group-hover:block' : ''}`} />
                         </div>
                     </div>
                 );

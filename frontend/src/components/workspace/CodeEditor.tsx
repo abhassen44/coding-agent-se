@@ -33,33 +33,33 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
         monaco.editor.defineTheme("ica-dark", {
             base: "vs-dark",
             inherit: true,
-            rules: [{ token: "", background: "111917" }],
+            rules: [{ token: "", background: "090B12" }],
             colors: {
-                "editor.background": "#111917",
-                "editor.foreground": "#E6F1EC",
-                "editor.lineHighlightBackground": "#1A242066",
-                "editor.selectionBackground": "#2EFF7B22",
-                "editor.selectionHighlightBackground": "#2EFF7B11",
-                "editor.wordHighlightBackground": "#2EFF7B15",
-                "editorCursor.foreground": "#2EFF7B",
-                "editorLineNumber.foreground": "#3A4F46",
-                "editorLineNumber.activeForeground": "#8FAEA2",
-                "editorIndentGuide.background": "#1F2D28",
-                "editorIndentGuide.activeBackground": "#2EFF7B33",
-                "editorBracketMatch.background": "#2EFF7B15",
-                "editorBracketMatch.border": "#2EFF7B55",
-                "editorBracketHighlight.foreground1": "#2EFF7B",
-                "editorBracketHighlight.foreground2": "#69B4E6",
-                "editorBracketHighlight.foreground3": "#E6CD69",
-                "editorBracketHighlight.foreground4": "#7EE5FF",
-                "editorSuggestWidget.background": "#0B0F0E",
-                "editorSuggestWidget.border": "#1F2D28",
-                "editorSuggestWidget.selectedBackground": "#1A2420",
-                "scrollbarSlider.background": "#1F2D2855",
-                "scrollbarSlider.hoverBackground": "#2EFF7B33",
-                "scrollbarSlider.activeBackground": "#2EFF7B55",
-                "editorOverviewRuler.border": "#1F2D28",
-                "editorGutter.background": "#111917",
+                "editor.background": "#090B12",
+                "editor.foreground": "#EEF1FA",
+                "editor.lineHighlightBackground": "#141538",
+                "editor.selectionBackground": "#6366F138",
+                "editor.selectionHighlightBackground": "#6366F122",
+                "editor.wordHighlightBackground": "#6366F125",
+                "editorCursor.foreground": "#34D399",
+                "editorLineNumber.foreground": "#4B5270",
+                "editorLineNumber.activeForeground": "#93C5FD",
+                "editorIndentGuide.background": "#1F2233",
+                "editorIndentGuide.activeBackground": "#6366F155",
+                "editorBracketMatch.background": "#34D3991A",
+                "editorBracketMatch.border": "#34D39966",
+                "editorBracketHighlight.foreground1": "#93C5FD",
+                "editorBracketHighlight.foreground2": "#34D399",
+                "editorBracketHighlight.foreground3": "#F59E0B",
+                "editorBracketHighlight.foreground4": "#818CF8",
+                "editorSuggestWidget.background": "#0E1019",
+                "editorSuggestWidget.border": "#323663",
+                "editorSuggestWidget.selectedBackground": "#181C32",
+                "scrollbarSlider.background": "#32366355",
+                "scrollbarSlider.hoverBackground": "#6366F155",
+                "scrollbarSlider.activeBackground": "#6366F188",
+                "editorOverviewRuler.border": "#1F2233",
+                "editorGutter.background": "#090B12",
             },
         });
         monaco.editor.setTheme("ica-dark");
@@ -98,7 +98,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
     })();
 
     return (
-        <div className="h-full w-full bg-[#111917]">
+        <div className="h-full w-full bg-[#090B12]">
             <Editor
                 height="100%"
                 language={resolvedLanguage}
@@ -127,7 +127,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
                     "semanticHighlighting.enabled": true,
                 }}
                 loading={
-                    <div className="flex h-full w-full items-center justify-center text-[#5A7268]">
+                    <div className="flex h-full w-full items-center justify-center bg-[#090B12] font-mono text-xs text-[#666F8D]">
                         Loading Editor...
                     </div>
                 }

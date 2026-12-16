@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
     Bell,
+    ChevronDown,
     ChevronRight,
     FolderGit2,
     History,
@@ -12,15 +13,15 @@ import {
     LogOut,
     MessageSquare,
     Search,
-    Settings,
+    Shield,
     TerminalSquare,
     Upload,
-    UserCircle2,
     Wrench,
     X,
 } from "lucide-react";
-import { useIsLoggedIn } from "@/lib/auth";
 import { apiClient } from "@/lib/api";
+import { getJwtPayload, useAuthToken } from "@/lib/auth";
+import { BrandMark, MonoBadge, SharpButton } from "@/components/ui";
 
 interface Suggestion {
     type: "recent" | "page" | "repo";
@@ -39,15 +40,22 @@ interface RepoSuggestion {
 const RECENT_SEARCHES_KEY = "recent_searches";
 
 const PAGES = [
-    { label: "Chat", href: "/chat", icon: <MessageSquare className="h-4 w-4" /> },
-    { label: "Repository", href: "/repository", icon: <FolderGit2 className="h-4 w-4" /> },
-    { label: "Workspace", href: "/workspace", icon: <Wrench className="h-4 w-4" /> },
-    { label: "Upload Files", href: "/upload", icon: <Upload className="h-4 w-4" /> },
-    { label: "Dashboard", href: "/dashboard", icon: <LayoutDashboard className="h-4 w-4" /> },
-    { label: "Execution", href: "/execute", icon: <TerminalSquare className="h-4 w-4" /> },
+    { label: "Chat", href: "/chat", icon: <MessageSquare className="h-3.5 w-3.5" /> },
+    { label: "Repository", href: "/repository", icon: <FolderGit2 className="h-3.5 w-3.5" /> },
+    { label: "Workspace", href: "/workspace", icon: <Wrench className="h-3.5 w-3.5" /> },
+    { label: "Upload Files", href: "/upload", icon: <Upload className="h-3.5 w-3.5" /> },
+    { label: "Dashboard", href: "/dashboard", icon: <LayoutDashboard className="h-3.5 w-3.5" /> },
+    { label: "Execution", href: "/execute", icon: <TerminalSquare className="h-3.5 w-3.5" /> },
 ] as const;
 
-function readRecentSearches() {
+const LANDING_LINKS = [
+    { label: "Platform", href: "/" },
+    { label: "Repositories", href: "/repository" },
+    { label: "Execution", href: "/execute" },
+    { label: "Chat", href: "/chat" },
+] as const;
+
+function readRecentSearches(): string[] {
     if (typeof window === "undefined") return [];
     try {
         const raw = window.localStorage.getItem(RECENT_SEARCHES_KEY);
@@ -58,24 +66,52 @@ function readRecentSearches() {
 }
 
 export default function TopNav() {
+    const pathname = usePathname();
+    const isLanding = pathname === "/";
+    const token = useAuthToken();
+    const isLoggedIn = Boolean(token);
+    const router = useRouter();
+
     const [searchQuery, setSearchQuery] = useState("");
     const [showUserMenu, setShowUserMenu] = useState(false);
     const [showSuggestions, setShowSuggestions] = useState(false);
+    const [showLandingSearch, setShowLandingSearch] = useState(false);
     const [selectedIdx, setSelectedIdx] = useState(-1);
     const [repos, setRepos] = useState<RepoSuggestion[]>([]);
+    const [userMeta, setUserMeta] = useState<{ email: string; role: string } | null>(null);
     const [recentSearches, setRecentSearches] = useState<string[]>(() => readRecentSearches());
-    const isLoggedIn = useIsLoggedIn();
-    const router = useRouter();
+
     const searchRef = useRef<HTMLInputElement>(null);
     const dropdownRef = useRef<HTMLDivElement>(null);
+    const userMenuRef = useRef<HTMLDivElement>(null);
+
+    const jwtRole = useMemo(() => {
+        if (!token) return null;
+        const payload = getJwtPayload(token);
+        return typeof payload?.role === "string" ? payload.role : null;
+    }, [token]);
+
+    const visibleUserMeta = isLoggedIn ? userMeta : null;
+    const effectiveRole = (visibleUserMeta?.role || jwtRole || "USER").toUpperCase();
+    const effectiveEmail = visibleUserMeta?.email || "engineer@ica.dev";
 
     useEffect(() => {
-        if (!isLoggedIn) return;
+        if (!isLoggedIn) {
+            return;
+        }
 
         let cancelled = false;
-        apiClient.listRepositories()
+        apiClient
+            .listRepositories()
             .then((data) => {
                 if (!cancelled) setRepos(data.repositories || []);
+            })
+            .catch(() => undefined);
+
+        apiClient
+            .getMe()
+            .then((me) => {
+                if (!cancelled) setUserMeta({ email: me.email, role: me.role });
             })
             .catch(() => undefined);
 
@@ -88,13 +124,20 @@ export default function TopNav() {
         const handleKeyDown = (event: KeyboardEvent) => {
             if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
                 event.preventDefault();
-                searchRef.current?.focus();
-                setShowSuggestions(true);
+                if (isLanding) {
+                    setShowLandingSearch(true);
+                }
+                window.setTimeout(() => {
+                    searchRef.current?.focus();
+                    setShowSuggestions(true);
+                }, 10);
                 return;
             }
 
             if (event.key === "Escape") {
                 setShowSuggestions(false);
+                setShowLandingSearch(false);
+                setShowUserMenu(false);
                 setSelectedIdx(-1);
                 searchRef.current?.blur();
             }
@@ -110,7 +153,7 @@ export default function TopNav() {
             window.removeEventListener("keydown", handleKeyDown);
             window.removeEventListener("storage", handleStorageRefresh);
         };
-    }, []);
+    }, [isLanding]);
 
     useEffect(() => {
         const handler = (event: MouseEvent) => {
@@ -121,6 +164,9 @@ export default function TopNav() {
             ) {
                 setShowSuggestions(false);
                 setSelectedIdx(-1);
+            }
+            if (userMenuRef.current && !userMenuRef.current.contains(event.target as Node)) {
+                setShowUserMenu(false);
             }
         };
 
@@ -142,7 +188,7 @@ export default function TopNav() {
                     type: "recent" as const,
                     label: value,
                     query: value,
-                    icon: <History className="h-4 w-4" />,
+                    icon: <History className="h-3.5 w-3.5" />,
                 })),
                 ...PAGES.map((page) => ({
                     type: "page" as const,
@@ -169,7 +215,7 @@ export default function TopNav() {
                     label: repo.name,
                     sublabel: "Repository",
                     href: "/repository",
-                    icon: <FolderGit2 className="h-4 w-4" />,
+                    icon: <FolderGit2 className="h-3.5 w-3.5" />,
                 })),
             ...visibleRecentSearches
                 .filter((value) => value.toLowerCase().includes(query))
@@ -177,13 +223,13 @@ export default function TopNav() {
                     type: "recent" as const,
                     label: value,
                     query: value,
-                    icon: <History className="h-4 w-4" />,
+                    icon: <History className="h-3.5 w-3.5" />,
                 })),
             {
                 type: "recent" as const,
                 label: `Ask AI: "${searchQuery.trim()}"`,
                 query: searchQuery.trim(),
-                icon: <MessageSquare className="h-4 w-4" />,
+                icon: <MessageSquare className="h-3.5 w-3.5" />,
             },
         ];
     }, [isLoggedIn, repos, searchQuery, visibleRecentSearches]);
@@ -193,36 +239,42 @@ export default function TopNav() {
         setRecentSearches(nextValues);
     }, []);
 
-    const saveSearch = useCallback((query: string) => {
-        const normalized = query.trim();
-        if (!normalized) return;
+    const saveSearch = useCallback(
+        (query: string) => {
+            const normalized = query.trim();
+            if (!normalized) return;
 
-        const nextValues = [
-            normalized,
-            ...recentSearches.filter((value) => value !== normalized),
-        ].slice(0, 8);
+            const nextValues = [normalized, ...recentSearches.filter((value) => value !== normalized)].slice(0, 8);
+            persistRecentSearches(nextValues);
+        },
+        [persistRecentSearches, recentSearches]
+    );
 
-        persistRecentSearches(nextValues);
-    }, [persistRecentSearches, recentSearches]);
+    const clearSearch = useCallback(
+        (query: string) => {
+            persistRecentSearches(recentSearches.filter((value) => value !== query));
+        },
+        [persistRecentSearches, recentSearches]
+    );
 
-    const clearSearch = useCallback((query: string) => {
-        persistRecentSearches(recentSearches.filter((value) => value !== query));
-    }, [persistRecentSearches, recentSearches]);
+    const executeSuggestion = useCallback(
+        (suggestion: Suggestion) => {
+            setShowSuggestions(false);
+            setShowLandingSearch(false);
+            setSearchQuery("");
 
-    const executeSuggestion = useCallback((suggestion: Suggestion) => {
-        setShowSuggestions(false);
-        setSearchQuery("");
+            if (suggestion.type === "page" || suggestion.type === "repo") {
+                router.push(suggestion.href || "/");
+                return;
+            }
 
-        if (suggestion.type === "page" || suggestion.type === "repo") {
-            router.push(suggestion.href || "/");
-            return;
-        }
-
-        if (suggestion.query) {
-            saveSearch(suggestion.query);
-            router.push(`/chat?q=${encodeURIComponent(suggestion.query)}`);
-        }
-    }, [router, saveSearch]);
+            if (suggestion.query) {
+                saveSearch(suggestion.query);
+                router.push(`/chat?q=${encodeURIComponent(suggestion.query)}`);
+            }
+        },
+        [router, saveSearch]
+    );
 
     const handleSearch = (event: React.FormEvent) => {
         event.preventDefault();
@@ -232,6 +284,7 @@ export default function TopNav() {
         saveSearch(query);
         setSearchQuery("");
         setShowSuggestions(false);
+        setShowLandingSearch(false);
         router.push(`/chat?q=${encodeURIComponent(query)}`);
     };
 
@@ -273,184 +326,303 @@ export default function TopNav() {
         }));
     }, [suggestions]);
 
-    return (
-        <header className="fixed inset-x-0 top-0 z-50 border-b border-[color:var(--border-color)] bg-[color:var(--bg-primary)]/95 backdrop-blur-md">
-            <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between px-4 md:px-6">
-                <Link href="/" className="flex shrink-0 items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-[color:var(--accent-primary)]/30 bg-[color:var(--accent-primary)]/10 text-[color:var(--accent-primary)]">
-                        <Wrench className="h-5 w-5" />
-                    </div>
-                    <div className="flex flex-col">
-                        <span className="text-lg font-semibold tracking-tight text-[color:var(--text-primary)]">ICA</span>
-                        <span className="text-[10px] uppercase tracking-[0.24em] text-[color:var(--text-muted)]">Coding Agent</span>
-                    </div>
-                </Link>
+    const renderSuggestionsDropdown = () =>
+        showSuggestions && suggestions.length > 0 ? (
+            <div
+                ref={dropdownRef}
+                className="absolute inset-x-0 top-full z-50 mt-1 border border-[#323663] bg-[#0E1019]"
+            >
+                {groupedSuggestions.map((group) => {
+                    if (group.items.length === 0) return null;
 
-                <div className="relative mx-4 hidden max-w-2xl flex-1 md:block">
-                    <form onSubmit={handleSearch}>
-                        <div className="relative">
-                            <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[color:var(--text-muted)]" />
-                            <input
-                                ref={searchRef}
-                                type="text"
-                                placeholder="Search pages, repos, and prompts"
-                                value={searchQuery}
-                                onChange={(event) => {
-                                    setSearchQuery(event.target.value);
-                                    setSelectedIdx(-1);
-                                    setShowSuggestions(true);
-                                }}
-                                onFocus={() => setShowSuggestions(true)}
-                                onKeyDown={handleInputKeyDown}
-                                className="w-full rounded-2xl border border-[color:var(--border-color)] bg-[color:var(--bg-surface)] px-11 py-3 pr-20 text-sm text-[color:var(--text-primary)] outline-none transition-colors placeholder:text-[color:var(--text-muted)] focus:border-[color:var(--accent-primary)]"
-                            />
-                            <div className="absolute right-3 top-1/2 flex -translate-y-1/2 items-center gap-2">
-                                {searchQuery ? (
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setSearchQuery("");
-                                            searchRef.current?.focus();
-                                        }}
-                                        className="rounded-full bg-[color:var(--bg-elevated)] p-1 text-[color:var(--text-muted)] transition-colors hover:text-[color:var(--text-primary)]"
-                                        aria-label="Clear search"
-                                    >
-                                        <X className="h-3.5 w-3.5" />
-                                    </button>
-                                ) : (
-                                    <kbd className="rounded-md border border-[color:var(--border-color)] bg-[color:var(--bg-elevated)] px-1.5 py-0.5 text-[10px] text-[color:var(--text-muted)]">
-                                        Ctrl+K
-                                    </kbd>
-                                )}
+                    return (
+                        <div key={group.type}>
+                            <div className="border-b border-[#1F2233] bg-[#07080D] px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-[#666F8D]">
+                                {group.title}
                             </div>
-                        </div>
-                    </form>
-
-                    {showSuggestions && suggestions.length > 0 ? (
-                        <div
-                            ref={dropdownRef}
-                            className="absolute inset-x-0 top-full mt-2 overflow-hidden rounded-2xl border border-[color:var(--border-color)] bg-[color:var(--bg-surface)] shadow-2xl shadow-black/40"
-                        >
-                            {groupedSuggestions.map((group) => {
-                                if (group.items.length === 0) return null;
+                            {group.items.map((item) => {
+                                const index = suggestions.indexOf(item);
+                                const isSelected = index === selectedIdx;
 
                                 return (
-                                    <div key={group.type}>
-                                        <div className="border-b border-[color:var(--border-color)] bg-[color:var(--bg-primary)]/70 px-3 py-1.5 text-[10px] uppercase tracking-[0.2em] text-[color:var(--text-muted)]">
-                                            {group.title}
+                                    <div
+                                        key={`${item.type}-${item.label}`}
+                                        onMouseDown={() => executeSuggestion(item)}
+                                        onMouseEnter={() => setSelectedIdx(index)}
+                                        className={`group flex cursor-pointer items-center gap-3 border-b border-[#1F2233]/60 px-3 py-2.5 transition-colors ${
+                                            isSelected ? "bg-[#181C32] border-l-2 border-l-[#6366F1]" : "hover:bg-[#181C32]/60"
+                                        }`}
+                                    >
+                                        <span
+                                            className={`flex h-7 w-7 items-center justify-center border ${
+                                                isSelected
+                                                    ? "border-[#6366F1] text-[#6366F1]"
+                                                    : "border-[#1F2233] text-[#9BA3BC]"
+                                            }`}
+                                        >
+                                            {item.icon}
+                                        </span>
+                                        <div className="min-w-0 flex-1">
+                                            <div className={`truncate text-xs font-medium ${isSelected ? "text-[#EEF1FA]" : "text-[#9BA3BC]"}`}>
+                                                {item.label}
+                                            </div>
+                                            {item.sublabel ? (
+                                                <div className="truncate font-mono text-[10px] text-[#666F8D]">{item.sublabel}</div>
+                                            ) : null}
                                         </div>
-                                        {group.items.map((item) => {
-                                            const index = suggestions.indexOf(item);
-                                            const isSelected = index === selectedIdx;
-
-                                            return (
-                                                <div
-                                                    key={`${item.type}-${item.label}`}
-                                                    onMouseDown={() => executeSuggestion(item)}
-                                                    onMouseEnter={() => setSelectedIdx(index)}
-                                                    className={`group flex cursor-pointer items-center gap-3 px-3 py-3 transition-colors ${
-                                                        isSelected ? "bg-[color:var(--accent-primary)]/10" : "hover:bg-[color:var(--bg-elevated)]"
-                                                    }`}
-                                                >
-                                                    <span className={`flex h-8 w-8 items-center justify-center rounded-xl border ${
-                                                        isSelected
-                                                            ? "border-[color:var(--accent-primary)]/40 text-[color:var(--accent-primary)]"
-                                                            : "border-[color:var(--border-color)] text-[color:var(--text-secondary)]"
-                                                    }`}>
-                                                        {item.icon}
-                                                    </span>
-                                                    <div className="min-w-0 flex-1">
-                                                        <div className={`truncate text-sm ${isSelected ? "text-[color:var(--accent-primary)]" : "text-[color:var(--text-primary)]"}`}>
-                                                            {item.label}
-                                                        </div>
-                                                        {item.sublabel ? (
-                                                            <div className="truncate text-xs text-[color:var(--text-muted)]">{item.sublabel}</div>
-                                                        ) : null}
-                                                    </div>
-                                                    {item.type === "recent" && item.query ? (
-                                                        <button
-                                                            type="button"
-                                                            onMouseDown={(event) => {
-                                                                event.stopPropagation();
-                                                                clearSearch(item.query as string);
-                                                            }}
-                                                            className="rounded-full p-1 text-[color:var(--text-muted)] opacity-0 transition-opacity hover:text-red-400 group-hover:opacity-100"
-                                                            aria-label="Remove recent search"
-                                                        >
-                                                            <X className="h-3.5 w-3.5" />
-                                                        </button>
-                                                    ) : (
-                                                        <ChevronRight className={`h-4 w-4 ${isSelected ? "text-[color:var(--accent-primary)]" : "text-[color:var(--text-muted)]"}`} />
-                                                    )}
-                                                </div>
-                                            );
-                                        })}
+                                        {item.type === "recent" && item.query ? (
+                                            <button
+                                                type="button"
+                                                onMouseDown={(event) => {
+                                                    event.stopPropagation();
+                                                    clearSearch(item.query as string);
+                                                }}
+                                                className="p-1 text-[#666F8D] opacity-0 transition-opacity hover:text-[#FF5543] group-hover:opacity-100"
+                                                aria-label="Remove recent search"
+                                            >
+                                                <X className="h-3.5 w-3.5" />
+                                            </button>
+                                        ) : (
+                                            <ChevronRight className={`h-3.5 w-3.5 ${isSelected ? "text-[#6366F1]" : "text-[#666F8D]"}`} />
+                                        )}
                                     </div>
                                 );
                             })}
-                            <div className="flex items-center justify-between border-t border-[color:var(--border-color)] px-3 py-2 text-[10px] text-[color:var(--text-muted)]">
-                                <span>Use arrow keys to navigate</span>
-                                <span>Enter to open</span>
+                        </div>
+                    );
+                })}
+                <div className="flex items-center justify-between bg-[#07080D] px-3 py-1.5 font-mono text-[10px] uppercase tracking-wider text-[#666F8D]">
+                    <span>↑↓ Navigate</span>
+                    <span>Enter Open</span>
+                </div>
+            </div>
+        ) : null;
+
+    if (isLanding) {
+        return (
+            <div className="sticky top-0 z-50 w-full bg-[#07080D]/95 backdrop-blur-sm">
+                {/* 32px Top Announcement Strip */}
+                <Link
+                    href="/execute"
+                    className="flex h-8 w-full items-center justify-center border-b border-[#FF5543]/30 bg-[#3A0B0B] px-4 text-center font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[#FFDAD5] transition-colors hover:bg-[#491010]"
+                >
+                    <span className="truncate">
+                        AI CODE ENGINE V2.4 · ISOLATED DOCKER EXECUTION &amp; RAG CONTEXT LIVE -&gt;
+                    </span>
+                </Link>
+
+                {/* 56px Inset Architectural Navbar */}
+                <header className="w-full border-b border-[#1F2233]">
+                    <div className="mx-auto flex h-14 max-w-[1280px] items-center justify-between border-x border-[#1F2233] px-4 sm:px-6">
+                        <div className="flex items-center gap-8">
+                            <Link href="/" aria-label="ICA Home">
+                                <BrandMark label="ICA" />
+                            </Link>
+
+                            <nav className="hidden items-center gap-6 md:flex" aria-label="Primary navigation">
+                                {LANDING_LINKS.map((item) => {
+                                    const active = pathname === item.href;
+                                    return (
+                                        <Link
+                                            key={item.label}
+                                            href={item.href}
+                                            className={`relative py-4 text-sm font-medium transition-colors ${
+                                                active
+                                                    ? "text-[#EEF1FA] after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-gradient-to-r after:from-[#8B5CF6] after:to-[#EC4899]"
+                                                    : "text-[#9BA3BC] hover:text-[#EEF1FA]"
+                                            }`}
+                                        >
+                                            {item.label}
+                                        </Link>
+                                    );
+                                })}
+                            </nav>
+                        </div>
+
+                        <div className="flex items-center gap-2.5">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setShowLandingSearch((prev) => !prev);
+                                    window.setTimeout(() => {
+                                        searchRef.current?.focus();
+                                        setShowSuggestions(true);
+                                    }, 20);
+                                }}
+                                className="hidden sm:inline-flex items-center gap-2 border border-[#1F2233] bg-[#0E1019] px-2.5 py-1.5 font-mono text-[11px] text-[#9BA3BC] transition-colors hover:border-[#6366F1] hover:text-[#EEF1FA]"
+                                aria-label="Open command search"
+                            >
+                                <Search className="h-3.5 w-3.5" />
+                                <span>⌘K</span>
+                            </button>
+
+                            {isLoggedIn ? (
+                                <SharpButton href="/dashboard" variant="ghost" radius="sharp" size="sm">
+                                    Command Hub
+                                </SharpButton>
+                            ) : (
+                                <SharpButton href="/login" variant="ghost" radius="sharp" size="sm">
+                                    Log In
+                                </SharpButton>
+                            )}
+
+                            <SharpButton href="/workspace" variant="vermilion" radius="cta" size="sm">
+                                Open Workspace
+                            </SharpButton>
+                        </div>
+                    </div>
+
+                    {showLandingSearch ? (
+                        <div className="mx-auto max-w-[1280px] border-x border-t border-[#1F2233] bg-[#0E1019] px-6 py-3">
+                            <div className="relative mx-auto max-w-2xl">
+                                <form onSubmit={handleSearch} className="relative flex items-center border border-[#323663] bg-[#07080D] px-3 py-2">
+                                    <Search className="mr-2.5 h-4 w-4 shrink-0 text-[#666F8D]" />
+                                    <input
+                                        ref={searchRef}
+                                        type="text"
+                                        placeholder="Search repositories, pages, or ask the coding agent..."
+                                        value={searchQuery}
+                                        onChange={(e) => {
+                                            setSearchQuery(e.target.value);
+                                            setSelectedIdx(-1);
+                                            setShowSuggestions(true);
+                                        }}
+                                        onFocus={() => setShowSuggestions(true)}
+                                        onKeyDown={handleInputKeyDown}
+                                        className="w-full border-0 bg-transparent p-0 text-xs text-[#EEF1FA] placeholder:text-[#666F8D] focus:outline-none"
+                                    />
+                                    <kbd className="ml-2 border border-[#1F2233] bg-[#181C32] px-1.5 py-0.5 font-mono text-[10px] text-[#9BA3BC]">
+                                        ESC
+                                    </kbd>
+                                </form>
+                                {renderSuggestionsDropdown()}
                             </div>
                         </div>
                     ) : null}
-                </div>
+                </header>
+            </div>
+        );
+    }
 
-                <div className="flex shrink-0 items-center gap-2">
-                    <button className="rounded-xl p-2 text-[color:var(--text-secondary)] transition-colors hover:bg-[color:var(--bg-surface)] hover:text-[color:var(--text-primary)]" aria-label="Notifications">
-                        <Bell className="h-4 w-4" />
-                    </button>
-                    <button className="rounded-xl p-2 text-[color:var(--text-secondary)] transition-colors hover:bg-[color:var(--bg-surface)] hover:text-[color:var(--text-primary)]" aria-label="Settings">
-                        <Settings className="h-4 w-4" />
-                    </button>
-                    <div className="mx-1 hidden h-8 w-px bg-[color:var(--border-color)] sm:block" />
+    return (
+        <header className="fixed inset-x-0 top-0 z-50 flex h-14 items-center border-b border-[#1F2233] bg-[#07080D]">
+            {/* Left 224px Brand Cell Aligned Pixel-for-Pixel with AppSidebar Rail */}
+            <div className="flex h-full w-auto shrink-0 items-center px-5 pl-14 md:w-56 md:border-r md:border-[#1F2233] md:pl-5">
+                <Link href="/" aria-label="ICA Platform">
+                    <BrandMark label="ICA // CONTROL" />
+                </Link>
+            </div>
 
-                    {isLoggedIn ? (
-                        <div className="relative">
-                            <button
-                                onClick={() => setShowUserMenu((open) => !open)}
-                                className="flex items-center gap-2 rounded-2xl border border-[color:var(--border-color)] bg-[color:var(--bg-surface)] px-3 py-1.5 transition-colors hover:border-[color:var(--accent-primary)]/40"
-                            >
-                                <UserCircle2 className="h-7 w-7 text-[color:var(--accent-primary)]" />
-                            </button>
-
-                            {showUserMenu ? (
-                                <div className="absolute right-0 top-full mt-2 w-48 overflow-hidden rounded-2xl border border-[color:var(--border-color)] bg-[color:var(--bg-surface)] shadow-2xl shadow-black/40">
-                                    <Link
-                                        href="/dashboard"
-                                        onClick={() => setShowUserMenu(false)}
-                                        className="flex items-center gap-2 px-4 py-3 text-sm text-[color:var(--text-secondary)] transition-colors hover:bg-[color:var(--bg-elevated)] hover:text-[color:var(--text-primary)]"
-                                    >
-                                        <LayoutDashboard className="h-4 w-4" />
-                                        Dashboard
-                                    </Link>
-                                    <button
-                                        type="button"
-                                        className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm text-[color:var(--text-secondary)] transition-colors hover:bg-[color:var(--bg-elevated)] hover:text-[color:var(--text-primary)]"
-                                    >
-                                        <Settings className="h-4 w-4" />
-                                        Settings
-                                    </button>
-                                    <hr className="border-[color:var(--border-color)]" />
-                                    <button
-                                        onClick={handleLogout}
-                                        className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm text-red-400 transition-colors hover:bg-red-500/10"
-                                    >
-                                        <LogOut className="h-4 w-4" />
-                                        Sign out
-                                    </button>
-                                </div>
-                            ) : null}
+            {/* Center Global Command Search */}
+            <div className="relative mx-4 hidden flex-1 max-w-2xl md:block">
+                <form onSubmit={handleSearch}>
+                    <div className="relative flex items-center border border-[#1F2233] bg-[#0E1019] px-3 py-1.5 focus-within:border-[#6366F1] transition-colors">
+                        <Search className="pointer-events-none mr-2.5 h-3.5 w-3.5 shrink-0 text-[#666F8D]" />
+                        <input
+                            ref={searchRef}
+                            type="text"
+                            placeholder="Search repositories, files, execution logs..."
+                            value={searchQuery}
+                            onChange={(event) => {
+                                setSearchQuery(event.target.value);
+                                setSelectedIdx(-1);
+                                setShowSuggestions(true);
+                            }}
+                            onFocus={() => setShowSuggestions(true)}
+                            onKeyDown={handleInputKeyDown}
+                            className="w-full border-0 bg-transparent p-0 text-xs text-[#EEF1FA] placeholder:text-[#666F8D] focus:outline-none"
+                        />
+                        <div className="ml-2 flex items-center gap-1.5 shrink-0">
+                            {searchQuery ? (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setSearchQuery("");
+                                        searchRef.current?.focus();
+                                    }}
+                                    className="p-0.5 text-[#666F8D] hover:text-[#EEF1FA]"
+                                    aria-label="Clear search"
+                                >
+                                    <X className="h-3.5 w-3.5" />
+                                </button>
+                            ) : (
+                                <kbd className="border border-[#1F2233] bg-[#181C32] px-1.5 py-0.5 font-mono text-[10px] text-[#9BA3BC]">
+                                    ⌘K
+                                </kbd>
+                            )}
                         </div>
-                    ) : (
-                        <Link
-                            href="/login"
-                            className="rounded-2xl bg-[color:var(--accent-primary)] px-4 py-2 text-sm font-semibold text-[color:var(--bg-primary)] transition-colors hover:bg-[color:var(--accent-secondary)]"
+                    </div>
+                </form>
+                {renderSuggestionsDropdown()}
+            </div>
+
+            {/* Right Status & Identity Cluster */}
+            <div className="ml-auto flex shrink-0 items-center gap-2.5 pr-4 sm:pr-5">
+                <MonoBadge variant="outline" pulseDot className="hidden lg:inline-flex py-1">
+                    SANDBOX READY
+                </MonoBadge>
+
+                <Link
+                    href="/execute"
+                    className="hidden sm:flex h-8 w-8 items-center justify-center border border-[#1F2233] bg-[#0E1019] text-[#9BA3BC] transition-colors hover:border-[#6366F1] hover:text-[#EEF1FA]"
+                    aria-label="Execution logs"
+                    title="Sandbox Execution"
+                >
+                    <Bell className="h-3.5 w-3.5" />
+                </Link>
+
+                {isLoggedIn ? (
+                    <div className="relative" ref={userMenuRef}>
+                        <button
+                            type="button"
+                            onClick={() => setShowUserMenu((open) => !open)}
+                            className="flex h-8 items-center gap-2 border border-[#1F2233] bg-[#0E1019] px-2.5 font-mono text-[11px] text-[#EEF1FA] transition-colors hover:border-[#6366F1]"
+                            aria-label="Account menu"
                         >
-                            Sign in
-                        </Link>
-                    )}
-                </div>
+                            <span className="max-w-[130px] truncate text-[#9BA3BC] hidden sm:inline">
+                                {effectiveEmail}
+                            </span>
+                            <span className="text-[#666F8D] hidden sm:inline">·</span>
+                            <span className="text-[#34D399] font-semibold">{effectiveRole}</span>
+                            <ChevronDown className="h-3 w-3 text-[#666F8D]" />
+                        </button>
+
+                        {showUserMenu ? (
+                            <div className="absolute right-0 top-full z-50 mt-1 w-52 border border-[#323663] bg-[#0E1019]">
+                                <Link
+                                    href="/dashboard"
+                                    onClick={() => setShowUserMenu(false)}
+                                    className="flex items-center gap-2.5 border-b border-[#1F2233] px-3.5 py-2.5 text-xs text-[#9BA3BC] transition-colors hover:bg-[#181C32] hover:text-[#EEF1FA]"
+                                >
+                                    <LayoutDashboard className="h-3.5 w-3.5 text-[#6366F1]" />
+                                    Command Hub
+                                </Link>
+                                {effectiveRole === "ADMIN" ? (
+                                    <Link
+                                        href="/admin"
+                                        onClick={() => setShowUserMenu(false)}
+                                        className="flex items-center gap-2.5 border-b border-[#1F2233] px-3.5 py-2.5 text-xs text-[#34D399] transition-colors hover:bg-[#181C32]"
+                                    >
+                                        <Shield className="h-3.5 w-3.5" />
+                                        Admin Console
+                                    </Link>
+                                ) : null}
+                                <button
+                                    type="button"
+                                    onClick={handleLogout}
+                                    className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs text-[#FF5543] transition-colors hover:bg-[#FF5543]/10"
+                                >
+                                    <LogOut className="h-3.5 w-3.5" />
+                                    Sign out
+                                </button>
+                            </div>
+                        ) : null}
+                    </div>
+                ) : (
+                    <SharpButton href="/login" variant="primary" size="sm">
+                        Sign in
+                    </SharpButton>
+                )}
             </div>
         </header>
     );

@@ -411,72 +411,79 @@ export default function ChatInterface() {
     const selectedRepo = repositories.find(r => r.id === selectedRepoId);
 
     return (
-        <div className="flex flex-col h-full bg-[#0B0F0E]">
-            {/* Context Bar */}
-            <div className="border-b border-[#1F2D28] px-4 py-3 bg-[#111917]">
-                <div className="flex items-center gap-3">
-                    <span className="text-[#5A7268] text-sm">Context:</span>
-
+        <div className="flex h-full flex-col bg-[#07080D] text-[#EEF1FA]">
+            {/* Unwrapped 44px Context Bar */}
+            <div className="flex h-11 shrink-0 items-center justify-between gap-2 sm:gap-3 border-b border-[#323663] bg-[#0E1019] px-3 sm:px-4 whitespace-nowrap">
+                <div className="flex min-w-0 flex-1 items-center gap-2 whitespace-nowrap">
                     {/* Repository Dropdown */}
-                    <div className="relative">
+                    <div className="relative shrink-0">
                         <button
+                            type="button"
                             onClick={() => setShowRepoDropdown(!showRepoDropdown)}
-                            className="flex items-center gap-2 px-3 py-2 bg-[#1A2420] border border-[#1F2D28] rounded-xl text-sm hover:border-[#2EFF7B]/50 transition-colors min-w-[180px]"
+                            className="flex h-8 w-[142px] sm:w-auto sm:min-w-[160px] sm:max-w-[220px] items-center gap-2 border border-[#323663] bg-[#181C32] px-2.5 font-mono text-xs text-[#EEF1FA] transition-colors hover:border-[#6366F1]"
                         >
-                            <svg className="w-4 h-4 text-[#2EFF7B]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
-                            </svg>
-                            <span className="flex-1 text-left text-[#E6F1EC] truncate">
+                            <span className="text-[#666F8D]">REPO:</span>
+                            <span className="flex-1 truncate text-left">
                                 {selectedRepo ? selectedRepo.name : "No repository"}
                             </span>
-                            <svg className={`w-4 h-4 text-[#5A7268] transition-transform ${showRepoDropdown ? "rotate-180" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <svg
+                                className={`h-3 w-3 shrink-0 text-[#9BA3BC] transition-transform ${showRepoDropdown ? "rotate-180" : ""}`}
+                                fill="none"
+                                viewBox="0 0 24 24"
+                                stroke="currentColor"
+                            >
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                             </svg>
                         </button>
 
                         {showRepoDropdown && (
-                            <div className="absolute top-full left-0 mt-2 w-64 bg-[#111917] border border-[#1F2D28] rounded-xl shadow-xl z-50 overflow-hidden">
+                            <div className="absolute top-full left-0 z-50 mt-1 w-64 overflow-hidden border border-[#323663] bg-[#0E1019] shadow-2xl">
                                 <button
-                                    onClick={() => { setSelectedRepoId(null); setShowRepoDropdown(false); }}
-                                    className={`w-full px-3 py-2.5 text-left text-sm hover:bg-[#1A2420] transition-colors ${!selectedRepoId ? "bg-[#2EFF7B]/10 text-[#2EFF7B]" : "text-[#8FAEA2]"}`}
+                                    type="button"
+                                    onClick={() => {
+                                        setSelectedRepoId(null);
+                                        setShowRepoDropdown(false);
+                                    }}
+                                    className={`w-full border-b border-[#1F2233] px-3 py-2 text-left font-mono text-xs transition-colors hover:bg-[#181C32] ${
+                                        !selectedRepoId
+                                            ? "border-l-2 border-l-[#6366F1] bg-[#212645] text-[#EEF1FA]"
+                                            : "text-[#9BA3BC]"
+                                    }`}
                                 >
                                     No repository (general chat)
                                 </button>
-                                {repositories.map((repo) => (
-                                    <button
-                                        key={repo.id}
-                                        onClick={() => { setSelectedRepoId(repo.id); setShowRepoDropdown(false); }}
-                                        className={`w-full flex items-center gap-2 px-3 py-2.5 text-left text-sm hover:bg-[#1A2420] transition-colors ${selectedRepoId === repo.id ? "bg-[#2EFF7B]/10 text-[#2EFF7B]" : "text-[#8FAEA2]"}`}
-                                    >
-                                        <span className="truncate">{repo.name}</span>
-                                        <span className="text-xs text-[#5A7268]">({repo.file_count})</span>
-                                    </button>
-                                ))}
+                                <div className="max-h-60 overflow-y-auto divide-y divide-[#1F2233]">
+                                    {repositories.map((repo) => (
+                                        <button
+                                            key={repo.id}
+                                            type="button"
+                                            onClick={() => {
+                                                setSelectedRepoId(repo.id);
+                                                setShowRepoDropdown(false);
+                                            }}
+                                            className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left font-mono text-xs transition-colors hover:bg-[#181C32] ${
+                                                selectedRepoId === repo.id
+                                                    ? "border-l-2 border-l-[#6366F1] bg-[#212645] text-[#EEF1FA]"
+                                                    : "text-[#9BA3BC]"
+                                            }`}
+                                        >
+                                            <span className="truncate">{repo.name}</span>
+                                            <span className="shrink-0 text-[10px] text-[#34D399]">
+                                                ({repo.file_count})
+                                            </span>
+                                        </button>
+                                    ))}
+                                </div>
                             </div>
                         )}
                     </div>
 
-                    {selectedRepoId && (
-                        <span className="text-[#2EFF7B] text-xs bg-[#2EFF7B]/10 px-2 py-1 rounded-lg border border-[#2EFF7B]/30">
-                            ✓ RAG enabled
-                        </span>
-                    )}
-
                     {/* AI Provider Dropdown */}
-                    <div className="relative">
+                    <div className="relative min-w-0 flex-1 sm:flex-initial max-w-[210px] sm:max-w-[270px]">
                         <select
                             value={provider}
                             onChange={(e) => setProvider(e.target.value as ChatProvider)}
-                            className={`appearance-none cursor-pointer px-3 py-1.5 pr-7 rounded-lg text-xs font-medium transition-all duration-200 border focus:outline-none ${provider.startsWith("gemini")
-                                    ? "bg-[#2EFF7B]/10 text-[#2EFF7B] border-[#2EFF7B]/30 hover:bg-[#2EFF7B]/20"
-                                    : provider.startsWith("gemma4")
-                                        ? "bg-blue-500/10 text-blue-400 border-blue-500/30 hover:bg-blue-500/20"
-                                        : provider === "openrouter-free" || provider.startsWith("or-")
-                                            ? "bg-cyan-500/10 text-cyan-400 border-cyan-500/30 hover:bg-cyan-500/20"
-                                            : provider.startsWith("groq-")
-                                                ? "bg-amber-500/10 text-amber-400 border-amber-500/30 hover:bg-amber-500/20"
-                                                : "bg-purple-500/10 text-purple-400 border-purple-500/30 hover:bg-purple-500/20"
-                                }`}
+                            className="h-8 w-full truncate cursor-pointer appearance-none rounded-[2px] border border-[#323663] bg-[#181C32] px-2.5 pr-7 font-mono text-xs font-medium text-[#EEF1FA] transition-colors hover:border-[#6366F1] focus:border-[#6366F1] focus:outline-none"
                             aria-label="AI model"
                         >
                             <option value="gemini">✦ Gemini 3.8 Flash (Free)</option>
@@ -493,36 +500,64 @@ export default function ChatInterface() {
                             <option value="groq-qwen3.8-27b">⚡ Qwen 3.8 27B (Groq Free)</option>
                             <option value="qwen">■ Qwen 3.5 (Local)</option>
                         </select>
-                        <svg className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 w-3 h-3 text-[#5A7268]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <svg
+                            className="pointer-events-none absolute top-1/2 right-2 h-3 w-3 -translate-y-1/2 text-[#9BA3BC]"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            stroke="currentColor"
+                        >
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                         </svg>
                     </div>
                 </div>
+
+                <div className="flex items-center gap-2 shrink-0 whitespace-nowrap">
+                    {selectedRepoId ? (
+                        <span className="bg-[#34D399] px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#07080D]">
+                            RAG GROUNDED
+                        </span>
+                    ) : (
+                        <span className="hidden border border-[#323663] bg-[#07080D] px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#9BA3BC] sm:inline-block">
+                            GENERAL MODE
+                        </span>
+                    )}
+                    <button
+                        type="button"
+                        onClick={() => router.push("/execute")}
+                        className="hidden h-8 items-center border border-[#323663] bg-[#181C32] px-2.5 font-mono text-[11px] text-[#93C5FD] transition-colors hover:border-[#6366F1] hover:text-[#EEF1FA] sm:inline-flex"
+                    >
+                        Sandbox -&gt;
+                    </button>
+                </div>
             </div>
 
-            {/* Messages */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-4">
+            {/* Scrollable Dialogue Stream */}
+            <div className="flex-1 space-y-5 overflow-y-auto bg-[#07080D] p-5">
                 {messages.map((message) => (
                     <MessageBubble key={message.id} message={message} />
                 ))}
 
                 {streamingContent && (
-                    <MessageBubble message={{ id: "streaming", role: "assistant", content: streamingContent, timestamp: new Date() }} />
+                    <MessageBubble
+                        message={{
+                            id: "streaming",
+                            role: "assistant",
+                            content: streamingContent,
+                            timestamp: new Date(),
+                        }}
+                    />
                 )}
 
                 {isLoading && !streamingContent && (
-                    <div className="flex gap-3">
-                        <div className="w-9 h-9 rounded-lg bg-[#1A2420] border border-[#1F2D28] flex items-center justify-center">
-                            <svg className="w-4 h-4 text-[#2EFF7B]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-                            </svg>
+                    <div className="max-w-sm border border-[#323663] bg-[#0E1019] p-4">
+                        <div className="mb-2 flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-[#93C5FD]">
+                            <span className="inline-block h-2 w-2 animate-pulse bg-[#6366F1]" />
+                            ICA // SYNTHESIZING
                         </div>
-                        <div className="bg-[#111917] border border-[#1F2D28] rounded-2xl rounded-tl-md px-4 py-3">
-                            <div className="flex gap-1.5">
-                                <span className="w-2 h-2 bg-[#2EFF7B] rounded-full animate-bounce" style={{ animationDelay: "0ms" }}></span>
-                                <span className="w-2 h-2 bg-[#2EFF7B] rounded-full animate-bounce" style={{ animationDelay: "150ms" }}></span>
-                                <span className="w-2 h-2 bg-[#2EFF7B] rounded-full animate-bounce" style={{ animationDelay: "300ms" }}></span>
-                            </div>
+                        <div className="flex gap-1.5">
+                            <span className="h-2 w-2 animate-bounce bg-[#6366F1]" style={{ animationDelay: "0ms" }} />
+                            <span className="h-2 w-2 animate-bounce bg-[#34D399]" style={{ animationDelay: "150ms" }} />
+                            <span className="h-2 w-2 animate-bounce bg-[#93C5FD]" style={{ animationDelay: "300ms" }} />
                         </div>
                     </div>
                 )}
@@ -530,9 +565,12 @@ export default function ChatInterface() {
                 <div ref={messagesEndRef} />
             </div>
 
-            {/* Input — Antigravity-style bottom bar */}
-            <div className="shrink-0 border-t border-[#1F2D28] bg-[#111917]">
-                <form onSubmit={handleSubmit} className="flex flex-col">
+            {/* Bottom Prompt Composer */}
+            <div className="shrink-0 border-t border-[#323663] bg-[#090B12] p-4">
+                <form
+                    onSubmit={handleSubmit}
+                    className="flex flex-col rounded-[2px] border border-[#323663] bg-[#0E1019]"
+                >
                     {/* Hidden file input */}
                     <input
                         ref={fileInputRef}
@@ -545,110 +583,106 @@ export default function ChatInterface() {
 
                     {/* Attached files row */}
                     {attachedFiles.length > 0 && (
-                        <div className="flex flex-wrap gap-2 px-4 pt-3 pb-1">
+                        <div className="flex flex-wrap gap-2 border-b border-[#1F2233] px-3 py-2.5">
                             {attachedFiles.map((file, idx) => (
                                 <span
                                     key={idx}
-                                    title={file.error || (file.status === "ready" ? `${file.charCount.toLocaleString()} chars extracted${file.truncated ? " (truncated)" : ""}` : "")}
-                                    className={`flex items-center gap-1 text-xs px-2 py-1 rounded-lg border ${file.status === "ready"
-                                            ? "bg-[#2EFF7B]/10 text-[#2EFF7B] border-[#2EFF7B]/30"
+                                    title={
+                                        file.error ||
+                                        (file.status === "ready"
+                                            ? `${file.charCount.toLocaleString()} chars extracted${file.truncated ? " (truncated)" : ""}`
+                                            : "")
+                                    }
+                                    className={`inline-flex items-center gap-1.5 border px-2 py-0.5 font-mono text-[11px] ${
+                                        file.status === "ready"
+                                            ? "border-[#34D399]/60 bg-[#34D399]/10 text-[#34D399]"
                                             : file.status === "error"
-                                                ? "bg-red-500/10 text-red-400 border-red-500/30"
-                                                : "bg-[#111917] text-[#8FAEA2] border-[#1F2D28] animate-pulse"
-                                        }`}
+                                              ? "border-[#FF5543]/70 bg-[#FF5543]/15 text-[#FFB4A9]"
+                                              : "animate-pulse border-[#323663] bg-[#181C32] text-[#93C5FD]"
+                                    }`}
                                 >
-                                    {file.status === "extracting" ? "⏳" : file.status === "ready" ? (
-                                        file.fileType === "pdf" ? "📄" :
-                                            file.fileType === "word" ? "📝" :
-                                                file.fileType === "image" ? "🖼️" : "📄"
-                                    ) : "✕"}
-                                    <span className="max-w-[120px] truncate">{file.name}</span>
+                                    <span
+                                        className={`inline-block h-1.5 w-1.5 ${
+                                            file.status === "ready"
+                                                ? "bg-[#34D399]"
+                                                : file.status === "error"
+                                                  ? "bg-[#FF5543]"
+                                                  : "bg-[#93C5FD]"
+                                        }`}
+                                        aria-hidden="true"
+                                    />
+                                    <span className="max-w-[140px] truncate">{file.name}</span>
                                     {file.status !== "extracting" && (
                                         <button
                                             type="button"
                                             onClick={() => removeAttachedFile(file.name)}
-                                            className="ml-1 opacity-60 hover:opacity-100 mt-0.5"
-                                        >×</button>
+                                            className="ml-1 text-[#9BA3BC] hover:text-[#EEF1FA]"
+                                        >
+                                            ×
+                                        </button>
                                     )}
                                 </span>
                             ))}
                         </div>
                     )}
 
-                    {/* Textarea — auto-growing, flat */}
-                    <div className="px-4 pt-3 pb-1">
+                    {/* Textarea */}
+                    <div className="px-3.5 pt-3 pb-2">
                         <textarea
                             ref={inputRef}
                             value={input}
                             onChange={(e) => {
                                 setInput(e.target.value);
                                 const el = e.target;
-                                el.style.height = 'auto';
-                                el.style.height = Math.min(el.scrollHeight, 200) + 'px';
+                                el.style.height = "auto";
+                                el.style.height = Math.min(el.scrollHeight, 200) + "px";
                             }}
                             onKeyDown={(e) => {
-                                if (e.key === 'Enter' && !e.shiftKey) {
+                                if (e.key === "Enter" && !e.shiftKey) {
                                     e.preventDefault();
                                     const formEvent = e as unknown as React.FormEvent;
                                     handleSubmit(formEvent);
                                     if (inputRef.current) {
-                                        inputRef.current.style.height = 'auto';
+                                        inputRef.current.style.height = "auto";
                                     }
                                 }
                             }}
                             placeholder="Ask me anything about code..."
-                            rows={1}
-                            className="w-full bg-transparent border-none px-1 py-2 text-sm text-[#E6F1EC] placeholder-[#5A7268] focus:outline-none focus:ring-0 resize-none overflow-y-auto"
-                            style={{ maxHeight: '200px', outline: 'none', boxShadow: 'none' }}
+                            rows={2}
+                            className="w-full resize-none overflow-y-auto border-none bg-transparent px-0.5 py-1 text-sm text-[#EEF1FA] placeholder:text-[#666F8D] focus:outline-none focus:ring-0"
+                            style={{ maxHeight: "200px", outline: "none", boxShadow: "none" }}
                         />
                     </div>
 
-                    {/* Controls row — below input */}
-                    <div className="flex items-center gap-2 px-4 py-2.5">
-                        {/* + Attach button */}
-                        <button
-                            type="button"
-                            onClick={() => fileInputRef.current?.click()}
-                            className="flex h-8 w-8 items-center justify-center rounded-lg text-[#5A7268] hover:bg-[#1A2420] hover:text-[#8FAEA2] transition-colors"
-                            aria-label="Add attachment"
-                            title="Attachments"
-                        >
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                <line x1="12" y1="5" x2="12" y2="19"></line>
-                                <line x1="5" y1="12" x2="19" y2="12"></line>
-                            </svg>
-                        </button>
+                    {/* Controls row */}
+                    <div className="flex items-center justify-between border-t border-[#1F2233] px-3 py-2">
+                        <div className="flex items-center gap-2">
+                            <button
+                                type="button"
+                                onClick={() => fileInputRef.current?.click()}
+                                className="inline-flex h-7 items-center gap-1.5 border border-[#323663] bg-[#181C32] px-2.5 font-mono text-[11px] text-[#9BA3BC] transition-colors hover:border-[#6366F1] hover:text-[#EEF1FA]"
+                                aria-label="Add attachment"
+                                title="Attach code or documents"
+                            >
+                                <span>+ Attach</span>
+                            </button>
+                        </div>
 
-                        {/* Spacer */}
-                        <div className="flex-1" />
-
-                        {/* Expand Button */}
-                        <button
-                            type="button"
-                            className="p-1.5 text-[#5A7268] hover:text-[#8FAEA2] hover:bg-[#1A2420] rounded-lg transition-colors ml-1"
-                            aria-label="Expand"
-                        >
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                <path d="M15 3h6v6" /><path d="M9 21H3v-6" /><path d="M21 3l-7 7" /><path d="M3 21l7-7" />
-                            </svg>
-                        </button>
-
-                        {/* Send Button — Circular */}
-                        <button
-                            type="submit"
-                            aria-label="Send message"
-                            disabled={!input.trim() || isLoading || attachedFiles.some(f => f.status === "extracting")}
-                            className="flex h-9 w-9 items-center justify-center bg-[#2EFF7B] text-[#0B0F0E] rounded-full hover:bg-[#1ED760] disabled:opacity-40 disabled:bg-[#1A2420] disabled:text-[#5A7268] transition-all ml-1"
-                        >
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                                <line x1="12" y1="19" x2="12" y2="5" /><polyline points="5 12 12 5 19 12" />
-                            </svg>
-                        </button>
+                        <div className="flex items-center gap-3">
+                            <span className="hidden font-mono text-[10px] text-[#666F8D] sm:inline">
+                                Enter to send · Shift+Enter newline
+                            </span>
+                            <button
+                                type="submit"
+                                aria-label="Send message"
+                                disabled={!input.trim() || isLoading || attachedFiles.some((f) => f.status === "extracting")}
+                                className="inline-flex h-8 items-center gap-1.5 bg-[#6366F1] px-3.5 font-mono text-xs font-medium text-[#FFFFFF] transition-colors hover:bg-[#7C3AED] disabled:cursor-not-allowed disabled:bg-[#181C32] disabled:text-[#666F8D]"
+                            >
+                                <span>{isLoading ? "Streaming..." : "Send Prompt ->"}</span>
+                            </button>
+                        </div>
                     </div>
                 </form>
-                <div className="text-center pb-2 pointer-events-auto">
-                    <span className="text-[10px] text-[#5A7268]">ICA may produce inaccurate information.</span>
-                </div>
             </div>
         </div>
     );

@@ -1,11 +1,12 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
+import React, { useState } from "react";
+import { ChevronDown, ChevronRight, FileCode2, Folder, FolderOpen } from "lucide-react";
 
 interface FileNode {
     name: string;
     path: string;
-    type: 'file' | 'folder';
+    type: "file" | "folder";
     children?: FileNode[];
     language?: string;
     size?: number;
@@ -17,33 +18,6 @@ interface FileTreeProps {
     selectedPath?: string;
 }
 
-const FILE_ICONS: Record<string, string> = {
-    python: '🐍',
-    javascript: '📜',
-    typescript: '💎',
-    java: '☕',
-    cpp: 'C++',
-    c: 'C',
-    go: '🐹',
-    rust: '🦀',
-    ruby: '💎',
-    php: '🐘',
-    html: '🌐',
-    css: '🎨',
-    json: '{}',
-    markdown: '📝',
-    default: '📄',
-    folder: '📁',
-    folderOpen: '📂',
-};
-
-function getFileIcon(file: FileNode, isOpen: boolean = false): string {
-    if (file.type === 'folder') {
-        return isOpen ? FILE_ICONS.folderOpen : FILE_ICONS.folder;
-    }
-    return FILE_ICONS[file.language || 'default'] || FILE_ICONS.default;
-}
-
 interface TreeNodeProps {
     node: FileNode;
     depth: number;
@@ -51,38 +25,74 @@ interface TreeNodeProps {
     selectedPath?: string;
 }
 
+function formatSize(bytes: number): string {
+    if (bytes < 1024) return `${bytes}B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)}KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)}MB`;
+}
+
 function TreeNode({ node, depth, onSelect, selectedPath }: TreeNodeProps) {
     const [isOpen, setIsOpen] = useState(false);
     const isSelected = node.path === selectedPath;
-    const hasChildren = node.type === 'folder' && node.children && node.children.length > 0;
+    const isFolder = node.type === "folder";
+    const hasChildren = isFolder && Boolean(node.children?.length);
 
     const handleClick = () => {
-        if (node.type === 'folder') {
-            setIsOpen(!isOpen);
+        if (isFolder) {
+            setIsOpen((prev) => !prev);
         } else {
             onSelect(node);
         }
     };
 
     return (
-        <div className="file-tree-node">
-            <div
-                className={`file-tree-item ${isSelected ? 'selected' : ''}`}
-                style={{ paddingLeft: `${depth * 16 + 8}px` }}
+        <div>
+            <button
+                type="button"
                 onClick={handleClick}
+                style={{ paddingLeft: `${depth * 14 + 10}px` }}
+                className={`flex w-full items-center gap-2 border-l-2 py-1.5 pr-3 text-left transition-colors ${
+                    isSelected
+                        ? "border-l-[#6366F1] bg-[#212645] text-[#EEF1FA]"
+                        : "border-l-transparent text-[#9BA3BC] hover:bg-[#181C32] hover:text-[#EEF1FA]"
+                }`}
             >
-                {hasChildren && (
-                    <span className="tree-toggle">
-                        {isOpen ? '▼' : '▶'}
-                    </span>
+                {hasChildren ? (
+                    isOpen ? (
+                        <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#666F8D]" />
+                    ) : (
+                        <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#666F8D]" />
+                    )
+                ) : (
+                    <span className="inline-block w-3.5 shrink-0" />
                 )}
-                <span className="file-icon">{getFileIcon(node, isOpen)}</span>
-                <span className="file-name">{node.name}</span>
-                {node.size && <span className="file-size">{formatSize(node.size)}</span>}
-            </div>
-            {hasChildren && isOpen && (
-                <div className="file-tree-children">
-                    {node.children!.map((child) => (
+
+                {isFolder ? (
+                    isOpen ? (
+                        <FolderOpen className="h-3.5 w-3.5 shrink-0 text-[#93C5FD]" />
+                    ) : (
+                        <Folder className="h-3.5 w-3.5 shrink-0 text-[#93C5FD]" />
+                    )
+                ) : (
+                    <FileCode2
+                        className={`h-3.5 w-3.5 shrink-0 ${
+                            isSelected ? "text-[#34D399]" : "text-[#666F8D]"
+                        }`}
+                    />
+                )}
+
+                <span className="flex-1 truncate font-mono text-xs">{node.name}</span>
+
+                {!isFolder && node.size !== undefined ? (
+                    <span className="shrink-0 font-mono text-[10px] text-[#666F8D]">
+                        {formatSize(node.size)}
+                    </span>
+                ) : null}
+            </button>
+
+            {isFolder && isOpen && node.children ? (
+                <div>
+                    {node.children.map((child) => (
                         <TreeNode
                             key={child.path}
                             node={child}
@@ -92,24 +102,22 @@ function TreeNode({ node, depth, onSelect, selectedPath }: TreeNodeProps) {
                         />
                     ))}
                 </div>
-            )}
+            ) : null}
         </div>
     );
 }
 
-function formatSize(bytes: number): string {
-    if (bytes < 1024) return `${bytes}B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)}KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)}MB`;
-}
-
 export default function FileTree({ files, onFileSelect, selectedPath }: FileTreeProps) {
     return (
-        <div className="file-tree">
-            <div className="file-tree-header">
-                <span className="file-tree-title">Files</span>
+        <div className="flex h-full flex-col bg-[#131629] text-[#EEF1FA]">
+            <div className="flex items-center justify-between border-b border-[#323663] bg-[#0E1019] px-4 py-3">
+                <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#9BA3BC]">
+                    REPOSITORY FILES
+                </span>
+                <span className="font-mono text-[10px] text-[#666F8D]">{files.length}</span>
             </div>
-            <div className="file-tree-content">
+
+            <div className="flex-1 overflow-y-auto py-1.5">
                 {files.map((file) => (
                     <TreeNode
                         key={file.path}
@@ -119,84 +127,12 @@ export default function FileTree({ files, onFileSelect, selectedPath }: FileTree
                         selectedPath={selectedPath}
                     />
                 ))}
-                {files.length === 0 && (
-                    <div className="file-tree-empty">
+                {files.length === 0 ? (
+                    <div className="px-4 py-8 text-center font-mono text-xs text-[#666F8D]">
                         No files in this repository
                     </div>
-                )}
+                ) : null}
             </div>
-            <style jsx>{`
-        .file-tree {
-          height: 100%;
-          display: flex;
-          flex-direction: column;
-          background: var(--bg-secondary, #1a1a2e);
-          border-right: 1px solid var(--border-color, #2d2d44);
-        }
-        
-        .file-tree-header {
-          padding: 12px 16px;
-          border-bottom: 1px solid var(--border-color, #2d2d44);
-          font-weight: 600;
-          color: var(--text-primary, #fff);
-        }
-        
-        .file-tree-content {
-          flex: 1;
-          overflow-y: auto;
-          padding: 8px 0;
-        }
-        
-        .file-tree-item {
-          display: flex;
-          align-items: center;
-          gap: 6px;
-          padding: 6px 8px;
-          cursor: pointer;
-          color: var(--text-secondary, #b8b8d1);
-          transition: background-color 0.15s ease;
-        }
-        
-        .file-tree-item:hover {
-          background: var(--bg-hover, #2d2d44);
-          color: var(--text-primary, #fff);
-        }
-        
-        .file-tree-item.selected {
-          background: var(--primary-color, #6366f1);
-          color: white;
-        }
-        
-        .tree-toggle {
-          font-size: 10px;
-          width: 12px;
-          color: var(--text-muted, #6b7280);
-        }
-        
-        .file-icon {
-          font-size: 14px;
-        }
-        
-        .file-name {
-          flex: 1;
-          overflow: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-          font-size: 13px;
-        }
-        
-        .file-size {
-          font-size: 11px;
-          color: var(--text-muted, #6b7280);
-        }
-        
-        .file-tree-empty {
-          padding: 16px;
-          text-align: center;
-          color: var(--text-muted, #6b7280);
-          font-size: 13px;
-        }
-      `}</style>
         </div>
     );
 }

@@ -1,6 +1,8 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useState } from "react";
+import { RefreshCw } from "lucide-react";
+import { MonoBadge, MonoBadgeVariant, SharpButton, SpectralDivider } from "@/components/ui";
 import { apiClient, AdminLogItem, getErrorMessage } from "@/lib/api";
 
 const ACTION_OPTIONS = [
@@ -16,17 +18,17 @@ const ACTION_OPTIONS = [
     "ERROR",
 ];
 
-const ACTION_COLORS: Record<string, string> = {
-    USER_LOGIN: "text-blue-400 bg-blue-900/20",
-    USER_BANNED: "text-orange-400 bg-orange-900/20",
-    USER_ROLE_CHANGED: "text-yellow-400 bg-yellow-900/20",
-    USER_DELETED: "text-red-400 bg-red-900/20",
-    REPO_CREATED: "text-emerald-400 bg-emerald-900/20",
-    REPO_DELETED: "text-red-400 bg-red-900/20",
-    AGENT_RUN: "text-purple-400 bg-purple-900/20",
-    WORKSPACE_CREATED: "text-cyan-400 bg-cyan-900/20",
-    WORKSPACE_DELETED: "text-red-400 bg-red-900/20",
-    ERROR: "text-red-500 bg-red-900/30",
+const ACTION_BADGE: Record<string, MonoBadgeVariant> = {
+    USER_LOGIN: "periwinkle",
+    USER_BANNED: "amber",
+    USER_ROLE_CHANGED: "amber",
+    USER_DELETED: "vermilion",
+    REPO_CREATED: "emerald",
+    REPO_DELETED: "vermilion",
+    AGENT_RUN: "indigo",
+    WORKSPACE_CREATED: "emerald",
+    WORKSPACE_DELETED: "vermilion",
+    ERROR: "vermilion",
 };
 
 const LIMIT = 50;
@@ -65,133 +67,181 @@ export default function AdminLogsPage() {
     const totalPages = Math.ceil(total / LIMIT);
 
     return (
-        <div className="p-8 text-[#E6F1EC]">
-            <div className="mb-8">
-                <h1 className="mb-1 text-2xl font-bold text-white">Activity Logs</h1>
-                <p className="text-sm text-[#4A6355]">{total} total events</p>
-            </div>
+        <div className="text-[#EEF1FA]">
+            {/* Top Header */}
+            <header className="flex flex-col justify-between gap-6 border-b border-[#1F2233] px-8 pt-8 pb-6 sm:flex-row sm:items-end">
+                <div>
+                    <div className="mb-2 font-mono text-[11px] uppercase tracking-[0.14em] text-[#9BA3BC]">
+                        AUDIT STREAM // IMMUTABLE TELEMETRY
+                    </div>
+                    <h1 className="font-display text-3xl font-light leading-[1.1] tracking-[-0.025em] text-[#EEF1FA] lg:text-[36px]">
+                        Activity &amp; Audit Logs
+                    </h1>
+                    <p className="mt-1.5 font-mono text-xs text-[#666F8D]">
+                        {total} total recorded events · UTC stream
+                    </p>
+                </div>
 
-            <div className="mb-6 flex flex-wrap gap-3">
-                <select
-                    value={actionFilter}
-                    onChange={(event) => {
-                        setActionFilter(event.target.value);
-                        setPage(1);
-                    }}
-                    className="appearance-none rounded-lg border border-[#1F2D28] bg-[#111917] px-4 py-2 text-sm text-[#E6F1EC] focus:border-[#2EFF7B]/50 focus:outline-none"
+                <SharpButton
+                    variant="secondary"
+                    size="md"
+                    radius="ctrl"
+                    onClick={() => void fetchLogs()}
+                    disabled={loading}
                 >
-                    <option value="">All Actions</option>
-                    {ACTION_OPTIONS.map((action) => (
-                        <option key={action} value={action}>
-                            {action}
-                        </option>
-                    ))}
-                </select>
+                    <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin text-[#6366F1]" : ""}`} />
+                    Refresh Stream
+                </SharpButton>
+            </header>
 
-                {actionFilter ? (
-                    <button
-                        onClick={() => {
-                            setActionFilter("");
+            <SpectralDivider />
+
+            {/* Action Filter Bar */}
+            <section className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1F2233] bg-[#07080D] px-8 py-4">
+                <div className="flex flex-wrap items-center gap-3">
+                    <select
+                        value={actionFilter}
+                        onChange={(event) => {
+                            setActionFilter(event.target.value);
                             setPage(1);
                         }}
-                        className="rounded-lg border border-[#1F2D28] bg-[#111917] px-4 py-2 text-sm text-[#8BA89A] transition-colors hover:text-white"
+                        aria-label="Filter logs by action"
+                        className="h-9 cursor-pointer appearance-none rounded-[2px] border border-[#323663] bg-[#0E1019] px-3 pr-8 font-mono text-xs text-[#EEF1FA] focus:border-[#6366F1] focus:outline-none"
                     >
-                        Clear Filter
-                    </button>
-                ) : null}
-            </div>
+                        <option value="">All Actions</option>
+                        {ACTION_OPTIONS.map((action) => (
+                            <option key={action} value={action}>
+                                {action}
+                            </option>
+                        ))}
+                    </select>
+
+                    {actionFilter ? (
+                        <SharpButton
+                            variant="secondary"
+                            size="sm"
+                            radius="ctrl"
+                            className="h-9 px-3"
+                            onClick={() => {
+                                setActionFilter("");
+                                setPage(1);
+                            }}
+                        >
+                            Clear Filter
+                        </SharpButton>
+                    ) : null}
+                </div>
+
+                <MonoBadge variant="outline">LIVE TAIL · PAGE {page}</MonoBadge>
+            </section>
 
             {error ? (
-                <div className="mb-4 rounded-lg border border-red-500/30 bg-red-900/20 px-4 py-3 text-sm text-red-400">
+                <div className="mx-8 mt-4 border border-[#FF5543]/70 bg-[#FF5543]/15 px-4 py-3 font-mono text-xs text-[#FFB4A9]">
                     {error}
                 </div>
             ) : null}
 
-            <div className="overflow-hidden rounded-xl border border-[#1A2820] bg-[#0D1210]">
-                <table className="w-full text-sm">
-                    <thead>
-                        <tr className="border-b border-[#1A2820] text-xs uppercase tracking-wider text-[#4A6355]">
-                            <th className="px-5 py-3 text-left">Timestamp</th>
-                            <th className="px-5 py-3 text-left">User</th>
-                            <th className="px-5 py-3 text-left">Action</th>
-                            <th className="px-5 py-3 text-right">Details</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {loading ? (
-                            <tr>
-                                <td colSpan={4} className="py-16 text-center">
-                                    <div className="mx-auto h-6 w-6 animate-spin rounded-full border-2 border-[#2EFF7B] border-t-transparent" />
-                                </td>
+            {/* Elevated Audit Stream Inset */}
+            <section className="m-8 border border-[#2E345E] bg-[#161932]">
+                <div className="flex items-center justify-between border-b border-[#2E345E] px-6 py-3.5">
+                    <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#93C5FD]">
+                        RECENT AUDIT LOG STREAM
+                    </span>
+                    <span className="font-mono text-[10px] uppercase tracking-wider text-[#9BA3BC]">
+                        CLICK ROW TO INSPECT PAYLOAD
+                    </span>
+                </div>
+
+                <div className="overflow-x-auto">
+                    <table className="w-full border-collapse text-left text-sm">
+                        <thead>
+                            <tr className="border-b border-[#2E345E] bg-[#0E1019]/70 font-mono text-[11px] uppercase tracking-[0.14em] text-[#9BA3BC]">
+                                <th className="px-6 py-3 font-medium">TIMESTAMP</th>
+                                <th className="px-6 py-3 font-medium">ACTOR</th>
+                                <th className="px-6 py-3 font-medium">ACTION</th>
+                                <th className="px-6 py-3 text-right font-medium">PAYLOAD</th>
                             </tr>
-                        ) : logs.length === 0 ? (
-                            <tr>
-                                <td colSpan={4} className="py-16 text-center text-[#4A6355]">
-                                    No logs found
-                                </td>
-                            </tr>
-                        ) : (
-                            logs.map((log) => (
-                                <Fragment key={log.id}>
-                                    <tr
-                                        className="cursor-pointer border-b border-[#111917] transition-colors hover:bg-[#111917]/60"
-                                        onClick={() => setExpandedId(expandedId === log.id ? null : log.id)}
-                                    >
-                                        <td className="whitespace-nowrap px-5 py-3 text-xs text-[#4A6355]">
-                                            {new Date(log.created_at).toLocaleString()}
-                                        </td>
-                                        <td className="px-5 py-3 text-xs text-[#8BA89A]">
-                                            {log.user_email || (log.user_id ? `#${log.user_id}` : "System")}
-                                        </td>
-                                        <td className="px-5 py-3">
-                                            <span className={`rounded px-2 py-0.5 text-xs font-medium ${ACTION_COLORS[log.action] || "bg-[#1A2820] text-[#8BA89A]"}`}>
-                                                {log.action}
-                                            </span>
-                                        </td>
-                                        <td className="px-5 py-3 text-right text-xs text-[#4A6355]">
-                                            {Object.keys(log.metadata).length > 0 ? (
-                                                <span className="hover:text-[#8BA89A]">{expandedId === log.id ? "Hide details" : "Show details"}</span>
-                                            ) : (
-                                                "-"
-                                            )}
-                                        </td>
-                                    </tr>
-                                    {expandedId === log.id && Object.keys(log.metadata).length > 0 ? (
-                                        <tr className="border-b border-[#111917] bg-[#0A0F0D]">
-                                            <td colSpan={4} className="px-5 py-3">
-                                                <pre className="overflow-x-auto font-mono text-xs text-[#8BA89A]">
-                                                    {JSON.stringify(log.metadata, null, 2)}
-                                                </pre>
+                        </thead>
+                        <tbody className="divide-y divide-[#2E345E]/70">
+                            {loading ? (
+                                <tr>
+                                    <td colSpan={4} className="py-16 text-center">
+                                        <div className="mx-auto h-6 w-6 animate-spin border-2 border-[#323663] border-t-[#6366F1]" />
+                                    </td>
+                                </tr>
+                            ) : logs.length === 0 ? (
+                                <tr>
+                                    <td colSpan={4} className="py-16 text-center font-mono text-xs text-[#666F8D]">
+                                        No audit logs found
+                                    </td>
+                                </tr>
+                            ) : (
+                                logs.map((log) => (
+                                    <Fragment key={log.id}>
+                                        <tr
+                                            className="cursor-pointer transition-colors hover:bg-[#1E223D]"
+                                            onClick={() => setExpandedId(expandedId === log.id ? null : log.id)}
+                                        >
+                                            <td className="whitespace-nowrap px-6 py-3.5 font-mono text-xs text-[#9BA3BC]">
+                                                {new Date(log.created_at).toLocaleString()}
+                                            </td>
+                                            <td className="px-6 py-3.5 font-mono text-xs text-[#EEF1FA]">
+                                                {log.user_email || (log.user_id ? `#${log.user_id}` : "System")}
+                                            </td>
+                                            <td className="px-6 py-3.5">
+                                                <MonoBadge variant={ACTION_BADGE[log.action] || "periwinkle"}>
+                                                    {log.action}
+                                                </MonoBadge>
+                                            </td>
+                                            <td className="px-6 py-3.5 text-right font-mono text-[11px] uppercase tracking-wider text-[#93C5FD]">
+                                                {Object.keys(log.metadata).length > 0 ? (
+                                                    <span>{expandedId === log.id ? "[Hide JSON]" : "[Inspect JSON]"}</span>
+                                                ) : (
+                                                    <span className="text-[#666F8D]">-</span>
+                                                )}
                                             </td>
                                         </tr>
-                                    ) : null}
-                                </Fragment>
-                            ))
-                        )}
-                    </tbody>
-                </table>
-            </div>
+                                        {expandedId === log.id && Object.keys(log.metadata).length > 0 ? (
+                                            <tr className="border-b border-[#2E345E] bg-[#07080D]">
+                                                <td colSpan={4} className="px-6 py-3.5">
+                                                    <pre className="overflow-x-auto border border-[#1F2233] bg-[#090B12] p-3 font-mono text-xs text-[#93C5FD]">
+                                                        {JSON.stringify(log.metadata, null, 2)}
+                                                    </pre>
+                                                </td>
+                                            </tr>
+                                        ) : null}
+                                    </Fragment>
+                                ))
+                            )}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
 
             {totalPages > 1 ? (
-                <div className="mt-4 flex items-center justify-between text-sm text-[#4A6355]">
+                <div className="mx-8 mb-8 flex items-center justify-between font-mono text-xs text-[#9BA3BC]">
                     <span>
-                        Page {page} of {totalPages} - {total} events
+                        Page {page} of {totalPages} · {total} events
                     </span>
                     <div className="flex gap-2">
-                        <button
+                        <SharpButton
+                            variant="secondary"
+                            size="sm"
+                            radius="ctrl"
                             disabled={page === 1}
                             onClick={() => setPage((current) => current - 1)}
-                            className="rounded border border-[#1A2820] bg-[#111917] px-3 py-1 transition-colors hover:border-[#2EFF7B]/30 disabled:cursor-not-allowed disabled:opacity-40"
                         >
                             Prev
-                        </button>
-                        <button
+                        </SharpButton>
+                        <SharpButton
+                            variant="secondary"
+                            size="sm"
+                            radius="ctrl"
                             disabled={page === totalPages}
                             onClick={() => setPage((current) => current + 1)}
-                            className="rounded border border-[#1A2820] bg-[#111917] px-3 py-1 transition-colors hover:border-[#2EFF7B]/30 disabled:cursor-not-allowed disabled:opacity-40"
                         >
                             Next
-                        </button>
+                        </SharpButton>
                     </div>
                 </div>
             ) : null}

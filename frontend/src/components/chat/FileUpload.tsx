@@ -102,29 +102,50 @@ export default function FileUpload({
                 onDragOver={handleDragOver}
                 onDragLeave={handleDragLeave}
                 onDrop={handleDrop}
-                className={`cursor-pointer rounded-xl border-2 border-dashed transition-all ${
+                className={`cursor-pointer rounded-none border border-dashed transition-colors ${
                     isDragging
-                        ? "border-[#2EFF7B] bg-[#2EFF7B]/5"
+                        ? "border-[#6366F1] bg-[#181C32]"
                         : disabled
-                            ? "cursor-not-allowed border-[#1F2D28] bg-[#111917]/50"
-                            : "border-[#1F2D28] hover:border-[#2EFF7B]/50 hover:bg-[#111917]"
+                            ? "cursor-not-allowed border-[#1F2233] bg-[#0E1019]/60"
+                            : "border-[#323663] bg-[#0E1019] hover:border-[#6366F1] hover:bg-[#141538]/40"
                 }`}
             >
                 <div className="p-8 text-center">
-                    <div className={`mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-xl ${isDragging ? "bg-[#2EFF7B]/10" : "bg-[#111917]"}`}>
-                        <svg className={`h-7 w-7 ${isDragging ? "text-[#2EFF7B]" : "text-[#5A7268]"}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                    <div
+                        className={`mx-auto mb-4 flex h-12 w-12 items-center justify-center border ${
+                            isDragging
+                                ? "border-[#6366F1] bg-[#6366F1]/15"
+                                : "border-[#323663] bg-[#090B12]"
+                        }`}
+                    >
+                        <svg
+                            className={`h-6 w-6 ${isDragging ? "text-[#34D399]" : "text-[#93C5FD]"}`}
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            stroke="currentColor"
+                        >
+                            <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                strokeWidth={1.5}
+                                d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"
+                            />
                         </svg>
                     </div>
 
-                    <p className="mb-1 text-base font-medium text-[#E6F1EC]">{isDragging ? "Drop files here" : "Drag and drop files"}</p>
-                    <p className="text-sm text-[#5A7268]">
-                        or <span className="text-[#2EFF7B]">browse</span>
+                    <p className="mb-1 font-display text-base font-medium text-[#EEF1FA]">
+                        {isDragging ? "Drop files here" : "Drag and drop files"}
+                    </p>
+                    <p className="text-sm text-[#9BA3BC]">
+                        or <span className="font-mono text-[#34D399]">browse</span>
                     </p>
 
                     <div className="mt-4 flex flex-wrap justify-center gap-1.5">
                         {["Python", "JS", "TS", "Java", "C++"].map((label) => (
-                            <span key={label} className="rounded bg-[#1A2420] px-2 py-0.5 text-xs text-[#5A7268]">
+                            <span
+                                key={label}
+                                className="border border-[#323663] bg-[#090B12] px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-[#9BA3BC]"
+                            >
                                 {label}
                             </span>
                         ))}
@@ -143,30 +164,43 @@ export default function FileUpload({
             </div>
 
             {error ? (
-                <div className="mt-3 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-400">{error}</div>
+                <div className="mt-3 border border-[#FF5543]/70 bg-[#FF5543]/15 px-3 py-2 font-mono text-xs text-[#FFB4A9]">
+                    {error}
+                </div>
             ) : null}
 
             {selectedFiles.length > 0 ? (
                 <div className="mt-4 space-y-2">
                     <div className="flex items-center justify-between">
-                        <span className="text-sm text-[#8FAEA2]">Files ({selectedFiles.length})</span>
-                        <button onClick={() => setSelectedFiles([])} className="text-xs text-[#5A7268] hover:text-red-400">
+                        <span className="font-mono text-xs uppercase tracking-wider text-[#9BA3BC]">
+                            Files ({selectedFiles.length})
+                        </span>
+                        <button
+                            type="button"
+                            onClick={() => setSelectedFiles([])}
+                            className="font-mono text-xs text-[#9BA3BC] hover:text-[#FF5543]"
+                        >
                             Clear
                         </button>
                     </div>
 
                     {selectedFiles.map((file, index) => (
-                        <div key={`${file.name}-${index}`} className="group flex items-center gap-3 rounded-xl border border-[#1F2D28] bg-[#111917] p-3">
-                            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#1A2420] text-[11px] font-semibold text-[#2EFF7B]">
+                        <div
+                            key={`${file.name}-${index}`}
+                            className="group flex items-center gap-3 border border-[#323663] bg-[#0E1019] p-3"
+                        >
+                            <div className="flex h-9 w-9 items-center justify-center border border-[#323663] bg-[#090B12] font-mono text-[10px] font-semibold uppercase text-[#34D399]">
                                 {getFileIcon(file.name)}
                             </div>
                             <div className="min-w-0 flex-1">
-                                <p className="truncate text-sm text-[#E6F1EC]">{file.name}</p>
-                                <p className="text-xs text-[#5A7268]">{(file.size / 1024).toFixed(1)} KB</p>
+                                <p className="truncate text-sm text-[#EEF1FA]">{file.name}</p>
+                                <p className="font-mono text-xs text-[#666F8D]">{(file.size / 1024).toFixed(1)} KB</p>
                             </div>
                             <button
+                                type="button"
                                 onClick={() => removeFile(index)}
-                                className="p-1.5 text-[#5A7268] opacity-0 transition-all group-hover:opacity-100 hover:text-red-400"
+                                aria-label={`Remove ${file.name}`}
+                                className="p-1.5 text-[#666F8D] opacity-0 transition-opacity group-hover:opacity-100 hover:text-[#FF5543]"
                             >
                                 <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />

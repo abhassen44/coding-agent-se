@@ -73,112 +73,53 @@ export default function CodeViewer({
     const prismLanguage = LANGUAGE_MAP[language] || 'text';
 
     return (
-        <div className="code-viewer">
-            {(fileName || filePath) && (
-                <div className="code-viewer-header">
-                    <span className="file-name">{fileName || filePath}</span>
-                    <span className="line-count">{lines.length} lines</span>
+        <div className="flex h-full flex-col border border-[#323663] bg-[#090B12] text-[#EEF1FA]">
+            {fileName || filePath ? (
+                <div className="flex items-center justify-between border-b border-[#323663] bg-[#0E1019] px-4 py-2.5">
+                    <div className="flex min-w-0 items-center gap-2">
+                        <span className="truncate font-mono text-xs font-semibold text-[#EEF1FA]">
+                            {filePath || fileName}
+                        </span>
+                        {language ? (
+                            <span className="border border-[#323663] bg-[#141538] px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-[#93C5FD]">
+                                {language}
+                            </span>
+                        ) : null}
+                    </div>
+                    <span className="shrink-0 font-mono text-[11px] text-[#666F8D]">
+                        {lines.length} lines
+                    </span>
                 </div>
-            )}
-            <div className="code-viewer-content">
-                <div className="line-numbers">
-                    {lines.map((_, index) => (
-                        <div
-                            key={index}
-                            className={`line-number ${highlightLines.includes(index + 1) ? 'highlighted' : ''}`}
-                            onClick={() => onLineClick?.(index + 1)}
-                        >
-                            {index + 1}
-                        </div>
-                    ))}
+            ) : null}
+
+            <div className="flex flex-1 overflow-auto">
+                <div className="shrink-0 select-none border-r border-[#1F2233] bg-[#07080D] py-3">
+                    {lines.map((_, index) => {
+                        const isHighlighted = highlightLines.includes(index + 1);
+                        return (
+                            <div
+                                key={index}
+                                onClick={() => onLineClick?.(index + 1)}
+                                className={`min-w-[44px] cursor-pointer px-3 text-right font-mono text-[12px] leading-[1.6] transition-colors ${
+                                    isHighlighted
+                                        ? "border-r-2 border-r-[#6366F1] bg-[#6366F1]/20 text-[#93C5FD]"
+                                        : "text-[#666F8D] hover:text-[#EEF1FA]"
+                                }`}
+                            >
+                                {index + 1}
+                            </div>
+                        );
+                    })}
                 </div>
-                <pre className="code-pre">
+                <pre className="m-0 flex-1 overflow-auto px-4 py-3 font-mono text-[13px] leading-[1.6]">
                     <code
                         ref={codeRef}
-                        className={`language-${prismLanguage}`}
+                        className={`language-${prismLanguage} !bg-transparent`}
                     >
                         {code}
                     </code>
                 </pre>
             </div>
-            <style>{`
-        .code-viewer {
-          height: 100%;
-          display: flex;
-          flex-direction: column;
-          background: var(--bg-code, #0d1117);
-          border-radius: 8px;
-          overflow: hidden;
-        }
-        
-        .code-viewer-header {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          padding: 10px 16px;
-          background: var(--bg-secondary, #161b22);
-          border-bottom: 1px solid var(--border-color, #30363d);
-        }
-        
-        .file-name {
-          font-weight: 600;
-          color: var(--text-primary, #c9d1d9);
-          font-size: 13px;
-        }
-        
-        .line-count {
-          font-size: 12px;
-          color: var(--text-muted, #8b949e);
-        }
-        
-        .code-viewer-content {
-          display: flex;
-          flex: 1;
-          overflow: auto;
-        }
-        
-        .line-numbers {
-          flex-shrink: 0;
-          padding: 12px 0;
-          background: var(--bg-code, #0d1117);
-          border-right: 1px solid var(--border-color, #30363d);
-          user-select: none;
-        }
-        
-        .line-number {
-          padding: 0 12px;
-          text-align: right;
-          color: var(--text-muted, #6e7681);
-          font-size: 12px;
-          font-family: 'Fira Code', 'JetBrains Mono', monospace;
-          line-height: 1.6;
-          min-width: 40px;
-          cursor: pointer;
-        }
-        
-        .line-number:hover {
-          color: var(--text-primary, #c9d1d9);
-        }
-        
-        .line-number.highlighted {
-          background: rgba(255, 200, 0, 0.1);
-          color: var(--warning-color, #d29922);
-        }
-        
-        .code-pre {
-          flex: 1;
-          margin: 0;
-          padding: 12px 16px;
-          overflow: auto;
-          font-size: 13px;
-          line-height: 1.6;
-          font-family: 'Fira Code', 'JetBrains Mono', monospace;
-        }
-        
-        .code-pre code {
-          background: transparent !important;
-        }
-      `}</style>
         </div>
     );
 }

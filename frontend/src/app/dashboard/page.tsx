@@ -1,10 +1,28 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import Link from 'next/link';
-import { useAuthToken } from '@/lib/auth';
-import { apiClient } from '@/lib/api';
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import React, { useCallback, useEffect, useState } from "react";
+import {
+    AlertTriangle,
+    ArrowUpRight,
+    Code2,
+    FolderGit2,
+    LogOut,
+    MessageSquare,
+    Shield,
+    TerminalSquare,
+    Upload,
+} from "lucide-react";
+import {
+    GridRailContainer,
+    MetricStrip,
+    MonoBadge,
+    SharpButton,
+    SpectralDivider,
+} from "@/components/ui";
+import { apiClient } from "@/lib/api";
+import { getStoredAuthToken, isTokenExpired, useAuthToken } from "@/lib/auth";
 
 interface UserData {
     id: number;
@@ -15,290 +33,405 @@ interface UserData {
     created_at: string;
 }
 
+interface HubTelemetry {
+    repoCount: number;
+    workspaceCount: number;
+    executionCount: number;
+}
+
+const HUB_MODULES = [
+    {
+        code: "01 // CHAT",
+        title: "AI Code Assistant",
+        description: "Multi-provider streaming synthesis grounded in repository context and file uploads.",
+        href: "/chat",
+        badge: "STREAMING SSE",
+        icon: MessageSquare,
+    },
+    {
+        code: "02 // REPO RAG",
+        title: "Repository Explorer",
+        description: "Browse AST-parsed source trees, run pgvector chunk queries, and open split IDEs.",
+        href: "/repository",
+        badge: "PGVECTOR",
+        icon: FolderGit2,
+    },
+    {
+        code: "03 // INGEST",
+        title: "Upload & GitHub Import",
+        description: "Index local files or clone remote Git repositories into your searchable vector index.",
+        href: "/upload",
+        badge: "AST CHUNKER",
+        icon: Upload,
+    },
+    {
+        code: "04 // SANDBOX",
+        title: "Workspace Containers",
+        description: "Launch isolated Docker development workspaces with Monaco, terminal, and AI agent.",
+        href: "/workspace",
+        badge: "DOCKER IDE",
+        icon: Code2,
+    },
+    {
+        code: "05 // EXECUTE",
+        title: "Code Execution Studio",
+        description: "Run Python, JS, C++, and Java scripts cleanly with AI failure diagnostics.",
+        href: "/execute",
+        badge: "SECCOMP",
+        icon: TerminalSquare,
+    },
+];
+
 export default function DashboardPage() {
+    const router = useRouter();
+    const token = useAuthToken();
+
     const [user, setUser] = useState<UserData | null>(null);
+    const [telemetry, setTelemetry] = useState<HubTelemetry>({
+        repoCount: 0,
+        workspaceCount: 0,
+        executionCount: 0,
+    });
     const [isLoading, setIsLoading] = useState(true);
     const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
-    const token = useAuthToken();
-    const router = useRouter();
 
-    const handleLogout = React.useCallback(async () => {
+    const handleLogout = useCallback(async () => {
         await apiClient.logout();
-        router.push('/login');
+        router.push("/login");
     }, [router]);
 
     useEffect(() => {
-        if (!token) {
-            router.push('/login');
+        const stored = getStoredAuthToken();
+        if (!stored || isTokenExpired(stored)) {
+            router.push("/login");
             return;
         }
-        let cancelled = false;
 
-        const fetchUserData = async () => {
+        let isMounted = true;
+        const loadDashboard = async () => {
             try {
-                const data = await apiClient.getMe();
-                if (!cancelled) {
-                    setUser(data);
-                }
-            } catch (error) {
-                console.error('Failed to fetch user data:', error);
-                if (!cancelled) {
-                    router.push('/login');
+                const me = await apiClient.getMe();
+                if (!isMounted) return;
+                setUser(me);
+
+                const [reposRes, wsRes, execRes] = await Promise.allSettled([
+                    apiClient.listRepositories(),
+                    apiClient.listWorkspaces(50, 0),
+                    apiClient.getExecutionHistory(50, 0),
+                ]);
+
+                if (!isMounted) return;
+                setTelemetry({
+                    repoCount: reposRes.status === "fulfilled" ? reposRes.value.total : 0,
+                    workspaceCount: wsRes.status === "fulfilled" ? wsRes.value.total : 0,
+                    executionCount: execRes.status === "fulfilled" ? execRes.value.total : 0,
+                });
+            } catch {
+                if (!getStoredAuthToken()) {
+                    router.push("/login");
                 }
             } finally {
-                if (!cancelled) {
-                    setIsLoading(false);
-                }
+                if (isMounted) setIsLoading(false);
             }
         };
 
-        fetchUserData();
-
+        void loadDashboard();
         return () => {
-            cancelled = true;
+            isMounted = false;
         };
     }, [router, token]);
 
-    const formatDate = (dateString: string) => {
-        return new Date(dateString).toLocaleDateString('en-US', {
-            year: 'numeric',
-            month: 'long',
-            day: 'numeric'
+    const formatDate = (dateString?: string) => {
+        if (!dateString) return "N/A";
+        return new Date(dateString).toLocaleDateString("en-US", {
+            year: "numeric",
+            month: "short",
+            day: "numeric",
         });
     };
 
+    const userInitial =
+        user?.full_name?.trim()?.[0]?.toUpperCase() ||
+        user?.email?.[0]?.toUpperCase() ||
+        "U";
+
     if (isLoading) {
         return (
-            <div className="min-h-screen flex items-center justify-center">
-                <div className="flex flex-col items-center gap-4">
-                    <div className="w-10 h-10 border-2 border-[#2EFF7B] border-t-transparent rounded-full animate-spin" />
-                    <p className="text-[#5A7268]">Loading dashboard...</p>
+            <GridRailContainer surface="obsidian" innerClassName="px-6 py-24">
+                <div className="flex flex-col items-center justify-center gap-4 text-center">
+                    <div className="h-8 w-8 animate-spin border-2 border-[#323663] border-t-[#6366F1]" />
+                    <span className="font-mono text-xs uppercase tracking-[0.14em] text-[#9BA3BC]">
+                        LOADING COMMAND TELEMETRY...
+                    </span>
                 </div>
-            </div>
+            </GridRailContainer>
         );
     }
 
     return (
-        <div className="min-h-screen p-6 md:p-10">
-            <div className="max-w-4xl mx-auto">
-                {/* Header */}
-                <div className="mb-8">
-                    <h1 className="text-3xl font-bold text-[#E6F1EC] mb-2">Dashboard</h1>
-                    <p className="text-[#5A7268]">Manage your account and preferences</p>
-                </div>
-
-                <div className="grid gap-6">
-                    {/* Profile Card */}
-                    <div className="bg-[#111917] border border-[#1F2D28] rounded-2xl p-6 md:p-8">
-                        <div className="flex flex-col md:flex-row md:items-center gap-6">
-                            {/* Avatar */}
-                            <div className="w-20 h-20 bg-gradient-to-br from-[#2EFF7B] to-[#1ED760] rounded-2xl flex items-center justify-center shadow-lg shadow-[#2EFF7B]/20">
-                                <span className="text-3xl font-bold text-[#0B0F0E]">
-                                    {user?.full_name?.[0] || user?.email?.[0]?.toUpperCase() || 'U'}
-                                </span>
-                            </div>
-
-                            {/* Info */}
-                            <div className="flex-1">
-                                <h2 className="text-2xl font-bold text-[#E6F1EC] mb-1">
-                                    {user?.full_name || 'User'}
-                                </h2>
-                                <p className="text-[#8FAEA2] mb-3">{user?.email}</p>
-                                <div className="flex flex-wrap gap-2">
-                                    <span className="px-3 py-1 bg-[#2EFF7B]/10 text-[#2EFF7B] text-sm font-medium rounded-lg border border-[#2EFF7B]/30">
-                                        {user?.role?.toUpperCase() || 'USER'}
-                                    </span>
-                                    {user?.is_active && (
-                                        <span className="px-3 py-1 bg-[#1A2420] text-[#8FAEA2] text-sm rounded-lg border border-[#1F2D28]">
-                                            Active Account
-                                        </span>
-                                    )}
-                                </div>
-                            </div>
-
-                            {/* Quick Actions */}
-                            <div className="flex flex-col gap-2">
-                                <Link
-                                    href="/chat"
-                                    className="px-6 py-2.5 bg-[#2EFF7B] text-[#0B0F0E] font-semibold rounded-xl hover:bg-[#1ED760] transition-colors text-center"
-                                >
-                                    Go to Chat
-                                </Link>
-                                {user?.role === 'admin' && (
-                                    <Link
-                                        href="/admin"
-                                        className="px-6 py-2.5 bg-[#2EFF7B]/10 border border-[#2EFF7B]/30 text-[#2EFF7B] font-semibold rounded-xl hover:bg-[#2EFF7B]/20 transition-colors text-center text-sm"
-                                    >
-                                        ⚙️ Admin Panel
-                                    </Link>
-                                )}
-                                <button
-                                    onClick={() => setShowLogoutConfirm(true)}
-                                    className="px-6 py-2.5 bg-transparent border border-[#1F2D28] text-[#8FAEA2] font-medium rounded-xl hover:border-red-500/50 hover:text-red-400 transition-colors"
-                                >
-                                    Sign Out
-                                </button>
-                            </div>
+        <div className="min-h-[calc(100vh-3.5rem)] bg-[#07080D] text-[#EEF1FA]">
+            {/* Top Obsidian Telemetry Band */}
+            <GridRailContainer surface="obsidian" innerClassName="px-6 pt-8 pb-6">
+                <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+                    <div>
+                        <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#93C5FD]">
+                            SYSTEM TELEMETRY // WORKSPACE COMMAND
                         </div>
+                        <h1 className="mt-2 font-display text-3xl font-light tracking-tight text-[#EEF1FA] lg:text-4xl">
+                            Account &amp; Command Overview
+                        </h1>
                     </div>
 
-                    {/* Stats Grid */}
-                    <div className="grid md:grid-cols-3 gap-4">
-                        <div className="bg-[#111917] border border-[#1F2D28] rounded-xl p-5">
-                            <div className="flex items-center gap-3 mb-3">
-                                <div className="w-10 h-10 bg-[#1A2420] rounded-lg flex items-center justify-center">
-                                    <svg className="w-5 h-5 text-[#2EFF7B]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                                    </svg>
-                                </div>
-                                <span className="text-sm text-[#5A7268]">Member Since</span>
+                    <div className="flex flex-wrap items-center gap-3 shrink-0">
+                        <SharpButton href="/upload" variant="secondary" size="md" radius="ctrl">
+                            Import Repository
+                        </SharpButton>
+                        <SharpButton href="/chat" variant="primary" size="md" radius="ctrl">
+                            + Launch Chat
+                        </SharpButton>
+                    </div>
+                </div>
+
+                {/* Compact Profile & Security Strip */}
+                <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border border-[#1F2233] bg-[#0E1019] px-5 py-3.5">
+                    <div className="flex items-center gap-4 min-w-0">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center border border-[#6366F1] bg-[#141538] font-mono text-base font-bold text-[#34D399]">
+                            {userInitial}
+                        </div>
+                        <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2.5">
+                                <span className="truncate font-display text-base font-medium text-[#EEF1FA]">
+                                    {user?.full_name || "ICA Engineer"}
+                                </span>
+                                <MonoBadge variant={user?.role === "admin" ? "indigo" : "outline"}>
+                                    {user?.role?.toUpperCase() || "USER"}
+                                </MonoBadge>
+                                {user?.is_active ? (
+                                    <MonoBadge variant="emerald" pulseDot>
+                                        ACTIVE SESSION
+                                    </MonoBadge>
+                                ) : null}
                             </div>
-                            <p className="text-lg font-semibold text-[#E6F1EC]">
-                                {user?.created_at ? formatDate(user.created_at) : 'N/A'}
+                            <p className="mt-0.5 truncate font-mono text-xs text-[#9BA3BC]">
+                                {user?.email || "Authenticated session"} · MEMBER SINCE{" "}
+                                <span className="text-[#EEF1FA]">{formatDate(user?.created_at)}</span>
                             </p>
                         </div>
-
-                        <div className="bg-[#111917] border border-[#1F2D28] rounded-xl p-5">
-                            <div className="flex items-center gap-3 mb-3">
-                                <div className="w-10 h-10 bg-[#1A2420] rounded-lg flex items-center justify-center">
-                                    <svg className="w-5 h-5 text-[#2EFF7B]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-                                    </svg>
-                                </div>
-                                <span className="text-sm text-[#5A7268]">Chat Sessions</span>
-                            </div>
-                            <p className="text-lg font-semibold text-[#E6F1EC]">Coming Soon</p>
-                        </div>
-
-                        <div className="bg-[#111917] border border-[#1F2D28] rounded-xl p-5">
-                            <div className="flex items-center gap-3 mb-3">
-                                <div className="w-10 h-10 bg-[#1A2420] rounded-lg flex items-center justify-center">
-                                    <svg className="w-5 h-5 text-[#2EFF7B]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
-                                    </svg>
-                                </div>
-                                <span className="text-sm text-[#5A7268]">Repositories</span>
-                            </div>
-                            <p className="text-lg font-semibold text-[#E6F1EC]">Coming Soon</p>
-                        </div>
                     </div>
 
-                    {/* Quick Links */}
-                    <div className="bg-[#111917] border border-[#1F2D28] rounded-xl p-6">
-                        <h3 className="text-lg font-semibold text-[#E6F1EC] mb-4">Quick Links</h3>
-                        <div className="grid md:grid-cols-2 gap-3">
-                            <Link
-                                href="/chat"
-                                className="flex items-center gap-3 p-4 bg-[#1A2420] rounded-xl hover:bg-[#1F2D28] transition-colors group"
-                            >
-                                <div className="w-10 h-10 bg-[#0B0F0E] rounded-lg flex items-center justify-center group-hover:bg-[#2EFF7B]/10 transition-colors">
-                                    <svg className="w-5 h-5 text-[#2EFF7B]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-                                    </svg>
-                                </div>
-                                <div>
-                                    <p className="font-medium text-[#E6F1EC]">Chat</p>
-                                    <p className="text-sm text-[#5A7268]">Start a new conversation</p>
-                                </div>
-                            </Link>
+                    <div className="flex items-center gap-3">
+                        {user?.role === "admin" ? (
+                            <SharpButton href="/admin/users" variant="secondary" size="sm" radius="sharp">
+                                <Shield className="h-3.5 w-3.5 text-[#34D399]" />
+                                Admin Panel
+                            </SharpButton>
+                        ) : null}
+                        <SharpButton
+                            variant="danger"
+                            size="sm"
+                            radius="sharp"
+                            onClick={() => setShowLogoutConfirm(true)}
+                        >
+                            <LogOut className="h-3.5 w-3.5" />
+                            Sign Out
+                        </SharpButton>
+                    </div>
+                </div>
 
-                            <Link
-                                href="/repository"
-                                className="flex items-center gap-3 p-4 bg-[#1A2420] rounded-xl hover:bg-[#1F2D28] transition-colors group"
-                            >
-                                <div className="w-10 h-10 bg-[#0B0F0E] rounded-lg flex items-center justify-center group-hover:bg-[#2EFF7B]/10 transition-colors">
-                                    <svg className="w-5 h-5 text-[#2EFF7B]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
-                                    </svg>
-                                </div>
-                                <div>
-                                    <p className="font-medium text-[#E6F1EC]">Repositories</p>
-                                    <p className="text-sm text-[#5A7268]">Manage your code repos</p>
-                                </div>
-                            </Link>
+                {/* Flush 4-Cell KPI Telemetry Strip */}
+                <MetricStrip
+                    className="mt-6"
+                    items={[
+                        {
+                            label: "INDEXED REPOSITORIES",
+                            value: telemetry.repoCount,
+                            badge: "PGVECTOR",
+                            badgeVariant: "emerald",
+                        },
+                        {
+                            label: "PROVISIONED WORKSPACES",
+                            value: telemetry.workspaceCount,
+                            badge: "DOCKER IDE",
+                            badgeVariant: "indigo",
+                        },
+                        {
+                            label: "SANDBOX EXECUTIONS",
+                            value: telemetry.executionCount,
+                            badge: "SECCOMP",
+                            badgeVariant: "emerald",
+                        },
+                        {
+                            label: "ACCOUNT JOINED",
+                            value: formatDate(user?.created_at),
+                            badge: user?.role?.toUpperCase() || "USER",
+                            badgeVariant: user?.role === "admin" ? "indigo" : "periwinkle",
+                        },
+                    ]}
+                />
+            </GridRailContainer>
 
-                            <Link
-                                href="/upload"
-                                className="flex items-center gap-3 p-4 bg-[#1A2420] rounded-xl hover:bg-[#1F2D28] transition-colors group"
-                            >
-                                <div className="w-10 h-10 bg-[#0B0F0E] rounded-lg flex items-center justify-center group-hover:bg-[#2EFF7B]/10 transition-colors">
-                                    <svg className="w-5 h-5 text-[#2EFF7B]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-                                    </svg>
-                                </div>
-                                <div>
-                                    <p className="font-medium text-[#E6F1EC]">Upload</p>
-                                    <p className="text-sm text-[#5A7268]">Upload files and documents</p>
-                                </div>
-                            </Link>
+            <SpectralDivider />
 
-                            {user?.role === 'admin' && (
-                                <Link
-                                    href="/admin"
-                                    className="flex items-center gap-3 p-4 bg-[#2EFF7B]/5 border border-[#2EFF7B]/20 rounded-xl hover:bg-[#2EFF7B]/10 hover:border-[#2EFF7B]/40 transition-colors group"
-                                >
-                                    <div className="w-10 h-10 bg-[#0B0F0E] rounded-lg flex items-center justify-center group-hover:bg-[#2EFF7B]/10 transition-colors">
-                                        <svg className="w-5 h-5 text-[#2EFF7B]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                        </svg>
+            {/* Lower Midnight Indigo Quick-Launch Matrix */}
+            <GridRailContainer surface="band" innerClassName="px-6 py-10">
+                <div className="mb-5 flex items-center justify-between">
+                    <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#9BA3BC]">
+                        01 // PLATFORM LAUNCH MATRIX
+                    </span>
+                    <span className="font-mono text-[11px] text-[#34D399]">
+                        ALL SUBSYSTEMS OPERATIONAL
+                    </span>
+                </div>
+
+                <div className="grid grid-cols-1 border border-[#2E2F5E] bg-[#0E1019] md:grid-cols-2 lg:grid-cols-3">
+                    {HUB_MODULES.map((item) => {
+                        const Icon = item.icon;
+                        return (
+                            <Link
+                                key={item.href}
+                                href={item.href}
+                                className="group flex flex-col justify-between border-b border-r border-[#2E2F5E] bg-[#0E1019] p-6 transition-colors hover:bg-[#181C32]"
+                            >
+                                <div>
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="font-mono text-[10px] tracking-[0.14em] text-[#666F8D]">
+                                            {item.code}
+                                        </span>
+                                        <MonoBadge variant="emerald">{item.badge}</MonoBadge>
                                     </div>
-                                    <div>
-                                        <p className="font-medium text-[#2EFF7B]">Admin Panel</p>
-                                        <p className="text-sm text-[#4A7A60]">Users, stats &amp; logs</p>
+                                    <div className="mt-4 flex items-center gap-3">
+                                        <div className="flex h-9 w-9 items-center justify-center border border-[#323663] bg-[#090B12] text-[#93C5FD] group-hover:border-[#6366F1] group-hover:text-[#34D399]">
+                                            <Icon className="h-4 w-4" />
+                                        </div>
+                                        <h2 className="font-display text-lg font-medium text-[#EEF1FA]">
+                                            {item.title}
+                                        </h2>
                                     </div>
-                                </Link>
-                            )}
+                                    <p className="mt-3 text-sm leading-relaxed text-[#9BA3BC]">
+                                        {item.description}
+                                    </p>
+                                </div>
 
-                            <button
-                                onClick={() => setShowLogoutConfirm(true)}
-                                className="flex items-center gap-3 p-4 bg-[#1A2420] rounded-xl hover:bg-red-500/10 transition-colors group text-left"
+                                <div className="mt-5 flex items-center justify-between border-t border-[#1F2233] pt-3 font-mono text-xs text-[#93C5FD] group-hover:text-[#34D399]">
+                                    <span>Launch Module</span>
+                                    <ArrowUpRight className="h-3.5 w-3.5" />
+                                </div>
+                            </Link>
+                        );
+                    })}
+
+                    {/* Admin Console Card or Sign Out Card */}
+                    {user?.role === "admin" ? (
+                        <Link
+                            href="/admin/users"
+                            className="group flex flex-col justify-between border-b border-r border-[#2E2F5E] bg-[#141538]/70 p-6 transition-colors hover:bg-[#1E223D]"
+                        >
+                            <div>
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className="font-mono text-[10px] tracking-[0.14em] text-[#93C5FD]">
+                                        06 // GOVERNANCE
+                                    </span>
+                                    <MonoBadge variant="indigo">ADMIN RBAC</MonoBadge>
+                                </div>
+                                <div className="mt-4 flex items-center gap-3">
+                                    <div className="flex h-9 w-9 items-center justify-center border border-[#6366F1] bg-[#090B12] text-[#6366F1]">
+                                        <Shield className="h-4 w-4" />
+                                    </div>
+                                    <h2 className="font-display text-lg font-medium text-[#EEF1FA]">
+                                        Admin Console
+                                    </h2>
+                                </div>
+                                <p className="mt-3 text-sm leading-relaxed text-[#9BA3BC]">
+                                    Manage user roles, audit activity logs, active containers, and platform quotas.
+                                </p>
+                            </div>
+                            <div className="mt-5 flex items-center justify-between border-t border-[#323663] pt-3 font-mono text-xs text-[#93C5FD] group-hover:text-[#34D399]">
+                                <span>Open Control Plane</span>
+                                <ArrowUpRight className="h-3.5 w-3.5" />
+                            </div>
+                        </Link>
+                    ) : (
+                        <button
+                            type="button"
+                            onClick={() => setShowLogoutConfirm(true)}
+                            className="group flex flex-col justify-between border-b border-r border-[#2E2F5E] bg-[#0E1019] p-6 text-left transition-colors hover:bg-[#181C32]"
+                        >
+                            <div>
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className="font-mono text-[10px] tracking-[0.14em] text-[#666F8D]">
+                                        06 // SESSION
+                                    </span>
+                                    <MonoBadge variant="vermilion">REVOKE JWT</MonoBadge>
+                                </div>
+                                <div className="mt-4 flex items-center gap-3">
+                                    <div className="flex h-9 w-9 items-center justify-center border border-[#FF5543]/50 bg-[#090B12] text-[#FF5543]">
+                                        <LogOut className="h-4 w-4" />
+                                    </div>
+                                    <h2 className="font-display text-lg font-medium text-[#EEF1FA]">
+                                        Terminate Session
+                                    </h2>
+                                </div>
+                                <p className="mt-3 text-sm leading-relaxed text-[#9BA3BC]">
+                                    Rotate token version server-side and clear all stored browser credentials.
+                                </p>
+                            </div>
+                            <div className="mt-5 flex items-center justify-between border-t border-[#1F2233] pt-3 font-mono text-xs text-[#FFB4A9]">
+                                <span>Sign Out Now</span>
+                                <ArrowUpRight className="h-3.5 w-3.5" />
+                            </div>
+                        </button>
+                    )}
+                </div>
+            </GridRailContainer>
+
+            {/* Zero-White Sharp Sign Out Confirmation Modal */}
+            {showLogoutConfirm ? (
+                <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="logout-modal-title"
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-[#07080D]/80 p-4 backdrop-blur-sm"
+                >
+                    <div className="w-full max-w-sm border border-[#323663] border-t-2 border-t-[#FF5543] bg-[#1E223D] p-6 text-[#EEF1FA]">
+                        <div className="mb-4 flex items-center gap-3">
+                            <div className="flex h-10 w-10 items-center justify-center border border-[#FF5543]/50 bg-[#090B12] text-[#FF5543]">
+                                <AlertTriangle className="h-5 w-5" />
+                            </div>
+                            <div>
+                                <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#FFB4A9]">
+                                    SESSION REVOCATION
+                                </div>
+                                <h3 id="logout-modal-title" className="font-display text-lg font-medium">
+                                    Confirm Sign Out
+                                </h3>
+                            </div>
+                        </div>
+
+                        <p className="mb-6 text-sm text-[#9BA3BC]">
+                            Signing out revokes your active session tokens and clears browser credentials. Continue?
+                        </p>
+
+                        <div className="flex items-center justify-end gap-3 border-t border-[#323663] pt-4">
+                            <SharpButton
+                                variant="secondary"
+                                size="md"
+                                radius="sharp"
+                                onClick={() => setShowLogoutConfirm(false)}
                             >
-                                <div className="w-10 h-10 bg-[#0B0F0E] rounded-lg flex items-center justify-center group-hover:bg-red-500/10 transition-colors">
-                                    <svg className="w-5 h-5 text-[#8FAEA2] group-hover:text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-                                    </svg>
-                                </div>
-                                <div>
-                                    <p className="font-medium text-[#E6F1EC] group-hover:text-red-400">Sign Out</p>
-                                    <p className="text-sm text-[#5A7268]">Logout from your account</p>
-                                </div>
-                            </button>
+                                Cancel
+                            </SharpButton>
+                            <SharpButton
+                                variant="vermilion"
+                                size="md"
+                                radius="ctrl"
+                                onClick={() => void handleLogout()}
+                            >
+                                Sign Out
+                            </SharpButton>
                         </div>
                     </div>
                 </div>
-            </div>
-
-            {/* Logout Confirmation Modal */}
-            {showLogoutConfirm && (
-                <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-                    <div className="bg-[#111917] border border-[#1F2D28] rounded-2xl p-6 max-w-sm w-full animate-fadeIn shadow-2xl">
-                        <div className="text-center">
-                            <div className="w-14 h-14 mx-auto mb-4 bg-red-500/10 rounded-full flex items-center justify-center">
-                                <svg className="w-7 h-7 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-                                </svg>
-                            </div>
-                            <h3 className="text-xl font-semibold text-[#E6F1EC] mb-2">Sign Out?</h3>
-                            <p className="text-[#5A7268] mb-6">Are you sure you want to sign out of your account?</p>
-                            <div className="flex gap-3">
-                                <button
-                                    onClick={() => setShowLogoutConfirm(false)}
-                                    className="flex-1 py-2.5 bg-[#1A2420] text-[#8FAEA2] font-medium rounded-xl hover:bg-[#1F2D28] transition-colors"
-                                >
-                                    Cancel
-                                </button>
-                                <button
-                                    onClick={handleLogout}
-                                    className="flex-1 py-2.5 bg-red-500 text-white font-semibold rounded-xl hover:bg-red-600 transition-colors"
-                                >
-                                    Sign Out
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            )}
+            ) : null}
         </div>
     );
 }

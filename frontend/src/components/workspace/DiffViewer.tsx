@@ -26,24 +26,24 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({ content, path }) => {
     const truncated = lines.length > 50;
 
     return (
-        <div className="rounded-lg border border-[#1F2D28] overflow-hidden bg-[#0B0F0E]">
+        <div className="overflow-hidden border border-[#323663] bg-[#090B12]">
             {/* File header */}
-            <div className="flex items-center justify-between px-2 py-1 bg-[#111917] border-b border-[#1F2D28]">
-                <span className="text-[10px] text-[#8FAEA2] font-mono">{path}</span>
-                <span className="text-[9px] text-[#5A7268]">{language} • {lines.length} lines</span>
+            <div className="flex items-center justify-between border-b border-[#323663] bg-[#0E1019] px-3 py-1.5">
+                <span className="font-mono text-[11px] text-[#93C5FD]">{path}</span>
+                <span className="font-mono text-[10px] text-[#666F8D]">{language} · {lines.length} lines</span>
             </div>
 
             {/* Code content */}
-            <div className="overflow-x-auto max-h-64 overflow-y-auto">
-                <table className="w-full text-[11px] font-mono leading-4">
+            <div className="max-h-64 overflow-x-auto overflow-y-auto">
+                <table className="w-full font-mono text-[11px] leading-4">
                     <tbody>
                         {displayLines.map((line, i) => (
-                            <tr key={i} className="hover:bg-[#1A2420]/50">
-                                <td className="select-none text-right pr-2 pl-2 text-[#5A7268] w-8 align-top">
+                            <tr key={i} className="hover:bg-[#181C32]/60">
+                                <td className="w-8 select-none pl-2 pr-2 text-right align-top text-[#666F8D]">
                                     {i + 1}
                                 </td>
-                                <td className="pr-3 text-[#2EFF7B]/80 whitespace-pre">
-                                    <span className="text-[#2EFF7B]/30 mr-1">+</span>
+                                <td className="whitespace-pre pr-3 text-[#34D399]">
+                                    <span className="mr-1 text-[#34D399]/60">+</span>
                                     {line}
                                 </td>
                             </tr>
@@ -51,7 +51,7 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({ content, path }) => {
                     </tbody>
                 </table>
                 {truncated && (
-                    <div className="px-3 py-1 text-[10px] text-[#5A7268] border-t border-[#1F2D28]">
+                    <div className="border-t border-[#1F2233] px-3 py-1.5 font-mono text-[10px] text-[#666F8D]">
                         ... and {lines.length - 50} more lines
                     </div>
                 )}

@@ -1,16 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Activity, FolderGit2, RefreshCw, ServerCog, Users } from "lucide-react";
+import { RefreshCw } from "lucide-react";
+import { MetricStrip, MonoBadge, SharpButton, SpectralDivider } from "@/components/ui";
 import { apiClient, AdminStatsResponse, getErrorMessage } from "@/lib/api";
-
-interface StatCard {
-    label: string;
-    value: number;
-    icon: React.ReactNode;
-    color: string;
-    description: string;
-}
 
 export default function AdminStatsPage() {
     const [stats, setStats] = useState<AdminStatsResponse | null>(null);
@@ -36,104 +29,115 @@ export default function AdminStatsPage() {
         return () => clearInterval(interval);
     }, [fetchStats]);
 
-    const cards: StatCard[] = stats
-        ? [
-              {
-                  label: "Total Users",
-                  value: stats.total_users,
-                  icon: <Users className="h-7 w-7" />,
-                  color: "border-[#2EFF7B]/30 bg-[#2EFF7B]/5",
-                  description: `${stats.active_users} active`,
-              },
-              {
-                  label: "Repositories",
-                  value: stats.total_repos,
-                  icon: <FolderGit2 className="h-7 w-7" />,
-                  color: "border-blue-500/30 bg-blue-500/5",
-                  description: "total imported",
-              },
-              {
-                  label: "Workspaces",
-                  value: stats.total_workspaces,
-                  icon: <Activity className="h-7 w-7" />,
-                  color: "border-purple-500/30 bg-purple-500/5",
-                  description: "total created",
-              },
-              {
-                  label: "Active Containers",
-                  value: stats.active_containers,
-                  icon: <ServerCog className="h-7 w-7" />,
-                  color: "border-cyan-500/30 bg-cyan-500/5",
-                  description: "running now",
-              },
-          ]
-        : [];
+    const activePct =
+        stats && stats.total_users > 0
+            ? Math.round((stats.active_users / stats.total_users) * 100)
+            : 0;
 
     return (
-        <div className="p-8 text-[#E6F1EC]">
-            <div className="mb-8 flex items-center justify-between">
+        <div className="text-[#EEF1FA]">
+            <header className="flex flex-col justify-between gap-6 border-b border-[#1F2233] px-8 pt-8 pb-6 sm:flex-row sm:items-end">
                 <div>
-                    <h1 className="mb-1 text-2xl font-bold text-white">Stats</h1>
-                    <p className="text-sm text-[#4A6355]">Auto-refreshes every 30 seconds</p>
+                    <div className="mb-2 font-mono text-[11px] uppercase tracking-[0.14em] text-[#9BA3BC]">
+                        SYSTEM TELEMETRY // CLUSTER HEALTH
+                    </div>
+                    <h1 className="font-display text-3xl font-light leading-[1.1] tracking-[-0.025em] text-[#EEF1FA] lg:text-[36px]">
+                        Platform Stats
+                    </h1>
+                    <p className="mt-1.5 font-mono text-xs text-[#666F8D]">
+                        Auto-refreshes every 30 seconds · UTC stream
+                    </p>
                 </div>
-                <button
-                    onClick={fetchStats}
+
+                <SharpButton
+                    variant="secondary"
+                    size="md"
+                    radius="ctrl"
+                    onClick={() => void fetchStats()}
                     disabled={loading}
-                    className="inline-flex items-center gap-2 rounded-lg border border-[#1A2820] bg-[#111917] px-4 py-2 text-sm text-[#8BA89A] transition-colors hover:border-[#2EFF7B]/30 hover:text-white disabled:opacity-50"
                 >
-                    <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-                    {loading ? "Refreshing..." : "Refresh"}
-                </button>
-            </div>
+                    <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin text-[#6366F1]" : ""}`} />
+                    {loading ? "Refreshing..." : "Refresh Metrics"}
+                </SharpButton>
+            </header>
+
+            <SpectralDivider />
 
             {error ? (
-                <div className="mb-6 rounded-lg border border-red-500/30 bg-red-900/20 px-4 py-3 text-sm text-red-400">
+                <div className="mx-8 mt-6 border border-[#FF5543]/70 bg-[#FF5543]/15 px-4 py-3 font-mono text-xs text-[#FFB4A9]">
                     {error}
                 </div>
             ) : null}
 
             {loading && !stats ? (
                 <div className="flex items-center justify-center py-32">
-                    <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#2EFF7B] border-t-transparent" />
+                    <div className="h-8 w-8 animate-spin border-2 border-[#323663] border-t-[#6366F1]" />
                 </div>
             ) : (
-                <>
-                    <div className="mb-8 grid grid-cols-2 gap-4">
-                        {cards.map((card) => (
-                            <div key={card.label} className={`rounded-xl border ${card.color} bg-[#0D1210] p-6 transition-all hover:scale-[1.01]`}>
-                                <div className="mb-4 flex items-start justify-between">
-                                    <span className="text-[#E6F1EC]">{card.icon}</span>
-                                    <span className="text-xs text-[#4A6355]">{card.description}</span>
-                                </div>
-                                <div className="mb-1 text-4xl font-bold text-white">{card.value.toLocaleString()}</div>
-                                <div className="text-sm text-[#8BA89A]">{card.label}</div>
-                            </div>
-                        ))}
-                    </div>
+                <div className="space-y-8 p-8">
+                    {stats ? (
+                        <MetricStrip
+                            items={[
+                                {
+                                    label: "TOTAL USERS",
+                                    value: stats.total_users,
+                                    badge: `${stats.active_users} ACTIVE`,
+                                    badgeVariant: "emerald",
+                                },
+                                {
+                                    label: "INDEXED REPOS",
+                                    value: stats.total_repos,
+                                    badge: "PGVECTOR",
+                                    badgeVariant: "indigo",
+                                },
+                                {
+                                    label: "WORKSPACES",
+                                    value: stats.total_workspaces,
+                                    badge: "PROVISIONED",
+                                    badgeVariant: "periwinkle",
+                                },
+                                {
+                                    label: "ACTIVE CONTAINERS",
+                                    value: stats.active_containers,
+                                    badge: "RUNNING NOW",
+                                    badgeVariant: "emerald",
+                                },
+                            ]}
+                        />
+                    ) : null}
 
                     {stats ? (
-                        <div className="rounded-xl border border-[#1A2820] bg-[#0D1210] p-6">
-                            <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-[#8BA89A]">User Activity</h2>
-                            <div className="mb-2 flex items-center gap-4">
-                                <span className="text-sm text-[#4A6355]">Active users</span>
-                                <span className="ml-auto text-sm font-semibold text-white">
+                        <section className="border border-[#323663] bg-[#0E1019] p-6">
+                            <div className="mb-4 flex items-center justify-between border-b border-[#1F2233] pb-3">
+                                <div>
+                                    <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#93C5FD]">
+                                        IDENTITY RATIO
+                                    </div>
+                                    <h2 className="mt-1 font-display text-lg font-medium text-[#EEF1FA]">
+                                        Active User Utilization
+                                    </h2>
+                                </div>
+                                <MonoBadge variant="emerald">{activePct}% ACTIVE</MonoBadge>
+                            </div>
+
+                            <div className="mb-3 flex items-center justify-between font-mono text-xs">
+                                <span className="text-[#9BA3BC]">Active vs. Total Registered Accounts</span>
+                                <span className="text-[#EEF1FA]">
                                     {stats.active_users} / {stats.total_users}
                                 </span>
-                                <span className="text-sm text-[#2EFF7B]">
-                                    {stats.total_users > 0 ? `${Math.round((stats.active_users / stats.total_users) * 100)}%` : "0%"}
-                                </span>
                             </div>
-                            <div className="h-2 w-full rounded-full bg-[#1A2820]">
+
+                            <div className="h-2.5 w-full bg-[#181C32]">
                                 <div
-                                    className="h-2 rounded-full bg-[#2EFF7B] transition-all"
+                                    className="h-full bg-[#34D399] transition-all duration-300"
                                     style={{
-                                        width: stats.total_users > 0 ? `${(stats.active_users / stats.total_users) * 100}%` : "0%",
+                                        width: `${activePct}%`,
                                     }}
                                 />
                             </div>
-                        </div>
+                        </section>
                     ) : null}
-                </>
+                </div>
             )}
         </div>
     );

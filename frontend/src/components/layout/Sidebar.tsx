@@ -2,9 +2,8 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
-    ChevronDown,
     FolderGit2,
     Menu,
     MessageSquare,
@@ -18,7 +17,7 @@ import {
     X,
 } from "lucide-react";
 import { apiClient, ConversationListItem } from "@/lib/api";
-import { useAuthToken } from "@/lib/auth";
+import { getJwtPayload, useAuthToken } from "@/lib/auth";
 
 const navItems = [
     { icon: MessageSquare, label: "Chat", href: "/chat" },
@@ -46,6 +45,12 @@ export default function Sidebar() {
     const [refreshKey, setRefreshKey] = useState(0);
     const menuRef = useRef<HTMLDivElement>(null);
     const renameInputRef = useRef<HTMLInputElement>(null);
+
+    const isAdmin = useMemo(() => {
+        if (!token) return false;
+        const payload = getJwtPayload(token);
+        return payload?.role === "admin";
+    }, [token]);
 
     const recentChats = token && storedRecentChats?.token === token ? storedRecentChats.items : [];
     const setRecentChats = (updater: RecentChat[] | ((prev: RecentChat[]) => RecentChat[])) => {
@@ -142,7 +147,7 @@ export default function Sidebar() {
         try {
             await apiClient.renameConversation(Number(chatId), trimmed);
             setRecentChats((current) =>
-                current.map((chat) => (chat.id === chatId ? { ...chat, title: trimmed } : chat)),
+                current.map((chat) => (chat.id === chatId ? { ...chat, title: trimmed } : chat))
             );
             window.dispatchEvent(new CustomEvent("conversation-updated"));
         } catch (error) {
@@ -155,73 +160,72 @@ export default function Sidebar() {
     return (
         <>
             <button
+                type="button"
                 onClick={() => setIsMobileOpen((open) => !open)}
-                className="fixed left-4 top-4 z-50 flex h-10 w-10 items-center justify-center rounded-xl border border-[color:var(--border-color)] bg-[color:var(--bg-surface)] md:hidden"
+                className="fixed left-2.5 top-2.5 z-50 flex h-9 w-9 items-center justify-center border border-[#1F2233] bg-[#0E1019] md:hidden"
                 aria-label="Toggle sidebar"
             >
-                {isMobileOpen ? <X className="h-5 w-5 text-[color:var(--accent-primary)]" /> : <Menu className="h-5 w-5 text-[color:var(--accent-primary)]" />}
+                {isMobileOpen ? <X className="h-4 w-4 text-[#EEF1FA]" /> : <Menu className="h-4 w-4 text-[#EEF1FA]" />}
             </button>
 
             {isMobileOpen ? (
-                <div className="fixed inset-0 z-30 bg-black/60 md:hidden" onClick={() => setIsMobileOpen(false)} />
+                <div className="fixed inset-0 z-30 bg-[#07080D]/80 md:hidden" onClick={() => setIsMobileOpen(false)} />
             ) : null}
 
             <aside
-                className={`fixed left-0 top-16 z-40 flex h-[calc(100vh-4rem)] w-56 flex-col border-r border-[color:var(--border-color)] bg-[color:var(--bg-surface)] transition-transform duration-300 ${
+                className={`fixed left-0 top-14 z-40 flex h-[calc(100vh-3.5rem)] w-56 flex-col border-r border-[#1F2233] bg-[#0E1019] transition-transform duration-200 ${
                     isMobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
                 }`}
             >
-                <div className="p-4">
+                <div className="p-3 border-b border-[#1F2233]">
                     <button
+                        type="button"
                         onClick={handleNewChat}
-                        className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[color:var(--accent-primary)] px-4 py-3 font-semibold text-[color:var(--bg-primary)] transition-colors hover:bg-[color:var(--accent-secondary)]"
+                        className="flex w-full items-center justify-center gap-2 rounded-[2px] bg-[#6366F1] px-3 py-2.5 font-mono text-xs font-medium uppercase tracking-[0.08em] text-[#FFFFFF] transition-colors hover:bg-[#7C3AED]"
                     >
-                        <Plus className="h-4 w-4" />
+                        <Plus className="h-3.5 w-3.5" />
                         New Chat
                     </button>
                 </div>
 
-                <nav className="flex-1 overflow-y-auto px-3">
-                    <div className="mb-2 px-3 text-xs uppercase tracking-[0.2em] text-[color:var(--text-muted)]">Navigation</div>
-                    <ul className="space-y-1">
+                <nav className="flex-1 overflow-y-auto py-3">
+                    <ul className="space-y-0.5">
                         {navItems.map((item) => {
                             const Icon = item.icon;
-                            const isActive = pathname === item.href;
+                            const isActive = pathname === item.href || (item.href !== "/" && pathname.startsWith(`${item.href}/`));
 
                             return (
                                 <li key={item.href}>
                                     <Link
                                         href={item.href}
                                         onClick={() => setIsMobileOpen(false)}
-                                        className={`flex items-center gap-3 rounded-2xl px-3 py-2.5 text-sm transition-colors ${
+                                        className={`flex items-center gap-3 px-4 py-2.5 text-sm transition-colors ${
                                             isActive
-                                                ? "border border-[color:var(--accent-primary)]/30 bg-[color:var(--accent-primary)]/10 text-[color:var(--accent-primary)]"
-                                                : "text-[color:var(--text-secondary)] hover:bg-[color:var(--bg-elevated)] hover:text-[color:var(--text-primary)]"
+                                                ? "border-l-2 border-[#6366F1] bg-[#181C32] font-medium text-[#EEF1FA]"
+                                                : "border-l-2 border-transparent text-[#9BA3BC] hover:bg-[#141538]/40 hover:text-[#EEF1FA]"
                                         }`}
                                     >
-                                        <Icon className="h-4 w-4" />
+                                        <Icon className={`h-4 w-4 shrink-0 ${isActive ? "text-[#6366F1]" : "text-[#666F8D]"}`} />
                                         <span>{item.label}</span>
-                                        {isActive ? <span className="ml-auto h-1.5 w-1.5 rounded-full bg-[color:var(--accent-primary)]" /> : null}
                                     </Link>
                                 </li>
                             );
                         })}
                     </ul>
 
-                    <div className="mt-6">
-                        <div className="mb-2 flex items-center justify-between px-3 text-xs uppercase tracking-[0.2em] text-[color:var(--text-muted)]">
-                            <span>Recent</span>
-                            <ChevronDown className="h-3.5 w-3.5" />
+                    <div className="mt-6 px-3">
+                        <div className="mb-2 px-1 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#666F8D]">
+                            RECENT CHATS
                         </div>
 
                         {recentChats.length === 0 ? (
-                            <p className="px-3 text-xs italic text-[color:var(--text-muted)]">No recent chats</p>
+                            <p className="px-1 font-mono text-[11px] text-[#666F8D]">No recent sessions</p>
                         ) : (
-                            <ul className="space-y-1">
+                            <ul className="space-y-0.5">
                                 {recentChats.map((chat) => (
                                     <li key={chat.id} className="group relative">
                                         {renamingId === chat.id ? (
-                                            <div className="px-2 py-1">
+                                            <div className="py-1">
                                                 <input
                                                     ref={renameInputRef}
                                                     value={renameValue}
@@ -231,50 +235,53 @@ export default function Sidebar() {
                                                         if (event.key === "Escape") setRenamingId(null);
                                                     }}
                                                     onBlur={() => handleRenameSubmit(chat.id)}
-                                                    className="w-full rounded-xl border border-[color:var(--accent-primary)]/40 bg-[color:var(--bg-elevated)] px-3 py-2 text-sm text-[color:var(--text-primary)] outline-none"
+                                                    className="w-full rounded-[2px] border border-[#6366F1] bg-[#07080D] px-2.5 py-1.5 font-mono text-xs text-[#EEF1FA] outline-none"
                                                 />
                                             </div>
                                         ) : (
                                             <div className="flex items-center">
                                                 <button
+                                                    type="button"
                                                     onClick={() => {
                                                         setIsMobileOpen(false);
                                                         router.push(`/chat?session=${chat.id}`);
                                                     }}
-                                                    className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl px-3 py-2 text-left text-sm text-[color:var(--text-secondary)] transition-colors hover:bg-[color:var(--bg-elevated)] hover:text-[color:var(--text-primary)]"
+                                                    className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left font-mono text-xs text-[#9BA3BC] transition-colors hover:bg-[#181C32] hover:text-[#EEF1FA]"
                                                 >
-                                                    <span className="h-1.5 w-1.5 flex-shrink-0 rounded-full bg-[color:var(--text-muted)]" />
                                                     <span className="truncate">{chat.title}</span>
                                                 </button>
 
                                                 <button
+                                                    type="button"
                                                     onClick={(event) => {
                                                         event.stopPropagation();
                                                         setMenuOpenId((current) => (current === chat.id ? null : chat.id));
                                                     }}
-                                                    className="mr-1 flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg text-[color:var(--text-muted)] opacity-0 transition-all hover:bg-[color:var(--bg-elevated)] hover:text-[color:var(--text-primary)] group-hover:opacity-100"
+                                                    className="flex h-6 w-6 shrink-0 items-center justify-center text-[#666F8D] opacity-0 transition-opacity hover:text-[#EEF1FA] group-hover:opacity-100"
                                                     aria-label="Conversation options"
                                                 >
-                                                    <MoreHorizontal className="h-4 w-4" />
+                                                    <MoreHorizontal className="h-3.5 w-3.5" />
                                                 </button>
 
                                                 {menuOpenId === chat.id ? (
                                                     <div
                                                         ref={menuRef}
-                                                        className="absolute right-0 top-full z-50 mt-1 w-40 overflow-hidden rounded-2xl border border-[color:var(--border-color)] bg-[color:var(--bg-elevated)] shadow-xl shadow-black/40"
+                                                        className="absolute right-0 top-full z-50 mt-1 w-36 border border-[#323663] bg-[#090B12]"
                                                     >
                                                         <button
+                                                            type="button"
                                                             onClick={() => handleRenameStart(chat)}
-                                                            className="flex w-full items-center gap-2.5 px-3 py-2.5 text-sm text-[color:var(--text-secondary)] transition-colors hover:bg-[color:var(--bg-surface)] hover:text-[color:var(--text-primary)]"
+                                                            className="flex w-full items-center gap-2 border-b border-[#1F2233] px-3 py-2 font-mono text-xs text-[#9BA3BC] transition-colors hover:bg-[#181C32] hover:text-[#EEF1FA]"
                                                         >
-                                                            <Pencil className="h-4 w-4" />
+                                                            <Pencil className="h-3 w-3" />
                                                             Rename
                                                         </button>
                                                         <button
+                                                            type="button"
                                                             onClick={() => handleDelete(chat.id)}
-                                                            className="flex w-full items-center gap-2.5 px-3 py-2.5 text-sm text-red-400 transition-colors hover:bg-red-500/10"
+                                                            className="flex w-full items-center gap-2 px-3 py-2 font-mono text-xs text-[#FF5543] transition-colors hover:bg-[#FF5543]/10"
                                                         >
-                                                            <Trash2 className="h-4 w-4" />
+                                                            <Trash2 className="h-3 w-3" />
                                                             Delete
                                                         </button>
                                                     </div>
@@ -288,10 +295,20 @@ export default function Sidebar() {
                     </div>
                 </nav>
 
-                <div className="border-t border-[color:var(--border-color)] p-4">
-                    <div className="flex items-center justify-between text-xs text-[color:var(--text-muted)]">
-                        <span>ICA v1.0</span>
-                        <span className="rounded-full bg-[color:var(--bg-elevated)] px-2 py-0.5">Phase 6</span>
+                <div className="border-t border-[#1F2233] bg-[#07080D]">
+                    {isAdmin ? (
+                        <Link
+                            href="/admin"
+                            onClick={() => setIsMobileOpen(false)}
+                            className="flex items-center justify-between border-b border-[#1F2233] px-4 py-2.5 font-mono text-xs text-[#9BA3BC] transition-colors hover:bg-[#181C32] hover:text-[#EEF1FA]"
+                        >
+                            <span>Admin Console</span>
+                            <span>→</span>
+                        </Link>
+                    ) : null}
+                    <div className="flex items-center gap-2 px-4 py-2.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#666F8D]">
+                        <span className="inline-block h-1.5 w-1.5 shrink-0 bg-[#2EFF7B]" aria-hidden="true" />
+                        <span>DOCKER ENGINE · HEALTHY</span>
                     </div>
                 </div>
             </aside>

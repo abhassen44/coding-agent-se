@@ -1,19 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { 
-    ChevronRight, 
-    ChevronDown, 
-    FileIcon, 
-    FolderIcon, 
-    FileText, 
-    FileCode,
-    FileJson,
-    Image as ImageIcon,
+import {
+    ChevronRight,
+    ChevronDown,
+    FolderIcon,
     MoreVertical,
     FilePlus,
     FolderPlus,
     Trash2
 } from 'lucide-react';
 import { FileNode } from '@/lib/api';
+import { getWorkspaceFileIcon } from './fileIcons';
 
 interface FileExplorerProps {
     entries: FileNode[];
@@ -28,25 +24,6 @@ interface FileExplorerProps {
 }
 
 const HIDDEN_NAMES = new Set(['.git', '.DS_Store', '__pycache__', 'node_modules']);
-
-const getFileIcon = (filename: string) => {
-    const ext = filename.split('.').pop()?.toLowerCase();
-    switch (ext) {
-        case 'js': case 'ts': case 'jsx': case 'tsx':
-        case 'py': case 'html': case 'css': case 'java':
-        case 'cpp': case 'c': case 'go': case 'rs':
-        case 'sh': case 'rb': case 'php':
-            return <FileCode className="w-4 h-4 text-[#2EFF7B]" />;
-        case 'json':
-            return <FileJson className="w-4 h-4 text-[#E6CD69]" />;
-        case 'png': case 'jpg': case 'svg': case 'gif': case 'webp':
-            return <ImageIcon className="w-4 h-4 text-[#69E6E6]" />;
-        case 'md': case 'txt': case 'log':
-            return <FileText className="w-4 h-4 text-[#8FAEA2]" />;
-        default:
-            return <FileIcon className="w-4 h-4 text-[#8FAEA2]" />;
-    }
-};
 
 const FileTreeItem: React.FC<{
     node: FileNode;
@@ -111,75 +88,83 @@ const FileTreeItem: React.FC<{
     return (
         <div className="select-none">
             <div
-                className={`flex items-center group cursor-pointer hover:bg-[#1A2420] transition-colors py-1 px-2 ${isSelected ? 'bg-[#2EFF7B]/10 text-[#2EFF7B]' : 'text-[#E6F1EC]'}`}
-                style={{ paddingLeft: `${level * 16 + 8}px` }}
+                className={`group flex cursor-pointer items-center border-l-2 py-1 px-2 transition-colors ${
+                    isSelected
+                        ? 'border-l-[#6366F1] bg-[#181C32] text-[#EEF1FA]'
+                        : 'border-l-transparent text-[#9BA3BC] hover:bg-[#141538]/60 hover:text-[#EEF1FA]'
+                }`}
+                style={{ paddingLeft: `${level * 14 + 8}px` }}
                 onClick={handleClick}
                 onMouseEnter={() => setIsHovered(true)}
                 onMouseLeave={() => { setIsHovered(false); setShowMenu(false); }}
             >
                 {node.type === 'dir' ? (
-                    <span className="w-4 h-4 mr-1 text-[#8FAEA2] flex items-center justify-center shrink-0">
+                    <span className="mr-1 flex h-4 w-4 shrink-0 items-center justify-center text-[#666F8D]">
                         {isLoading ? (
-                            <span className="w-3 h-3 border border-[#5A7268] border-t-transparent rounded-full animate-spin" />
+                            <span className="h-3 w-3 animate-spin rounded-full border border-[#6366F1] border-t-transparent" />
                         ) : isExpanded ? (
-                            <ChevronDown className="w-3.5 h-3.5" />
+                            <ChevronDown className="h-3.5 w-3.5" />
                         ) : (
-                            <ChevronRight className="w-3.5 h-3.5" />
+                            <ChevronRight className="h-3.5 w-3.5" />
                         )}
                     </span>
                 ) : (
-                    <span className="w-4 h-4 mr-1 shrink-0" />
+                    <span className="mr-1 h-4 w-4 shrink-0" />
                 )}
-                
-                <span className="w-4 h-4 mr-2 flex items-center justify-center shrink-0">
+
+                <span className="mr-2 flex h-4 w-4 shrink-0 items-center justify-center">
                     {node.type === 'dir' ? (
-                        <FolderIcon className={`w-4 h-4 ${isExpanded ? 'text-[#2EFF7B]' : 'text-[#8FAEA2]'}`} strokeWidth={1.5} />
+                        <FolderIcon className={`h-3.5 w-3.5 ${isExpanded ? 'text-[#34D399]' : 'text-[#93C5FD]'}`} strokeWidth={1.5} />
                     ) : (
-                        getFileIcon(node.name)
+                        getWorkspaceFileIcon(node.name, 'h-3.5 w-3.5 shrink-0')
                     )}
                 </span>
-                
-                <span className="flex-1 text-sm truncate">{node.name}</span>
-                
+
+                <span className="flex-1 truncate font-mono text-xs">{node.name}</span>
+
                 {node.size !== undefined && node.size !== null && node.type !== 'dir' && (
-                    <span className="text-[10px] text-[#3A4F46] mr-2 shrink-0 hidden group-hover:inline">
+                    <span className="mr-2 hidden shrink-0 font-mono text-[10px] text-[#666F8D] group-hover:inline">
                         {node.size < 1024 ? `${node.size}B` : `${(node.size / 1024).toFixed(1)}K`}
                     </span>
                 )}
 
                 {isHovered && (
                     <div className="relative flex items-center space-x-1 pr-1" onClick={e => e.stopPropagation()}>
-                        <button 
-                            className="p-1 hover:bg-[#111917] rounded text-[#8FAEA2] hover:text-[#2EFF7B]"
+                        <button
+                            type="button"
+                            className="p-1 text-[#9BA3BC] hover:bg-[#090B12] hover:text-[#EEF1FA]"
                             onClick={(e) => { e.stopPropagation(); setShowMenu(!showMenu); }}
                         >
-                            <MoreVertical className="w-3.5 h-3.5" />
+                            <MoreVertical className="h-3.5 w-3.5" />
                         </button>
-                        
+
                         {showMenu && (
-                            <div className="absolute right-0 top-6 bg-[#111917] border border-[#1F2D28] rounded-lg shadow-xl z-50 overflow-hidden py-1 w-36">
+                            <div className="absolute right-0 top-6 z-50 w-36 overflow-hidden border border-[#323663] bg-[#0E1019] py-1 shadow-xl">
                                 {node.type === 'dir' && (
                                     <>
-                                        <button 
-                                            className="w-full text-left px-3 py-1.5 text-xs text-[#E6F1EC] hover:bg-[#1A2420] flex items-center gap-2"
+                                        <button
+                                            type="button"
+                                            className="flex w-full items-center gap-2 px-3 py-1.5 text-left font-mono text-xs text-[#EEF1FA] hover:bg-[#181C32]"
                                             onClick={() => { setShowMenu(false); onCreateClick(node.path, false); }}
                                         >
-                                            <FilePlus className="w-3.5 h-3.5" /> New File
+                                            <FilePlus className="h-3.5 w-3.5 text-[#93C5FD]" /> New File
                                         </button>
-                                        <button 
-                                            className="w-full text-left px-3 py-1.5 text-xs text-[#E6F1EC] hover:bg-[#1A2420] flex items-center gap-2"
+                                        <button
+                                            type="button"
+                                            className="flex w-full items-center gap-2 px-3 py-1.5 text-left font-mono text-xs text-[#EEF1FA] hover:bg-[#181C32]"
                                             onClick={() => { setShowMenu(false); onCreateClick(node.path, true); }}
                                         >
-                                            <FolderPlus className="w-3.5 h-3.5" /> New Folder
+                                            <FolderPlus className="h-3.5 w-3.5 text-[#34D399]" /> New Folder
                                         </button>
-                                        <div className="my-1 border-t border-[#1F2D28]"></div>
+                                        <div className="my-1 border-t border-[#1F2233]"></div>
                                     </>
                                 )}
-                                <button 
-                                    className="w-full text-left px-3 py-1.5 text-xs text-red-400 hover:bg-[#1A2420] flex items-center gap-2"
+                                <button
+                                    type="button"
+                                    className="flex w-full items-center gap-2 px-3 py-1.5 text-left font-mono text-xs text-[#FF5543] hover:bg-[#FF5543]/15"
                                     onClick={() => { setShowMenu(false); onDeleteClick(node.path); }}
                                 >
-                                    <Trash2 className="w-3.5 h-3.5" /> Delete
+                                    <Trash2 className="h-3.5 w-3.5" /> Delete
                                 </button>
                             </div>
                         )}
@@ -207,7 +192,7 @@ const FileTreeItem: React.FC<{
             )}
             
             {isExpanded && children && sortedChildren.length === 0 && (
-                <div className="text-[10px] text-[#3A4F46] italic" style={{ paddingLeft: `${(level + 1) * 16 + 8}px` }}>
+                <div className="font-mono text-[10px] italic text-[#666F8D]" style={{ paddingLeft: `${(level + 1) * 14 + 14}px` }}>
                     Empty
                 </div>
             )}
@@ -242,33 +227,37 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
         });
 
     return (
-        <div className="h-full flex flex-col bg-[#0B0F0E] border-r border-[#1F2D28] overflow-hidden select-none">
-            <div className="flex items-center justify-between px-3 py-2 border-b border-[#1F2D28]">
-                <span className="text-xs font-semibold text-[#8FAEA2] uppercase tracking-wider">Explorer</span>
+        <div className="flex h-full select-none flex-col overflow-hidden border-r border-[#323663] bg-[#0E1019]">
+            <div className="flex h-9 shrink-0 items-center justify-between border-b border-[#323663] px-3">
+                <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#9BA3BC]">
+                    FILES
+                </span>
                 <div className="flex space-x-1">
-                    <button 
-                        className="p-1 hover:bg-[#1A2420] text-[#8FAEA2] hover:text-[#2EFF7B] rounded"
+                    <button
+                        type="button"
+                        className="p-1 text-[#9BA3BC] transition-colors hover:bg-[#181C32] hover:text-[#34D399]"
                         title="New File"
                         onClick={() => handleCreateClick(currentPath, false)}
                     >
-                        <FilePlus className="w-4 h-4" />
+                        <FilePlus className="h-3.5 w-3.5" />
                     </button>
-                    <button 
-                        className="p-1 hover:bg-[#1A2420] text-[#8FAEA2] hover:text-[#2EFF7B] rounded"
+                    <button
+                        type="button"
+                        className="p-1 text-[#9BA3BC] transition-colors hover:bg-[#181C32] hover:text-[#34D399]"
                         title="New Folder"
                         onClick={() => handleCreateClick(currentPath, true)}
                     >
-                        <FolderPlus className="w-4 h-4" />
+                        <FolderPlus className="h-3.5 w-3.5" />
                     </button>
                 </div>
             </div>
-            
+
             <div className="flex-1 overflow-y-auto py-1">
                 {sortedEntries.length === 0 ? (
-                    <div className="px-4 py-2 text-xs text-[#5A7268] italic">No files found</div>
+                    <div className="px-4 py-3 font-mono text-xs text-[#666F8D]">No files found</div>
                 ) : (
                     sortedEntries.map((node) => (
-                        <FileTreeItem 
+                        <FileTreeItem
                             key={node.path}
                             node={node}
                             level={0}

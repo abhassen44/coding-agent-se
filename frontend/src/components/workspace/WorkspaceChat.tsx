@@ -14,9 +14,7 @@ import {
     ConversationMessage,
 } from '@/lib/api';
 import {
-    CheckCircle2,
     ChevronDown,
-    ChevronUp,
     Clock3,
     Cpu,
     Loader2,
@@ -24,9 +22,9 @@ import {
     Sparkles,
     Square,
     Trash2,
-    Wrench,
     XCircle,
 } from 'lucide-react';
+import { ToolExecutionCard } from '@/components/ui';
 
 interface ToolCallCard {
     name: string;
@@ -375,7 +373,7 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
                             ...prev,
                             {
                                 role: 'agent',
-                                content: errContent || `⚠️ ${event.message}`,
+                                content: errContent || `[ERROR] ${event.message}`,
                                 toolCalls: errTools.length > 0 ? errTools : undefined,
                             },
                         ]);
@@ -432,6 +430,9 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
         setMessages([]);
         setConversationId(null);
         setInput('');
+        if (inputRef.current) {
+            inputRef.current.style.height = 'auto';
+        }
         setAttachedFiles([]);
         setShowHistory(false);
         setHistoryError(null);
@@ -519,142 +520,153 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
     }, []);
 
     return (
-        <div className={`h-full flex flex-col bg-[#0B0F0E] border-l border-[#1F2D28] ${isVisible ? '' : 'hidden'}`}>
+        <div className={`flex h-full min-h-0 flex-1 flex-col overflow-hidden border-l border-[#323663] bg-[#0E1019] text-[#EEF1FA] ${isVisible ? '' : 'hidden'}`}>
 
-            {/* ── Header ── */}
-            <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-[#1F2D28] bg-[#111917] shrink-0">
-                {/* Left: icon + title + streaming model badge */}
-                <div className="flex items-center gap-2 min-w-0">
-                    <Sparkles className="w-4 h-4 text-[#2EFF7B] shrink-0" />
-                    <span className="text-sm font-semibold text-[#E6F1EC] whitespace-nowrap">AI Agent</span>
+            {/* ── Header (36px) ── */}
+            <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-[#323663] bg-[#0E1019] px-3">
+                <div className="flex min-w-0 items-center gap-2">
+                    <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#93C5FD]" />
+                    <span className="whitespace-nowrap font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[#EEF1FA]">
+                        AGENT COPILOT
+                    </span>
                     {streamingModel && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#2EFF7B]/10 text-[#2EFF7B] font-mono truncate">
+                        <span className="truncate border border-[#34D399]/50 bg-[#34D399]/10 px-1.5 py-0.5 font-mono text-[10px] text-[#34D399]">
                             {streamingModel}
                         </span>
                     )}
                 </div>
 
-                {/* Right: New + History + Trash — all same size, same style */}
-                <div className="flex items-center gap-1 shrink-0">
+                <div className="flex shrink-0 items-center gap-1">
                     <button
                         type="button"
                         onClick={handleNewConversation}
-                        className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#1F2D28] bg-[#1A2420] text-[#8FAEA2] transition-colors hover:border-[#2EFF7B]/40 hover:text-[#2EFF7B]"
+                        className="flex h-6 items-center gap-1 border border-[#323663] bg-[#090B12] px-2 font-mono text-[10px] text-[#9BA3BC] transition-colors hover:border-[#6366F1] hover:text-[#EEF1FA]"
                         title="New conversation"
                         aria-label="Start a new conversation"
                     >
-                        <Plus className="w-3.5 h-3.5" />
+                        <Plus className="h-3 w-3" />
+                        <span>New</span>
                     </button>
 
                     <button
                         ref={historyButtonRef}
                         type="button"
                         onClick={handleToggleHistory}
-                        className={`flex h-7 w-7 items-center justify-center rounded-lg border bg-[#1A2420] transition-colors ${showHistory
-                            ? 'border-[#2EFF7B]/50 text-[#2EFF7B]'
-                            : 'border-[#1F2D28] text-[#8FAEA2] hover:border-[#2EFF7B]/40 hover:text-[#2EFF7B]'
-                            }`}
+                        className={`flex h-6 w-6 items-center justify-center border transition-colors ${
+                            showHistory
+                                ? 'border-[#6366F1] bg-[#181C32] text-[#EEF1FA]'
+                                : 'border-[#323663] bg-[#090B12] text-[#9BA3BC] hover:border-[#6366F1] hover:text-[#EEF1FA]'
+                        }`}
                         title="Chat history"
                         aria-label="View chat history"
                     >
-                        <Clock3 className="w-3.5 h-3.5" />
+                        <Clock3 className="h-3 w-3" />
                     </button>
 
                     {conversationId && (
                         <button
+                            type="button"
                             onClick={handleClearHistory}
-                            className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#1F2D28] bg-[#1A2420] text-[#5A7268] transition-colors hover:border-red-400/40 hover:text-red-400 hover:bg-red-400/10"
+                            className="flex h-6 w-6 items-center justify-center border border-[#323663] bg-[#090B12] text-[#666F8D] transition-colors hover:border-[#FF5543] hover:bg-[#FF5543]/15 hover:text-[#FF5543]"
                             title="Clear chat history"
                             aria-label="Clear chat history"
                         >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Trash2 className="h-3 w-3" />
                         </button>
                     )}
                 </div>
             </div>
 
-            {/* Subtitle */}
-            <div className="px-3 py-1 bg-[#111917] border-b border-[#1F2D28] shrink-0">
-                <p className="text-[10px] text-[#5A7268]">Real-time streaming agent with tool calls</p>
-            </div>
-
-            {/* Context files */}
+            {/* Context files pills */}
             {contextFilePaths && contextFilePaths.length > 0 && (
-                <div className="px-3 py-2 border-b border-[#1F2D28] bg-[#0F1513] shrink-0">
-                    <div className="text-[10px] uppercase tracking-wide text-[#5A7268]">Context Files</div>
-                    <div className="mt-1 flex flex-wrap gap-1">
+                <div className="shrink-0 border-b border-[#1F2233] bg-[#090B12] px-3 py-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                         {contextFilePaths.map((path) => (
-                            <span key={path} className="px-2 py-1 rounded-full bg-[#1A2420] text-[10px] text-[#8FAEA2] border border-[#1F2D28]">
-                                {path}
+                            <span
+                                key={path}
+                                className="max-w-[160px] truncate border border-[#323663] bg-[#181C32] px-2 py-0.5 font-mono text-[10px] text-[#93C5FD]"
+                                title={path}
+                            >
+                                Context: {path.split('/').pop() || path}
                             </span>
                         ))}
                     </div>
                 </div>
             )}
 
-            {/* Messages area wrapper — relative so history panel overlays */}
-            <div className="flex-1 min-h-0 relative">
-                {/* History Panel — overlays from top-right, always visible */}
+            {/* Messages area wrapper */}
+            <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-[#090B12]">
                 {showHistory && (
                     <div
                         ref={historyPanelRef}
-                        className="absolute top-3 right-3 z-20 w-[320px] max-w-[calc(100%-1.5rem)] overflow-hidden rounded-2xl border border-[#1F2D28] bg-[#111917]/95 shadow-2xl shadow-black/40 backdrop-blur"
+                        className="absolute top-2 right-2 z-20 w-[300px] max-w-[calc(100%-1rem)] overflow-hidden border border-[#323663] bg-[#0E1019] shadow-2xl"
                     >
-                        <div className="flex items-center justify-between border-b border-[#1F2D28] px-4 py-3">
+                        <div className="flex items-center justify-between border-b border-[#323663] px-3 py-2.5">
                             <div>
-                                <div className="text-xs font-semibold uppercase tracking-wide text-[#8FAEA2]">Chat History</div>
-                                <div className="text-[10px] text-[#5A7268]">{conversations.length} conversation{conversations.length === 1 ? '' : 's'}</div>
+                                <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#9BA3BC]">
+                                    Chat History
+                                </div>
+                                <div className="font-mono text-[10px] text-[#666F8D]">
+                                    {conversations.length} conversation{conversations.length === 1 ? '' : 's'}
+                                </div>
                             </div>
                             <button
                                 type="button"
                                 onClick={() => setShowHistory(false)}
-                                className="rounded-lg p-1 text-[#5A7268] transition-colors hover:bg-[#1A2420] hover:text-[#E6F1EC]"
+                                className="p-1 text-[#666F8D] transition-colors hover:text-[#EEF1FA]"
                                 aria-label="Close history"
                             >
-                                <XCircle className="w-4 h-4" />
+                                <XCircle className="h-4 w-4" />
                             </button>
                         </div>
-                        <div className="max-h-[360px] overflow-y-auto p-2">
+                        <div className="max-h-[340px] divide-y divide-[#1F2233] overflow-y-auto p-1.5">
                             {isHistoryLoading ? (
-                                <div className="flex items-center gap-2 px-2 py-4 text-sm text-[#8FAEA2]">
-                                    <Loader2 className="w-4 h-4 animate-spin" />
+                                <div className="flex items-center gap-2 px-2 py-4 font-mono text-xs text-[#9BA3BC]">
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#6366F1]" />
                                     Loading conversations...
                                 </div>
                             ) : historyError ? (
-                                <div className="px-2 py-4 text-sm text-red-400">{historyError}</div>
+                                <div className="px-2 py-4 font-mono text-xs text-[#FFB4A9]">{historyError}</div>
                             ) : conversations.length === 0 ? (
-                                <div className="px-2 py-4 text-sm text-[#5A7268]">No previous conversations for this workspace.</div>
+                                <div className="px-2 py-4 font-mono text-xs text-[#666F8D]">
+                                    No previous conversations for this workspace.
+                                </div>
                             ) : (
                                 conversations.map((conversation) => {
                                     const isActiveConversation = conversation.id === conversationId;
                                     return (
                                         <div
                                             key={conversation.id}
-                                            className={`group flex items-start gap-2 rounded-xl border px-3 py-2 transition-colors ${isActiveConversation
-                                                ? 'border-[#2EFF7B]/40 bg-[#2EFF7B]/10'
-                                                : 'border-transparent hover:border-[#1F2D28] hover:bg-[#1A2420]'
-                                                }`}
+                                            className={`group flex items-start gap-2 border-l-2 px-2.5 py-2 transition-colors ${
+                                                isActiveConversation
+                                                    ? 'border-l-[#6366F1] bg-[#181C32]'
+                                                    : 'border-l-transparent hover:bg-[#141538]/60'
+                                            }`}
                                         >
                                             <button
                                                 type="button"
                                                 onClick={() => void handleSelectConversation(conversation.id)}
                                                 className="min-w-0 flex-1 text-left"
                                             >
-                                                <div className={`truncate text-sm font-medium ${isActiveConversation ? 'text-[#2EFF7B]' : 'text-[#E6F1EC]'}`}>
+                                                <div
+                                                    className={`truncate font-mono text-xs font-medium ${
+                                                        isActiveConversation ? 'text-[#EEF1FA]' : 'text-[#9BA3BC]'
+                                                    }`}
+                                                >
                                                     {conversation.title || 'Untitled conversation'}
                                                 </div>
-                                                <div className="mt-1 text-[10px] text-[#5A7268]">
+                                                <div className="mt-1 font-mono text-[10px] text-[#666F8D]">
                                                     {formatConversationDate(conversation.updated_at || conversation.created_at)}
                                                 </div>
                                             </button>
                                             <button
                                                 type="button"
                                                 onClick={() => void handleDeleteConversation(conversation)}
-                                                className="mt-0.5 rounded-lg p-1 text-[#5A7268] opacity-0 transition-all hover:bg-red-400/10 hover:text-red-400 group-hover:opacity-100"
+                                                className="mt-0.5 p-1 text-[#666F8D] opacity-0 transition-opacity hover:text-[#FF5543] group-hover:opacity-100"
                                                 title="Delete conversation"
                                                 aria-label={`Delete ${conversation.title || 'conversation'}`}
                                             >
-                                                <Trash2 className="w-3.5 h-3.5" />
+                                                <Trash2 className="h-3 w-3" />
                                             </button>
                                         </div>
                                     );
@@ -665,159 +677,206 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
                 )}
 
                 {/* Scrollable messages */}
-                <div className="h-full overflow-y-auto p-4 space-y-4">
-
+                <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
                     {messages.length === 0 && (
-                        <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center animate-fadeIn pt-10">
-                            <div className="mb-6 flex flex-col items-center">
-                                <div className="w-16 h-16 rounded-3xl bg-[#1A2420] border-2 border-[#1F2D28] flex items-center justify-center mb-6">
-                                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#2EFF7B" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-                                        <line x1="12" y1="8" x2="12" y2="12"></line>
-                                        <line x1="9" y1="12" x2="15" y2="12"></line>
-                                    </svg>
-                                </div>
-                                <h2 className="text-2xl font-bold text-[#E6F1EC] mb-3">New chat with Agent</h2>
-                                <p className="text-sm text-[#8FAEA2] max-w-sm leading-relaxed">Agent can make changes, review its work, and debug itself automatically.</p>
+                        <div className="flex min-h-full flex-col items-center justify-center p-4 text-center">
+                            <div className="mb-4 flex h-12 w-12 items-center justify-center border border-[#323663] bg-[#141538] text-[#34D399]">
+                                <Sparkles className="h-5 w-5" />
                             </div>
-                            <div className="grid grid-cols-2 gap-2.5 max-w-lg w-full">
+                            <h2 className="mb-1.5 font-display text-lg font-medium text-[#EEF1FA]">
+                                Workspace Copilot Ready
+                            </h2>
+                            <p className="mb-5 max-w-xs text-xs leading-relaxed text-[#9BA3BC]">
+                                Inspect repository files, synthesize diffs, and verify fixes directly inside this container.
+                            </p>
+                            <div className="grid w-full grid-cols-1 gap-2">
                                 {[
-                                    { icon: "🔍", text: "Explore this project" },
-                                    { icon: "🐛", text: "Find and fix bugs" },
-                                    { icon: "📖", text: "Explain the codebase" },
-                                    { icon: "✨", text: "Add a new feature" },
+                                    'Explore this project structure',
+                                    'Find and fix failing tests',
+                                    'Explain the active file',
+                                    'Refactor with type safety',
                                 ].map((chip, idx) => (
                                     <button
                                         key={idx}
-                                        onClick={() => { setInput(chip.text); }}
-                                        className="flex items-center gap-2 px-4 py-2.5 bg-[#1A2420]/60 border border-[#1F2D28] rounded-xl text-[13px] text-[#8FAEA2] hover:text-[#E6F1EC] hover:border-[#2EFF7B]/30 hover:bg-[#1A2420] transition-all text-left"
+                                        type="button"
+                                        onClick={() => setInput(chip)}
+                                        className="border border-[#323663] bg-[#0E1019] px-3 py-2 text-left font-mono text-[11px] text-[#9BA3BC] transition-colors hover:border-[#6366F1] hover:bg-[#181C32] hover:text-[#EEF1FA]"
                                     >
-                                        <span>{chip.icon}</span>
-                                        <span>{chip.text}</span>
+                                        &gt; {chip}
                                     </button>
                                 ))}
                             </div>
                         </div>
                     )}
 
-                    {messages.map((message, index) => (
-                        <div key={index} className={`flex gap-3 animate-fadeIn ${message.role === 'user' ? 'flex-row-reverse' : ''}`}>
+                    {messages.map((message, index) => {
+                        const isUser = message.role === 'user';
+                        return (
+                            <div
+                                key={index}
+                                className={`border p-3 text-xs ${
+                                    isUser
+                                        ? 'border-[#323663] bg-[#141538] text-[#EEF1FA]'
+                                        : 'border-[#1F2233] bg-[#0E1019] text-[#EEF1FA]'
+                                }`}
+                            >
+                                <div className="mb-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#9BA3BC]">
+                                    {isUser ? 'YOU' : 'ICA COPILOT'}
+                                </div>
 
-                            {/* ── Avatar — same for both roles ── */}
-                            <div className="w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 mt-0.5 bg-[#1A2420] border border-[#1F2D28] text-[#2EFF7B]">
-                                <span className="text-xs font-bold">{message.role === 'user' ? 'U' : 'AI'}</span>
-                            </div>
-
-                            {/* ── Bubble — same dark card for both roles ── */}
-                            <div className="max-w-[80%] rounded-2xl px-4 py-3 text-sm bg-[#111917] border border-[#1F2D28] text-[#E6F1EC]">
                                 {message.toolCalls && message.toolCalls.length > 0 && (
-                                    <div className="mb-3 space-y-1">
+                                    <div className="mb-2.5 space-y-1.5">
                                         {message.toolCalls.map((tc, i) => (
-                                            <ToolCallBadge key={i} tool={tc} />
+                                            <ToolExecutionCard key={i} tool={tc} />
                                         ))}
                                     </div>
                                 )}
-                                <div className="prose prose-sm max-w-none prose-invert">
+
+                                <div className="prose prose-sm prose-invert max-w-none">
                                     <ReactMarkdown
                                         remarkPlugins={[remarkGfm]}
                                         components={{
+                                            pre({ children }) {
+                                                return <>{children}</>;
+                                            },
                                             code({ className, children, ...props }) {
-                                                const match = /language-(\w+)/.exec(className || "");
-                                                const codeString = String(children).replace(/\n$/, "");
-                                                const lang = match ? match[1] : "";
+                                                const match = /language-(\w+)/.exec(className || '');
+                                                const codeString = String(children).replace(/\n$/, '');
+                                                const lang = match ? match[1] : '';
                                                 if (match) {
                                                     return (
-                                                        <div className="my-3">
-                                                            <div className="relative rounded-xl overflow-hidden bg-[#0B0F0E] border border-[#1F2D28]">
-                                                                <div className="flex items-center px-4 py-2 bg-[#1A2420] border-b border-[#1F2D28] gap-2">
-                                                                    <div className="flex gap-1.5">
-                                                                        <span className="w-3 h-3 rounded-full bg-[#FF5F56]" />
-                                                                        <span className="w-3 h-3 rounded-full bg-[#FFBD2E]" />
-                                                                        <span className="w-3 h-3 rounded-full bg-[#27CA40]" />
-                                                                    </div>
-                                                                    <span className="text-xs text-[#5A7268] ml-2">{lang}</span>
-                                                                </div>
-                                                                <SyntaxHighlighter
-                                                                    style={oneDark}
-                                                                    language={lang}
-                                                                    PreTag="div"
-                                                                    customStyle={{ margin: 0, padding: "16px", background: "transparent", fontSize: "13px" }}
-                                                                >
-                                                                    {codeString}
-                                                                </SyntaxHighlighter>
+                                                        <div className="my-2 overflow-hidden border border-[#323663] bg-[#07080D]">
+                                                            <div className="flex items-center justify-between border-b border-[#323663] bg-[#181C32] px-3 py-1">
+                                                                <span className="font-mono text-[10px] uppercase text-[#9BA3BC]">
+                                                                    {lang}
+                                                                </span>
                                                             </div>
+                                                            <SyntaxHighlighter
+                                                                style={oneDark}
+                                                                language={lang}
+                                                                PreTag="div"
+                                                                customStyle={{
+                                                                    margin: 0,
+                                                                    padding: '10px 12px',
+                                                                    background: 'transparent',
+                                                                    fontSize: '11.5px',
+                                                                }}
+                                                            >
+                                                                {codeString}
+                                                            </SyntaxHighlighter>
                                                         </div>
                                                     );
                                                 }
+                                                if (codeString.includes('\n')) {
+                                                    return (
+                                                        <pre className="my-2 overflow-x-auto border border-[#323663] bg-[#07080D] p-2.5 font-mono text-[11px] text-[#EEF1FA]">
+                                                            <code {...props}>{codeString}</code>
+                                                        </pre>
+                                                    );
+                                                }
                                                 return (
-                                                    <code className="px-1.5 py-0.5 bg-[#1A2420] text-[#2EFF7B] rounded text-sm" {...props}>
+                                                    <code
+                                                        className="border border-[#323663] bg-[#181C32] px-1 py-0.5 font-mono text-[11px] text-[#93C5FD]"
+                                                        {...props}
+                                                    >
                                                         {children}
                                                     </code>
                                                 );
                                             },
-                                            p({ children }) { return <p className="mb-2 last:mb-0 leading-relaxed">{children}</p>; },
-                                            ul({ children }) { return <ul className="list-disc list-inside mb-2 space-y-1">{children}</ul>; },
-                                            ol({ children }) { return <ol className="list-decimal list-inside mb-2 space-y-1">{children}</ol>; },
-                                            h1({ children }) { return <h1 className="text-xl font-bold mb-2">{children}</h1>; },
-                                            h2({ children }) { return <h2 className="text-lg font-bold mb-2">{children}</h2>; },
-                                            h3({ children }) { return <h3 className="text-base font-semibold mb-1">{children}</h3>; },
-                                            blockquote({ children }) { return <blockquote className="border-l-4 border-current pl-4 my-2 italic opacity-80">{children}</blockquote>; },
-                                            table({ children }) { return <div className="overflow-x-auto my-3"><table className="min-w-full border border-[#1F2D28] rounded-lg overflow-hidden">{children}</table></div>; },
-                                            th({ children }) { return <th className="px-4 py-2 bg-[#1A2420] text-[#E6F1EC] text-left font-semibold border-b border-[#1F2D28]">{children}</th>; },
-                                            td({ children }) { return <td className="px-4 py-2 border-b border-[#1F2D28]">{children}</td>; },
+                                            p({ children }) {
+                                                return <p className="mb-2 text-xs leading-relaxed text-[#EEF1FA] last:mb-0">{children}</p>;
+                                            },
+                                            ul({ children }) {
+                                                return <ul className="mb-2 list-inside list-disc space-y-1 text-xs text-[#9BA3BC]">{children}</ul>;
+                                            },
+                                            ol({ children }) {
+                                                return <ol className="mb-2 list-inside list-decimal space-y-1 text-xs text-[#9BA3BC]">{children}</ol>;
+                                            },
+                                            h1({ children }) {
+                                                return <h1 className="mb-1.5 font-display text-sm font-semibold">{children}</h1>;
+                                            },
+                                            h2({ children }) {
+                                                return <h2 className="mb-1.5 font-display text-xs font-semibold text-[#93C5FD]">{children}</h2>;
+                                            },
+                                            h3({ children }) {
+                                                return <h3 className="mb-1 font-display text-xs font-semibold text-[#34D399]">{children}</h3>;
+                                            },
+                                            blockquote({ children }) {
+                                                return (
+                                                    <blockquote className="my-2 border-l-2 border-[#6366F1] pl-3 text-xs text-[#9BA3BC]">
+                                                        {children}
+                                                    </blockquote>
+                                                );
+                                            },
+                                            table({ children }) {
+                                                return (
+                                                    <div className="my-2 overflow-x-auto border border-[#323663]">
+                                                        <table className="min-w-full">{children}</table>
+                                                    </div>
+                                                );
+                                            },
+                                            th({ children }) {
+                                                return (
+                                                    <th className="border-b border-[#323663] bg-[#181C32] px-2.5 py-1.5 text-left font-mono text-[10px] font-semibold text-[#EEF1FA]">
+                                                        {children}
+                                                    </th>
+                                                );
+                                            },
+                                            td({ children }) {
+                                                return <td className="border-b border-[#1F2233] px-2.5 py-1.5 text-[11px] text-[#9BA3BC]">{children}</td>;
+                                            },
                                         }}
                                     >
                                         {message.content}
                                     </ReactMarkdown>
                                 </div>
+
                                 {message.modelUsed && (
-                                    <div className="flex items-center gap-1 mt-2 text-[10px] text-[#5A7268]">
-                                        <Cpu className="w-3 h-3" />
+                                    <div className="mt-2 flex items-center gap-1.5 border-t border-[#1F2233] pt-1.5 font-mono text-[10px] text-[#666F8D]">
+                                        <Cpu className="h-3 w-3 text-[#6366F1]" />
                                         <span>{message.modelUsed}</span>
                                         <span>·</span>
                                         <span>~{message.tokensApprox} tokens</span>
                                     </div>
                                 )}
                             </div>
-                        </div>
-                    ))}
+                        );
+                    })}
 
                     {/* Streaming message */}
                     {isStreaming && (
-                        <div className="flex gap-3 animate-fadeIn">
-                            <div className="w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 mt-0.5 bg-[#1A2420] border border-[#1F2D28] text-[#2EFF7B]">
-                                <span className="text-xs font-bold">AI</span>
+                        <div className="border border-[#323663] bg-[#0E1019] p-3 text-xs">
+                            <div className="mb-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#93C5FD]">
+                                ICA COPILOT · STREAMING
                             </div>
-                            <div className="max-w-[80%] rounded-2xl px-4 py-3 text-sm bg-[#111917] border border-[#1F2D28] text-[#E6F1EC]">
-                                {streamingTools.length > 0 && (
-                                    <div className="mb-3 space-y-1">
-                                        {streamingTools.map((tc, i) => <ToolCallBadge key={i} tool={tc} />)}
-                                    </div>
-                                )}
-                                {streamingContent ? (
-                                    <div className="prose prose-sm max-w-none prose-invert">
-                                        <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                                            {streamingContent + (streamingContent.endsWith('\n') ? '█' : ' █')}
-                                        </ReactMarkdown>
-                                    </div>
-                                ) : (
-                                    <div className="flex items-center gap-2 text-[#8FAEA2]">
-                                        <Loader2 className="w-4 h-4 animate-spin" />
-                                        {streamingTools.length > 0 ? 'Executing tools...' : 'Thinking...'}
-                                    </div>
-                                )}
-                            </div>
+                            {streamingTools.length > 0 && (
+                                <div className="mb-2.5 space-y-1.5">
+                                    {streamingTools.map((tc, i) => (
+                                        <ToolExecutionCard key={i} tool={tc} />
+                                    ))}
+                                </div>
+                            )}
+                            {streamingContent ? (
+                                <div className="prose prose-sm prose-invert max-w-none">
+                                    <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                                        {streamingContent + (streamingContent.endsWith('\n') ? '█' : ' █')}
+                                    </ReactMarkdown>
+                                </div>
+                            ) : (
+                                <div className="flex items-center gap-2 font-mono text-xs text-[#9BA3BC]">
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#6366F1]" />
+                                    {streamingTools.length > 0 ? 'Executing tools...' : 'Thinking...'}
+                                </div>
+                            )}
                         </div>
                     )}
 
                     <div ref={messagesEndRef} />
                 </div>
-                {/* end scrollable messages */}
             </div>
-            {/* end messages area wrapper */}
 
-            {/* Input — Antigravity-style bottom bar */}
-            <div className="shrink-0 border-t border-[#1F2D28] bg-[#111917]">
+            {/* Bottom Prompt Composer */}
+            <div className="shrink-0 space-y-2 border-t border-[#323663] bg-[#0E1019] p-3">
                 <input
                     ref={fileInputRef}
                     type="file"
@@ -829,116 +888,132 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
 
                 {/* Attached files row */}
                 {attachedFiles.length > 0 && (
-                    <div className="flex flex-wrap gap-2 px-4 pt-3 pb-1">
+                    <div className="flex flex-wrap gap-1.5">
                         {attachedFiles.map((file, index) => (
                             <span
                                 key={`${file.name}-${index}`}
-                                title={file.error || (file.status === 'ready' ? `${file.charCount.toLocaleString()} chars extracted${file.truncated ? ' (truncated)' : ''}` : '')}
-                                className={`flex items-center gap-1 text-xs px-2 py-1 rounded-lg border ${file.status === 'ready'
-                                    ? 'bg-[#2EFF7B]/10 text-[#2EFF7B] border-[#2EFF7B]/30'
-                                    : file.status === 'error'
-                                        ? 'bg-red-500/10 text-red-400 border-red-500/30'
-                                        : 'bg-[#111917] text-[#8FAEA2] border-[#1F2D28] animate-pulse'
-                                    }`}
+                                title={
+                                    file.error ||
+                                    (file.status === 'ready'
+                                        ? `${file.charCount.toLocaleString()} chars extracted${file.truncated ? ' (truncated)' : ''}`
+                                        : '')
+                                }
+                                className={`inline-flex items-center gap-1 border px-2 py-0.5 font-mono text-[10px] ${
+                                    file.status === 'ready'
+                                        ? 'border-[#34D399]/60 bg-[#34D399]/10 text-[#34D399]'
+                                        : file.status === 'error'
+                                          ? 'border-[#FF5543]/70 bg-[#FF5543]/15 text-[#FFB4A9]'
+                                          : 'animate-pulse border-[#323663] bg-[#181C32] text-[#93C5FD]'
+                                }`}
                             >
-                                {file.status === 'extracting' ? '...' : file.status === 'ready' ? (
-                                    file.fileType === 'pdf' ? 'PDF' :
-                                        file.fileType === 'word' ? 'DOC' :
-                                            file.fileType === 'image' ? 'IMG' : 'FILE'
-                                ) : 'ERR'}
-                                <span className="max-w-[120px] truncate">{file.name}</span>
+                                <span>
+                                    {file.status === 'extracting'
+                                        ? '...'
+                                        : file.status === 'ready'
+                                          ? 'ATTACHED'
+                                          : 'ERR'}
+                                </span>
+                                <span className="max-w-[110px] truncate">{file.name}</span>
                                 {file.status !== 'extracting' && (
-                                    <button type="button" onClick={() => removeAttachedFile(file.name)} className="ml-1 opacity-60 hover:opacity-100" aria-label={`Remove ${file.name}`}>x</button>
+                                    <button
+                                        type="button"
+                                        onClick={() => removeAttachedFile(file.name)}
+                                        className="ml-1 text-[#9BA3BC] hover:text-[#EEF1FA]"
+                                        aria-label={`Remove ${file.name}`}
+                                    >
+                                        x
+                                    </button>
                                 )}
                             </span>
                         ))}
                     </div>
                 )}
 
-                {/* Textarea — auto-growing, flat */}
-                <div className="px-4 pt-3 pb-1">
-                    <textarea
-                        ref={inputRef}
-                        value={input}
-                        onChange={(event) => {
-                            setInput(event.target.value);
-                            // Auto-grow
-                            const el = event.target;
-                            el.style.height = 'auto';
-                            el.style.height = Math.min(el.scrollHeight, 200) + 'px';
-                        }}
-                        onKeyDown={(event) => {
-                            if (event.key === 'Enter' && !event.shiftKey) {
-                                event.preventDefault();
-                                handleSend();
-                                // Reset height
-                                if (inputRef.current) {
-                                    inputRef.current.style.height = 'auto';
-                                }
-                            }
-                        }}
-                        placeholder="Ask anything ..."
-                        rows={1}
-                        className="w-full bg-transparent border-none px-1 py-2 text-sm text-[#E6F1EC] placeholder-[#5A7268] focus:outline-none focus:ring-0 resize-none overflow-y-auto"
-                        style={{ maxHeight: '200px', outline: 'none', boxShadow: 'none' }}
-                    />
-                </div>
+                <div className="flex items-center justify-between gap-2">
+                    <div className="flex shrink-0 items-center gap-1.5">
+                        <span className="border border-[#323663] bg-[#090B12] px-2 py-0.5 font-mono text-[10px] text-[#93C5FD]">
+                            @workspace
+                        </span>
+                        <button
+                            type="button"
+                            onClick={() => fileInputRef.current?.click()}
+                            className="border border-[#323663] bg-[#090B12] px-2 py-0.5 font-mono text-[10px] text-[#9BA3BC] transition-colors hover:border-[#6366F1] hover:text-[#EEF1FA]"
+                            aria-label="Add attachment"
+                            title="Attach code or docs"
+                        >
+                            + Attach
+                        </button>
+                    </div>
 
-                {/* Controls row — below input */}
-                <div className="flex items-center gap-2 px-4 py-2.5">
-                    {/* + Attach button */}
-                    <button
-                        type="button"
-                        onClick={() => fileInputRef.current?.click()}
-                        className="flex h-8 w-8 items-center justify-center rounded-lg text-[#5A7268] hover:bg-[#1A2420] hover:text-[#8FAEA2] transition-colors"
-                        aria-label="Add attachment"
-                        title="Attachments"
-                    >
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                            <line x1="12" y1="5" x2="12" y2="19"></line>
-                            <line x1="5" y1="12" x2="19" y2="12"></line>
-                        </svg>
-                    </button>
-
-                    {/* Model selector — inline */}
-                    <div className="relative flex items-center group rounded-lg border border-transparent focus-within:border-[#2EFF7B]/30 focus-within:bg-[#1A2420] transition-colors">
+                    <div className="relative flex min-w-0 max-w-[165px] flex-1 items-center">
                         <select
                             value={provider}
                             onChange={(event) => setProvider(event.target.value as AgentProvider)}
-                            className="appearance-none bg-transparent py-1.5 pl-2 pr-6 text-[11px] font-medium text-[#8FDDB3] focus:outline-none focus:ring-0 border-none cursor-pointer"
-                            style={{ outline: 'none', boxShadow: 'none' }}
+                            className="h-6 w-full truncate cursor-pointer appearance-none rounded-[2px] border border-[#323663] bg-[#090B12] py-0.5 pl-2 pr-5 font-mono text-[10px] text-[#34D399] focus:border-[#6366F1] focus:outline-none"
                             aria-label="Agent provider"
                         >
                             {PROVIDER_OPTIONS.map((option) => (
-                                <option key={option.value} value={option.value} style={{ backgroundColor: '#111917', color: '#8FDDB3' }}>{option.label}</option>
+                                <option
+                                    key={option.value}
+                                    value={option.value}
+                                    style={{ backgroundColor: '#0E1019', color: '#EEF1FA' }}
+                                >
+                                    {option.label}
+                                </option>
                             ))}
                         </select>
-                        <ChevronDown className="pointer-events-none absolute right-1.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#5A7268] group-hover:text-[#8FDDB3] transition-colors" />
+                        <ChevronDown className="pointer-events-none absolute right-1 top-1/2 h-3 w-3 -translate-y-1/2 text-[#9BA3BC]" />
                     </div>
+                </div>
 
-                    {/* Spacer */}
-                    <div className="flex-1" />
+                <textarea
+                    ref={inputRef}
+                    value={input}
+                    onChange={(event) => {
+                        setInput(event.target.value);
+                        const el = event.target;
+                        el.style.height = 'auto';
+                        el.style.height = Math.min(el.scrollHeight, 160) + 'px';
+                    }}
+                    onKeyDown={(event) => {
+                        if (event.key === 'Enter' && !event.shiftKey) {
+                            event.preventDefault();
+                            handleSend();
+                            if (inputRef.current) {
+                                inputRef.current.style.height = 'auto';
+                            }
+                        }
+                    }}
+                    placeholder="Ask anything ..."
+                    aria-label="Agent prompt"
+                    rows={3}
+                    className="block min-h-[72px] w-full resize-none overflow-y-auto rounded-[2px] border border-[#323663] bg-[#07080D] p-2.5 text-xs leading-relaxed text-[#EEF1FA] placeholder:text-[#8E96B0] hover:border-[#4F5494] focus:border-[#6366F1] focus:outline-none"
+                    style={{ maxHeight: '160px' }}
+                />
 
-                    {/* Send / Stop button — circular */}
+                <div className="flex items-center justify-between gap-2">
+                    <span className="truncate font-mono text-[10px] text-[#666F8D]">
+                        Enter to run · Shift+Enter newline
+                    </span>
                     {isStreaming ? (
                         <button
+                            type="button"
                             onClick={handleStop}
-                            className="flex h-9 w-9 items-center justify-center bg-red-500/20 text-red-400 rounded-full hover:bg-red-500/30 transition-colors"
+                            className="inline-flex h-7 shrink-0 items-center gap-1.5 border border-[#FF5543] bg-[#FF5543]/15 px-3 font-mono text-[11px] font-medium text-[#FF5543] transition-colors hover:bg-[#FF5543] hover:text-[#FFFFFF]"
                             aria-label="Stop generation"
                         >
-                            <Square className="w-3.5 h-3.5 fill-current" />
+                            <Square className="h-3 w-3 fill-current" />
+                            <span>Stop</span>
                         </button>
                     ) : (
                         <button
+                            type="button"
                             onClick={handleSend}
                             disabled={!input.trim() || attachedFiles.some((file) => file.status === 'extracting')}
-                            className="flex h-9 w-9 items-center justify-center bg-[#2EFF7B] text-[#0B0F0E] rounded-full hover:bg-[#1ED760] disabled:opacity-40 disabled:bg-[#1A2420] disabled:text-[#5A7268] transition-all"
+                            className="inline-flex h-7 shrink-0 items-center gap-1.5 border border-transparent bg-[#6366F1] px-3 font-mono text-[11px] font-medium text-[#FFFFFF] transition-colors hover:bg-[#7C3AED] disabled:cursor-not-allowed disabled:border-[#323663] disabled:bg-[#181C32] disabled:text-[#666F8D]"
                             aria-label="Send message"
                         >
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                                <line x1="12" y1="19" x2="12" y2="5"></line>
-                                <polyline points="5 12 12 5 19 12"></polyline>
-                            </svg>
+                            <span>Run Agent -&gt;</span>
                         </button>
                     )}
                 </div>
@@ -947,46 +1022,3 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
     );
 };
 
-// ── Tool Call Badge ───────────────────────────────────────────────
-
-const ToolCallBadge: React.FC<{ tool: ToolCallCard }> = ({ tool }) => {
-    const [expanded, setExpanded] = useState(false);
-    const argSummary = Object.entries(tool.args)
-        .map(([k, v]) => {
-            const val = typeof v === 'string' ? v : JSON.stringify(v);
-            return `${k}=${val.length > 30 ? val.slice(0, 30) + '…' : val}`;
-        })
-        .join(', ');
-
-    return (
-        <div className="rounded-lg border border-[#1F2D28] bg-[#0F1513] text-[11px] overflow-hidden">
-            <button
-                onClick={() => setExpanded((p) => !p)}
-                className="w-full flex items-center gap-1.5 px-2 py-1.5 hover:bg-[#1A2420]/50 transition-colors text-left"
-            >
-                {tool.status === 'running' ? (
-                    <Loader2 className="w-3 h-3 text-[#E6CD69] animate-spin shrink-0" />
-                ) : tool.status === 'done' ? (
-                    <CheckCircle2 className="w-3 h-3 text-[#2EFF7B] shrink-0" />
-                ) : (
-                    <XCircle className="w-3 h-3 text-red-400 shrink-0" />
-                )}
-                <Wrench className="w-3 h-3 text-[#8FAEA2] shrink-0" />
-                <span className="text-[#E6F1EC] font-mono font-semibold">{tool.name}</span>
-                <span className="text-[#5A7268] truncate flex-1">({argSummary})</span>
-                {tool.output && (
-                    expanded
-                        ? <ChevronUp className="w-3 h-3 text-[#5A7268] shrink-0" />
-                        : <ChevronDown className="w-3 h-3 text-[#5A7268] shrink-0" />
-                )}
-            </button>
-            {expanded && tool.output && (
-                <div className="px-2 py-1.5 border-t border-[#1F2D28] max-h-32 overflow-y-auto">
-                    <pre className="text-[10px] text-[#8FAEA2] whitespace-pre-wrap break-words font-mono">
-                        {tool.output}
-                    </pre>
-                </div>
-            )}
-        </div>
-    );
-};

@@ -23,14 +23,14 @@ function getShellMode(pathname: string) {
         return {
             topNav: true,
             sidebar: false,
-            mainClassName: "mt-16 min-h-[calc(100vh-4rem)] overflow-x-hidden",
+            mainClassName: "min-h-screen overflow-x-hidden",
         };
     }
 
     return {
         topNav: true,
         sidebar: true,
-        mainClassName: "mt-16 ml-0 md:ml-56 min-h-[calc(100vh-4rem)] overflow-x-hidden",
+        mainClassName: "pt-14 md:pl-56 min-h-screen overflow-x-hidden",
     };
 }
 

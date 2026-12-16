@@ -1,15 +1,25 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import { apiClient, WorkspaceResponse } from '@/lib/api';
-import { 
-    FolderGit2, 
-    Trash2, 
-    Loader2,
-    ExternalLink,
-    AlertCircle
-} from 'lucide-react';
+import React, { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { AlertCircle, ArrowUpRight, FolderGit2, Loader2, Trash2 } from "lucide-react";
+import {
+    GridRailContainer,
+    MetricStrip,
+    MonoBadge,
+    MonoBadgeVariant,
+    SharpButton,
+    SpectralDivider,
+} from "@/components/ui";
+import { apiClient, WorkspaceResponse } from "@/lib/api";
+
+const STATUS_BADGE: Record<string, { variant: MonoBadgeVariant; label: string; pulse?: boolean }> = {
+    running: { variant: "emerald", label: "RUNNING", pulse: true },
+    stopped: { variant: "periwinkle", label: "STOPPED" },
+    creating: { variant: "amber", label: "CREATING", pulse: true },
+    starting: { variant: "amber", label: "STARTING", pulse: true },
+    error: { variant: "vermilion", label: "ERROR" },
+};
 
 export default function WorkspaceListPage() {
     const router = useRouter();
@@ -18,24 +28,24 @@ export default function WorkspaceListPage() {
     const [deletingId, setDeletingId] = useState<number | null>(null);
     const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
 
-    useEffect(() => {
-        loadWorkspaces();
-    }, []);
-
     const loadWorkspaces = async () => {
         setLoading(true);
         try {
             const data = await apiClient.listWorkspaces();
             setWorkspaces(data.workspaces);
         } catch (err) {
-            console.error('Failed to load workspaces:', err);
+            console.error("Failed to load workspaces:", err);
         } finally {
             setLoading(false);
         }
     };
 
+    useEffect(() => {
+        void loadWorkspaces();
+    }, []);
+
     const handleDelete = async (e: React.MouseEvent, id: number) => {
-        e.stopPropagation(); // prevent navigating into the workspace
+        e.stopPropagation();
         if (confirmDeleteId !== id) {
             setConfirmDeleteId(id);
             return;
@@ -46,7 +56,7 @@ export default function WorkspaceListPage() {
             await apiClient.destroyWorkspace(id);
             setWorkspaces((prev) => prev.filter((ws) => ws.id !== id));
         } catch (err) {
-            console.error('Failed to delete workspace:', err);
+            console.error("Failed to delete workspace:", err);
         } finally {
             setDeletingId(null);
         }
@@ -57,107 +67,202 @@ export default function WorkspaceListPage() {
         setConfirmDeleteId(null);
     };
 
-    const statusColors: Record<string, string> = {
-        running: 'bg-[#2EFF7B]',
-        stopped: 'bg-gray-500',
-        creating: 'bg-yellow-500 animate-pulse',
-        error: 'bg-red-500',
-    };
+    const runningCount = workspaces.filter((w) => w.status === "running").length;
+    const stoppedCount = workspaces.filter((w) => w.status === "stopped").length;
 
     return (
-        <div className="min-h-[calc(100vh-3.5rem)] bg-[#0B0F0E] p-6">
-            <div className="max-w-4xl mx-auto">
-                <div className="flex items-center justify-between mb-8">
+        <div className="min-h-[calc(100vh-3.5rem)] bg-[#07080D] text-[#EEF1FA]">
+            {/* Top Obsidian Telemetry Header */}
+            <GridRailContainer surface="obsidian" innerClassName="px-6 pt-8 pb-6">
+                <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
                     <div>
-                        <h1 className="text-2xl font-bold text-[#E6F1EC]">Workspaces</h1>
-                        <p className="text-sm text-[#5A7268] mt-1">Your sandbox development environments</p>
+                        <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#93C5FD]">
+                            DOCKER SANDBOXES // WORKSPACE FLEET
+                        </div>
+                        <h1 className="mt-2 font-display text-3xl font-light tracking-tight text-[#EEF1FA] lg:text-4xl">
+                            Workspaces
+                        </h1>
+                        <p className="mt-1.5 text-sm text-[#9BA3BC]">
+                            Isolated containerized IDE environments with split preview, XTerm, and coding agent.
+                        </p>
+                    </div>
+
+                    <div className="flex items-center gap-3 shrink-0">
+                        <SharpButton href="/repository" variant="primary" size="md" radius="ctrl">
+                            + New from Repository
+                        </SharpButton>
                     </div>
                 </div>
 
+                <MetricStrip
+                    className="mt-6"
+                    items={[
+                        {
+                            label: "PROVISIONED SANDBOXES",
+                            value: workspaces.length,
+                            badge: "FLEET",
+                            badgeVariant: "indigo",
+                        },
+                        {
+                            label: "RUNNING CONTAINERS",
+                            value: runningCount,
+                            badge: "LIVE",
+                            badgeVariant: "emerald",
+                        },
+                        {
+                            label: "STOPPED CONTAINERS",
+                            value: stoppedCount,
+                            badge: "PAUSED",
+                            badgeVariant: "periwinkle",
+                        },
+                        {
+                            label: "CONTAINER RUNTIME",
+                            value: "DOCKER",
+                            badge: "SECCOMP",
+                            badgeVariant: "emerald",
+                        },
+                    ]}
+                />
+            </GridRailContainer>
+
+            <SpectralDivider />
+
+            {/* Lower Midnight Indigo Workspace Grid */}
+            <GridRailContainer surface="band" innerClassName="px-6 py-10">
+                <div className="mb-5 flex items-center justify-between">
+                    <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#9BA3BC]">
+                        01 // SANDBOX ENVIRONMENTS ({workspaces.length})
+                    </span>
+                    <button
+                        type="button"
+                        onClick={() => void loadWorkspaces()}
+                        className="font-mono text-[11px] text-[#93C5FD] transition-colors hover:text-[#34D399]"
+                    >
+                        Refresh Fleet
+                    </button>
+                </div>
+
                 {loading ? (
-                    <div className="flex items-center justify-center py-20">
-                        <Loader2 className="w-8 h-8 animate-spin text-[#2EFF7B]" />
+                    <div className="flex items-center justify-center border border-[#2E2F5E] bg-[#0E1019] py-20">
+                        <Loader2 className="h-7 w-7 animate-spin text-[#6366F1]" />
                     </div>
                 ) : workspaces.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center py-20 text-[#5A7268]">
-                        <FolderGit2 className="w-16 h-16 mb-4 opacity-50" />
-                        <h3 className="text-lg font-medium text-[#E6F1EC] mb-2">No Workspaces Yet</h3>
-                        <p className="text-sm">Go to Repositories and click &quot;Open Workspace&quot; to create one.</p>
+                    <div className="flex flex-col items-center justify-center border border-[#2E2F5E] bg-[#0E1019] px-6 py-20 text-center">
+                        <div className="mb-4 flex h-12 w-12 items-center justify-center border border-[#323663] bg-[#181C32] text-[#93C5FD]">
+                            <FolderGit2 className="h-6 w-6" />
+                        </div>
+                        <h3 className="font-display text-lg font-medium text-[#EEF1FA]">
+                            No Workspaces Provisioned
+                        </h3>
+                        <p className="mt-1.5 max-w-md text-sm text-[#9BA3BC]">
+                            Open any indexed repository and click &ldquo;Open Workspace&rdquo; to spin up an isolated Docker IDE.
+                        </p>
+                        <SharpButton href="/repository" variant="primary" size="md" radius="ctrl" className="mt-6">
+                            Browse Repositories -&gt;
+                        </SharpButton>
                     </div>
                 ) : (
-                    <div className="grid gap-4">
-                        {workspaces.map((ws) => (
-                            <div
-                                key={ws.id}
-                                className="bg-[#111917] border border-[#1F2D28] rounded-xl p-4 hover:border-[#2EFF7B]/30 transition-colors cursor-pointer group relative"
-                                onClick={() => router.push(`/workspace/${ws.id}`)}
-                            >
-                                <div className="flex items-center justify-between">
-                                    <div className="flex items-center gap-3">
-                                        <div className="w-10 h-10 rounded-xl bg-[#1A2420] border border-[#1F2D28] flex items-center justify-center">
-                                            <FolderGit2 className="w-5 h-5 text-[#2EFF7B]" />
+                    <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+                        {workspaces.map((ws) => {
+                            const badge = STATUS_BADGE[ws.status] || {
+                                variant: "periwinkle" as MonoBadgeVariant,
+                                label: ws.status.toUpperCase(),
+                            };
+
+                            return (
+                                <article
+                                    key={ws.id}
+                                    onClick={() => router.push(`/workspace/${ws.id}`)}
+                                    className="group flex cursor-pointer flex-col justify-between border border-[#2E2F5E] bg-[#0E1019] transition-colors hover:border-[#6366F1]"
+                                >
+                                    <div>
+                                        <div className="flex items-center justify-between border-b border-[#2E2F5E] bg-[#1F2233]/60 px-4 py-3">
+                                            <MonoBadge variant={badge.variant} pulseDot={badge.pulse}>
+                                                {badge.label}
+                                            </MonoBadge>
+                                            <span className="font-mono text-[10px] text-[#9BA3BC]">
+                                                WS #{ws.id}
+                                            </span>
                                         </div>
-                                        <div>
-                                            <div className="font-semibold text-[#E6F1EC] group-hover:text-[#2EFF7B] transition-colors">{ws.name}</div>
-                                            <div className="text-xs text-[#5A7268] flex items-center gap-2 mt-0.5">
-                                                <span className="flex items-center gap-1">
-                                                    <span className={`w-1.5 h-1.5 rounded-full ${statusColors[ws.status] || 'bg-gray-500'}`} />
-                                                    <span className="capitalize">{ws.status}</span>
-                                                </span>
-                                                <span>•</span>
-                                                <span>{ws.base_image}</span>
-                                                <span>•</span>
-                                                <span>{new Date(ws.created_at).toLocaleDateString()}</span>
+
+                                        <div className="p-4">
+                                            <h2 className="truncate font-display text-lg font-medium tracking-tight text-[#EEF1FA] group-hover:text-[#93C5FD]">
+                                                {ws.name}
+                                            </h2>
+                                            <div className="mt-1.5 space-y-1 font-mono text-[11px] text-[#9BA3BC]">
+                                                <div className="truncate">IMAGE: {ws.base_image}</div>
+                                                <div>
+                                                    CREATED: {new Date(ws.created_at).toLocaleDateString()}
+                                                </div>
                                             </div>
+
+                                            {ws.error_message ? (
+                                                <div className="mt-3 border border-[#FF5543]/70 bg-[#FF5543]/15 px-3 py-2 font-mono text-[11px] text-[#FFB4A9]">
+                                                    {ws.error_message}
+                                                </div>
+                                            ) : null}
                                         </div>
                                     </div>
 
-                                    {/* Actions */}
-                                    <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                                    <div
+                                        className="flex items-center justify-between gap-2 border-t border-[#1F2233] bg-[#090B12] px-4 py-3"
+                                        onClick={(e) => e.stopPropagation()}
+                                    >
                                         {confirmDeleteId === ws.id ? (
-                                            <div className="flex items-center gap-2">
-                                                <span className="text-xs text-[#FF6B6B] flex items-center gap-1">
-                                                    <AlertCircle className="w-3 h-3" /> Confirm?
+                                            <div className="flex w-full items-center justify-between gap-2">
+                                                <span className="flex items-center gap-1 font-mono text-[11px] text-[#FFB4A9]">
+                                                    <AlertCircle className="h-3.5 w-3.5 text-[#FF5543]" />
+                                                    Confirm destroy?
                                                 </span>
-                                                <button
-                                                    onClick={(e) => handleDelete(e, ws.id)}
-                                                    className="px-2 py-1 text-xs bg-red-500/20 text-red-400 hover:bg-red-500/40 border border-red-500/30 rounded-lg transition-colors"
-                                                >
-                                                    Delete
-                                                </button>
-                                                <button
-                                                    onClick={cancelConfirm}
-                                                    className="px-2 py-1 text-xs bg-[#1A2420] text-[#8FAEA2] hover:bg-[#253530] border border-[#1F2D28] rounded-lg transition-colors"
-                                                >
-                                                    Cancel
-                                                </button>
+                                                <div className="flex items-center gap-1.5">
+                                                    <button
+                                                        type="button"
+                                                        onClick={(e) => void handleDelete(e, ws.id)}
+                                                        className="bg-[#FF5543] px-2.5 py-1 font-mono text-[10px] font-bold uppercase text-[#FFFFFF] hover:bg-[#E04332]"
+                                                    >
+                                                        Delete
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={cancelConfirm}
+                                                        className="border border-[#323663] bg-[#181C32] px-2.5 py-1 font-mono text-[10px] uppercase text-[#9BA3BC] hover:text-[#EEF1FA]"
+                                                    >
+                                                        Cancel
+                                                    </button>
+                                                </div>
                                             </div>
                                         ) : deletingId === ws.id ? (
-                                            <Loader2 className="w-4 h-4 animate-spin text-red-400" />
+                                            <div className="flex w-full items-center justify-center py-0.5">
+                                                <Loader2 className="h-4 w-4 animate-spin text-[#FF5543]" />
+                                            </div>
                                         ) : (
                                             <>
                                                 <button
-                                                    onClick={(e) => handleDelete(e, ws.id)}
+                                                    type="button"
+                                                    onClick={(e) => void handleDelete(e, ws.id)}
                                                     title="Delete workspace"
-                                                    className="p-1.5 text-[#5A7268] hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors opacity-0 group-hover:opacity-100"
+                                                    aria-label={`Delete ${ws.name}`}
+                                                    className="flex h-8 w-8 items-center justify-center border border-[#323663] text-[#666F8D] transition-colors hover:border-[#FF5543] hover:text-[#FF5543]"
                                                 >
-                                                    <Trash2 className="w-4 h-4" />
+                                                    <Trash2 className="h-3.5 w-3.5" />
                                                 </button>
-                                                <ExternalLink className="w-4 h-4 text-[#5A7268] group-hover:text-[#2EFF7B] transition-colors" />
+                                                <button
+                                                    type="button"
+                                                    onClick={() => router.push(`/workspace/${ws.id}`)}
+                                                    className="flex h-8 flex-1 items-center justify-center gap-1.5 bg-[#6366F1] px-3 font-mono text-[11px] font-medium uppercase tracking-wider text-[#FFFFFF] transition-colors hover:bg-[#7C3AED]"
+                                                >
+                                                    <span>Open IDE</span>
+                                                    <ArrowUpRight className="h-3.5 w-3.5" />
+                                                </button>
                                             </>
                                         )}
                                     </div>
-                                </div>
-                                {ws.error_message && (
-                                    <div className="mt-3 text-xs text-red-400 bg-red-500/10 px-3 py-2 rounded-lg">
-                                        {ws.error_message}
-                                    </div>
-                                )}
-                            </div>
-                        ))}
+                                </article>
+                            );
+                        })}
                     </div>
                 )}
-            </div>
+            </GridRailContainer>
         </div>
     );
 }
