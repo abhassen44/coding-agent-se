@@ -1,18 +1,21 @@
 """Repository API endpoints."""
+from contextlib import suppress
 import logging
+from pathlib import Path
 from typing import Optional
 from datetime import datetime
 
 from fastapi import APIRouter, HTTPException, status, Query, BackgroundTasks
-from sqlalchemy import select, func, delete as sql_delete
+from sqlalchemy import select, func, delete as sql_delete, update
 
 from app.api.deps import DbSession, CurrentUser
 from app.models.file import Repository, File, FileChunk
+from app.models.workspace import Workspace
 from app.services.file_service import FileService
 from app.services.rag_service import RAGService
 from app.services.github_service import GitHubService
 from app.services.progress import update_progress, get_progress, clear_progress
-from app.services.log_service import LogService, REPO_CREATED
+from app.services.log_service import LogService, REPO_CREATED, REPO_DELETED
 from app.schemas.file import (
     RepositoryCreate,
     RepositoryImport,
@@ -29,6 +32,10 @@ from app.schemas.file import (
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/repo", tags=["repository"])
+
+# Guard against concurrent reindex/import mutations or writing after repository deletion.
+_ACTIVE_REPO_JOBS: dict[int, str] = {}
+_CANCELLED_REPOS: set[int] = set()
 
 
 async def _count_repo_files(db, repo_id: int) -> int:
@@ -83,11 +90,12 @@ async def import_github_repository(
             detail=str(e)
         )
 
-    # Fetch repo info from GitHub for description
+    # Fetch repo info from GitHub for description and default branch
     try:
         repo_info = await github.get_repo_info(owner, repo_name)
         description = repo_info.description or f"Imported from {repo_import.url}"
-        branch = repo_import.branch or repo_info.default_branch
+        requested_branch = (repo_import.branch or "").strip()
+        branch = requested_branch or repo_info.default_branch
     except Exception as e:
         logger.warning(f"Could not fetch repo info: {e}")
         raise HTTPException(
@@ -113,12 +121,16 @@ async def import_github_repository(
     async def fetch_and_index(repo_id: int, gh_owner: str, gh_repo: str, gh_branch: str, owner_id: int):
         from app.core.database import async_session_maker
 
+        _ACTIVE_REPO_JOBS[repo_id] = "import"
+        _CANCELLED_REPOS.discard(repo_id)
         try:
             gh = GitHubService()
 
             # 1. Get the full file tree (single API call)
             update_progress(repo_id, status="fetching_tree", message="Fetching repository structure...")
             file_list = await gh.get_repo_tree(gh_owner, gh_repo, gh_branch)
+            if repo_id in _CANCELLED_REPOS:
+                return
             total_files = len(file_list)
             logger.info(f"Fetching {total_files} files from {gh_owner}/{gh_repo}")
 
@@ -126,6 +138,8 @@ async def import_github_repository(
             file_paths = [f.path for f in file_list]
             update_progress(repo_id, status="fetching_files", total=total_files, message=f"Downloading {total_files} files...")
             contents = await gh.get_files_batch(gh_owner, gh_repo, file_paths, gh_branch, batch_size=5)
+            if repo_id in _CANCELLED_REPOS:
+                return
 
             # 3. Store and index each file
             async with async_session_maker() as session:
@@ -134,11 +148,19 @@ async def import_github_repository(
                 indexed_count = 0
 
                 for i, gh_file in enumerate(file_list):
+                    if repo_id in _CANCELLED_REPOS:
+                        return
+                    repo_check = (
+                        await session.execute(select(Repository.id).where(Repository.id == repo_id))
+                    ).scalar_one_or_none()
+                    if repo_check is None:
+                        return
+
                     update_progress(
-                        repo_id, 
-                        status="indexing", 
-                        current=i + 1, 
-                        total=total_files, 
+                        repo_id,
+                        status="indexing",
+                        current=i + 1,
+                        total=total_files,
                         message=f"Indexing {gh_file.name}..."
                     )
                     content = contents.get(gh_file.path)
@@ -173,15 +195,22 @@ async def import_github_repository(
                 )
                 repo = result.scalar_one_or_none()
                 if repo:
-                    repo.indexed_at = datetime.now()
+                    repo.indexed_at = datetime.utcnow()
                     await session.commit()
 
-                update_progress(repo_id, status="complete", total=total_files, current=total_files, message=f"Imported {indexed_count} files successfully!")
+                if repo_id not in _CANCELLED_REPOS:
+                    update_progress(repo_id, status="complete", total=total_files, current=total_files, message=f"Imported {indexed_count} files successfully!")
                 logger.info(f"Import complete: {indexed_count} files indexed for {gh_owner}/{gh_repo}")
 
         except Exception as e:
-            update_progress(repo_id, status="error", message=f"Import failed: {str(e)}")
+            if repo_id not in _CANCELLED_REPOS:
+                update_progress(repo_id, status="error", message=f"Import failed: {str(e)}")
             logger.error(f"Import failed for {gh_owner}/{gh_repo}: {e}")
+        finally:
+            if _ACTIVE_REPO_JOBS.get(repo_id) == "import":
+                _ACTIVE_REPO_JOBS.pop(repo_id, None)
+            if repo_id in _CANCELLED_REPOS:
+                clear_progress(repo_id)
 
     # Start background task
     update_progress(new_repo.id, status="starting", message="Initializing import...")
@@ -480,11 +509,21 @@ async def reindex_repository(
             detail="Repository not found"
         )
 
+    if repo_id in _ACTIVE_REPO_JOBS:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Repository is already running {_ACTIVE_REPO_JOBS[repo_id]}",
+        )
+    _ACTIVE_REPO_JOBS[repo_id] = "reindex"
+    _CANCELLED_REPOS.discard(repo_id)
+
     async def do_reindex(repo_id: int, owner_id: int):
         from app.core.database import async_session_maker
 
         async with async_session_maker() as session:
             try:
+                if repo_id in _CANCELLED_REPOS:
+                    return
                 # 1. Get all files for this repo
                 file_result = await session.execute(
                     select(File).where(File.repository_id == repo_id)
@@ -508,6 +547,14 @@ async def reindex_repository(
                 indexed_count = 0
 
                 for file in files:
+                    if repo_id in _CANCELLED_REPOS:
+                        return
+                    repo_alive = (
+                        await session.execute(select(Repository.id).where(Repository.id == repo_id))
+                    ).scalar_one_or_none()
+                    if repo_alive is None:
+                        return
+
                     content = await file_service.get_file_content(file)
                     if content and file.language:
                         try:
@@ -523,14 +570,17 @@ async def reindex_repository(
                 repo_result = await session.execute(
                     select(Repository).where(Repository.id == repo_id)
                 )
-                repo = repo_result.scalar_one_or_none()
-                if repo:
-                    repo.indexed_at = datetime.now()
+                repo_row = repo_result.scalar_one_or_none()
+                if repo_row and repo_id not in _CANCELLED_REPOS:
+                    repo_row.indexed_at = datetime.utcnow()
                     await session.commit()
 
                 logger.info(f"Re-indexed {indexed_count} files for repo {repo_id}")
             except Exception as e:
                 logger.error(f"Re-index failed for repo {repo_id}: {e}")
+            finally:
+                if _ACTIVE_REPO_JOBS.get(repo_id) == "reindex":
+                    _ACTIVE_REPO_JOBS.pop(repo_id, None)
 
     background_tasks.add_task(do_reindex, repo_id, current_user.id)
     return {"message": "Re-indexing started", "repo_id": repo_id}
@@ -542,7 +592,7 @@ async def delete_repository(
     db: DbSession,
     current_user: CurrentUser
 ):
-    """Delete a repository and all its files."""
+    """Delete a repository, nullify linked workspaces, remove files/chunks, then purge vectors and disk blobs."""
     result = await db.execute(
         select(Repository).where(
             Repository.id == repo_id,
@@ -550,14 +600,60 @@ async def delete_repository(
         )
     )
     repo = result.scalar_one_or_none()
-    
+
     if not repo:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Repository not found"
         )
-    
-    # Delete vectors and repository (cascades to files and chunks)
+
+    repo_name = repo.name
+    _CANCELLED_REPOS.add(repo_id)
+
+    repo_files = list(
+        (
+            await db.execute(select(File.id, File.storage_path).where(File.repository_id == repo_id))
+        ).all()
+    )
+    file_ids = [fid for fid, _ in repo_files]
+    candidate_paths = {spath for _, spath in repo_files if spath}
+
+    try:
+        await db.execute(
+            update(Workspace)
+            .where(Workspace.repo_id == repo_id)
+            .values(repo_id=None)
+        )
+        if file_ids:
+            await db.execute(
+                sql_delete(FileChunk).where(FileChunk.file_id.in_(file_ids))
+            )
+            await db.execute(
+                sql_delete(File).where(File.id.in_(file_ids))
+            )
+        await db.delete(repo)
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        raise
+
+    still_referenced: set[str] = set()
+    if candidate_paths:
+        ref_rows = (
+            await db.execute(
+                select(File.storage_path).where(File.storage_path.in_(candidate_paths))
+            )
+        ).scalars().all()
+        still_referenced = {p for p in ref_rows if p}
+
     await RAGService(db).delete_repository_vectors(repo_id)
-    await db.delete(repo)
-    await db.commit()
+    clear_progress(repo_id)
+    for spath in candidate_paths - still_referenced:
+        with suppress(Exception):
+            Path(spath).unlink(missing_ok=True)
+
+    await LogService(db).log(
+        action=REPO_DELETED,
+        user_id=current_user.id,
+        metadata={"repo_id": repo_id, "name": repo_name},
+    )

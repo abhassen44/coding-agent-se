@@ -268,7 +268,8 @@ def create_workspace_tools(workspace_service: WorkspaceService, workspace_id: in
                     "*.php",
                 )
             )
-            safe_path = shlex.quote(f"/workspace/{path.strip('/') or '.'}")
+            resolved_dir = WorkspaceService._resolve_path("/workspace", path)
+            safe_path = shlex.quote(resolved_dir)
             pattern = shlex.quote(pattern)
             cmd = (
                 f"grep -rn -m 50 {includes} -e {pattern} {safe_path} "
@@ -378,17 +379,25 @@ def create_workspace_tools(workspace_service: WorkspaceService, workspace_id: in
     @tool
     async def move_file(from_path: str, to_path: str) -> str:
         """Move or rename a file or directory."""
+        try:
+            safe_from = WorkspaceService._resolve_path("/workspace", from_path)
+            safe_to = WorkspaceService._resolve_path("/workspace", to_path)
+        except ValueError as e:
+            return f"[Error: {e}]"
         return await _exec_in_container(
-            f"mv {shlex.quote('/workspace/' + from_path)} "
-            f"{shlex.quote('/workspace/' + to_path)}"
+            f"mv -- {shlex.quote(safe_from)} {shlex.quote(safe_to)}"
         )
 
     # ── Tool 12: Make Directory ──
     @tool
     async def make_directory(path: str) -> str:
         """Create a directory, including all necessary parent directories."""
+        try:
+            safe_path = WorkspaceService._resolve_path("/workspace", path)
+        except ValueError as e:
+            return f"[Error: {e}]"
         return await _exec_in_container(
-            f"mkdir -p {shlex.quote('/workspace/' + path)}"
+            f"mkdir -p -- {shlex.quote(safe_path)}"
         )
 
     # ── Tool 13: Get Git Status ──
@@ -457,6 +466,15 @@ class AgentService:
 
     def _estimate_tokens(self, text: str) -> int:
         return len(text) // 4
+
+    @staticmethod
+    def _build_prompt_with_files(prompt: str, file_paths: Optional[List[str]]) -> str:
+        """Attach user-referenced workspace file paths when provided by the UI."""
+        cleaned = [p.strip() for p in (file_paths or []) if p and p.strip()]
+        if not cleaned:
+            return prompt
+        file_list = "\n".join(f"- {p}" for p in cleaned[:20])
+        return f"{prompt}\n\n[Focused workspace files]\n{file_list}"
 
     @staticmethod
     def _ollama_reachable(timeout: float = 0.75) -> bool:
@@ -670,10 +688,11 @@ class AgentService:
         app = workflow.compile()
 
         # Run
+        enriched_prompt = self._build_prompt_with_files(prompt, file_paths)
         initial_state = {
             "messages": [
                 SystemMessage(content=AGENT_SYSTEM_PROMPT),
-                HumanMessage(content=prompt),
+                HumanMessage(content=enriched_prompt),
             ],
         }
 
@@ -748,8 +767,9 @@ class AgentService:
 
         if conversation_id:
             conversation = await conv_service.get_for_user(conversation_id, user_id)
-            if not conversation:
-                conversation = await conv_service.get_or_create_for_workspace(user_id, workspace_id)
+            if not conversation or conversation.workspace_id != workspace_id:
+                yield {"type": "error", "message": "Conversation not found for this workspace."}
+                return
         else:
             conversation = await conv_service.get_or_create_for_workspace(user_id, workspace_id)
 
@@ -758,7 +778,8 @@ class AgentService:
         tool_map = {t.name: t for t in tools}
 
         # Model routing
-        context_size = self._estimate_tokens(prompt)
+        enriched_prompt = self._build_prompt_with_files(prompt, file_paths)
+        context_size = self._estimate_tokens(enriched_prompt)
 
         try:
             llm, model_name = self._get_llm(provider, context_size)
@@ -779,7 +800,7 @@ class AgentService:
         messages = [
             SystemMessage(content=AGENT_SYSTEM_PROMPT),
             *lc_history,                    # ← INJECTED MEMORY
-            HumanMessage(content=prompt),
+            HumanMessage(content=enriched_prompt),
         ]
         iteration_count = 0
         nudge_count = 0
@@ -788,6 +809,26 @@ class AgentService:
         # ── FIX 1: Track (tool_name, key_arg) pairs to deduplicate identical calls ──
         tool_calls_made: set[tuple] = set()
         EXPLORATION_TOOLS = {"list_files", "read_file", "read_file_lines", "search_code", "find_files"}
+        MUTATING_TOOLS = {
+            "write_file",
+            "patch_file",
+            "append_to_file",
+            "search_and_replace",
+            "delete_file",
+            "move_file",
+            "make_directory",
+            "run_command",
+            "install_package",
+        }
+        STALE_AFTER_MUTATION_TOOLS = {
+            "read_file",
+            "read_file_lines",
+            "list_files",
+            "search_code",
+            "find_files",
+            "get_git_status",
+            "run_tests",
+        }
         collected_actions: List[AgentAction] = []
         tool_calls_collected: list[dict] = []  # For memory persistence
         inside_think = False
@@ -795,6 +836,43 @@ class AgentService:
         last_full_content = ""
         repeat_content_count = 0
         MAX_REPEAT_CONTENT = 2  # If the agent emits the same text twice, break the loop
+        memory_saved = False
+        stream_failed = False
+
+        async def _persist_memory(partial: bool = False) -> None:
+            nonlocal memory_saved
+            if memory_saved:
+                return
+            if not (last_full_content.strip() or tool_calls_collected):
+                return
+            memory_saved = True
+            try:
+                await conv_service.add_message(conversation.id, "user", prompt)
+                await redis_mem.push_message(conversation.id, "user", prompt)
+
+                for tc in tool_calls_collected:
+                    summary = ContextManager.summarize_tool_output(
+                        tc["name"], tc.get("args", {}), tc.get("output", "")
+                    )
+                    await conv_service.add_message(
+                        conversation.id, "tool_summary", summary,
+                        metadata={"full_output": tc.get("output", "")[:2000], "tool_name": tc["name"]}
+                    )
+                    await redis_mem.push_message(conversation.id, "tool_summary", summary)
+
+                final_text = last_full_content or ("Agent stopped before completion." if partial else "Agent completed.")
+                await conv_service.add_message(
+                    conversation.id, "assistant", final_text,
+                    metadata={"model_used": model_name, "partial": partial}
+                )
+                await redis_mem.push_message(conversation.id, "assistant", final_text)
+
+                msg_count = await conv_service.get_message_count(conversation.id)
+                if msg_count <= len(tool_calls_collected) + 3:
+                    title = prompt[:40] + ("..." if len(prompt) > 40 else "")
+                    await conv_service.update_title(conversation.id, title)
+            except Exception as exc:
+                logger.warning(f"Failed to persist conversation memory: {exc}")
 
         import asyncio
 
@@ -809,6 +887,7 @@ class AgentService:
                 try:
                     response_msg = await model_with_tools.ainvoke(messages)
                 except Exception as e:
+                    stream_failed = True
                     yield {"type": "error", "message": f"LLM error: {str(e)}"}
                     break
 
@@ -880,6 +959,14 @@ class AgentService:
                         # Truncate long outputs
                         if len(output_str) > 2000:
                             output_str = output_str[:2000] + "... (truncated)"
+
+                        # Mutations invalidate cached reads/searches/test runs so the agent can re-verify.
+                        if tool_name in MUTATING_TOOLS:
+                            tool_calls_made = {
+                                existing
+                                for existing in tool_calls_made
+                                if existing[0] not in STALE_AFTER_MUTATION_TOOLS
+                            }
 
                         yield {
                             "type": "tool_result",
@@ -981,7 +1068,7 @@ class AgentService:
                 break
 
             # If the agent didn't produce a proper text summary, force one more call
-            if not last_full_content.strip():
+            if not stream_failed and not last_full_content.strip():
                 try:
                     logger.info("Agent didn't produce summary in stream — forcing summary call")
                     summary_messages = messages + [
@@ -991,6 +1078,7 @@ class AgentService:
                     yield {"type": "status", "status": "synthesizing", "model": model_name}
                     
                     inside_summary_think = False
+                    summary_parts: list[str] = []
                     
                     async for chunk in llm.astream(summary_messages):
                         text = _extract_text_content(chunk.content)
@@ -1003,44 +1091,16 @@ class AgentService:
                                 text = text.split("</think>", 1)[-1]
                                 
                             if not inside_summary_think and text:
+                                summary_parts.append(text)
                                 yield {"type": "token", "content": text}
+
+                    if summary_parts:
+                        last_full_content = "".join(summary_parts)
                                 
                 except Exception as e:
                     logger.warning(f"Summary streaming call failed: {e}")
 
-            # ── Memory: persist messages to Postgres + Redis ──
-            try:
-                # Save user prompt
-                await conv_service.add_message(conversation.id, "user", prompt)
-                await redis_mem.push_message(conversation.id, "user", prompt)
-
-                # Save agent final response
-                final_text = last_full_content or "Agent completed."
-                await conv_service.add_message(
-                    conversation.id, "assistant", final_text,
-                    metadata={"model_used": model_name}
-                )
-                await redis_mem.push_message(conversation.id, "assistant", final_text)
-
-                # Save tool summaries (condensed)
-                for tc in tool_calls_collected:
-                    summary = ContextManager.summarize_tool_output(
-                        tc["name"], tc.get("args", {}), tc.get("output", "")
-                    )
-                    await conv_service.add_message(
-                        conversation.id, "tool_summary", summary,
-                        metadata={"full_output": tc.get("output", "")[:2000], "tool_name": tc["name"]}
-                    )
-                    await redis_mem.push_message(conversation.id, "tool_summary", summary)
-
-                # Update conversation title from first user message
-                msg_count = await conv_service.get_message_count(conversation.id)
-                if msg_count <= 3:  # First exchange
-                    title = prompt[:40] + ("..." if len(prompt) > 40 else "")
-                    await conv_service.update_title(conversation.id, title)
-
-            except Exception as e:
-                logger.warning(f"Failed to persist conversation memory: {e}")
+            await _persist_memory(partial=stream_failed)
 
             # Stream complete
             yield {
@@ -1052,6 +1112,7 @@ class AgentService:
             }
 
         except Exception as e:
+            stream_failed = True
             error_str = str(e)
             logger.error(f"Agent streaming error: {e}", exc_info=True)
 
@@ -1059,6 +1120,8 @@ class AgentService:
                 yield {"type": "error", "message": f"Rate limit reached on {model_name}. Switch to another free model or retry shortly."}
             else:
                 yield {"type": "error", "message": f"Agent error: {error_str}"}
+        finally:
+            await _persist_memory(partial=True)
 
     def _build_response(self, state: AgentState, model_name: str, context_size: int) -> AgentResponse:
         """Extract final response and actions from the agent state."""
@@ -1157,11 +1220,39 @@ class AgentService:
             elif action.type == "run_command" and action.command:
                 workspace_obj = await self.workspace_service.get_workspace(workspace.id, user_id)
                 if workspace_obj and workspace_obj.container_id:
-                    proc = subprocess.run(
-                        ["docker", "exec", workspace_obj.container_id, "/bin/bash", "-c", action.command],
-                        capture_output=True, text=True, timeout=60,
+                    proc = await asyncio.create_subprocess_exec(
+                        "docker",
+                        "exec",
+                        "-w",
+                        "/workspace",
+                        workspace_obj.container_id,
+                        "/bin/bash",
+                        "-c",
+                        action.command,
+                        stdout=asyncio.subprocess.PIPE,
+                        stderr=asyncio.subprocess.PIPE,
                     )
-                    output = (proc.stdout + proc.stderr).strip() or "(no output)"
+                    try:
+                        stdout_b, stderr_b = await asyncio.wait_for(proc.communicate(), timeout=60)
+                    except asyncio.TimeoutError:
+                        with suppress(ProcessLookupError):
+                            proc.kill()
+                        await proc.wait()
+                        return AgentApplyResult(
+                            action=action,
+                            success=False,
+                            error="Command timed out after 60s",
+                        )
+                    stdout_s = stdout_b.decode("utf-8", errors="replace")
+                    stderr_s = stderr_b.decode("utf-8", errors="replace")
+                    output = "\n".join(part for part in (stdout_s, stderr_s) if part).strip() or "(no output)"
+                    if proc.returncode != 0:
+                        return AgentApplyResult(
+                            action=action,
+                            success=False,
+                            output=output,
+                            error=f"Command failed with exit code {proc.returncode}: {output[:500]}",
+                        )
                     return AgentApplyResult(action=action, success=True, output=output)
                 return AgentApplyResult(action=action, success=False, error="No container")
 

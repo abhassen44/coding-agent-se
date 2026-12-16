@@ -38,7 +38,7 @@ from app.core.config import get_settings
 from app.core.database import get_db, async_session_maker
 from app.core.security import create_preview_token, decode_preview_token
 from app.models.user import User
-from app.services.log_service import LogService, WORKSPACE_CREATED
+from app.services.log_service import LogService, WORKSPACE_CREATED, WORKSPACE_DELETED
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/workspace", tags=["Workspace"])
@@ -148,6 +148,11 @@ async def destroy_workspace(
     service = WorkspaceService(db)
     try:
         await service.destroy_workspace(workspace_id, current_user.id)
+        await LogService(db).log(
+            action=WORKSPACE_DELETED,
+            user_id=current_user.id,
+            metadata={"workspace_id": workspace_id},
+        )
         return {"message": "Workspace destroyed"}
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
@@ -252,9 +257,14 @@ def _preview_claims(token: str, workspace_id: int, port: int) -> dict:
     payload = decode_preview_token(token)
     if payload is None:
         raise HTTPException(status_code=401, detail="Invalid or expired preview token")
-    if int(payload.get("workspace_id", -1)) != workspace_id:
+    try:
+        token_ws_id = int(payload.get("workspace_id", -1))
+        token_port = int(payload.get("port", -1))
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=401, detail="Invalid preview token")
+    if token_ws_id != workspace_id:
         raise HTTPException(status_code=403, detail="Preview token is for another workspace")
-    if int(payload.get("port", -1)) != port:
+    if token_port != port:
         raise HTTPException(status_code=403, detail="Preview token is for another port")
     if not payload.get("sub"):
         raise HTTPException(status_code=401, detail="Invalid preview token")
@@ -293,9 +303,14 @@ async def create_workspace_preview_token(
 async def _resolve_preview_port(
     service: WorkspaceService, workspace_id: int, user_id: int, port: int
 ) -> int:
+    user = await service.db.get(User, user_id)
+    if not user or not user.is_active:
+        raise HTTPException(status_code=403, detail="User is inactive")
     workspace = await service.get_workspace(workspace_id, user_id)
     if not workspace:
         raise HTTPException(status_code=404, detail="Workspace not found")
+    if workspace.status != "running":
+        raise HTTPException(status_code=400, detail="Workspace is not running")
     ports = await service.get_workspace_ports(workspace_id, user_id)
     host_port = ports.get(str(port))
     if not host_port:
@@ -303,6 +318,7 @@ async def _resolve_preview_port(
             status_code=400,
             detail=f"Port {port} is not exposed on this workspace container.",
         )
+    await service.touch_activity(workspace)
     return host_port
 
 
@@ -421,6 +437,10 @@ async def _proxy_http(
 
 
 @router.api_route(
+    "/{workspace_id}/proxy/{token}/{port}",
+    methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD"],
+)
+@router.api_route(
     "/{workspace_id}/proxy/{token}/{port}/{path:path}",
     methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD"],
 )
@@ -463,6 +483,7 @@ async def workspace_proxy(
     )
 
 
+@router.websocket("/{workspace_id}/proxy/{token}/{port}")
 @router.websocket("/{workspace_id}/proxy/{token}/{port}/{path:path}")
 async def workspace_proxy_ws(
     websocket: WebSocket,

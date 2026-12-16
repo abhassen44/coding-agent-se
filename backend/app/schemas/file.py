@@ -61,8 +61,8 @@ class RepositoryCreate(RepositoryBase):
 
 class RepositoryImport(BaseModel):
     """Schema for importing a GitHub repository."""
-    url: str = Field(..., pattern=r"^https?://github\.com/.+/.+$")
-    branch: str = "main"
+    url: str = Field(..., pattern=r"^https?://(www\.)?github\.com/[^/]+/[^/]+.*$")
+    branch: Optional[str] = None
 
 
 class RepositoryResponse(RepositoryBase):

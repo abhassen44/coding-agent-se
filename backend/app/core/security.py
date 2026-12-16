@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta
 from typing import Any, Optional
+import uuid
 import bcrypt
 from jose import JWTError, jwt
 
@@ -44,10 +45,15 @@ def create_access_token(
     return encoded_jwt
 
 
-def create_refresh_token(subject: str | int) -> str:
+def create_refresh_token(
+    subject: str | int,
+    refresh_version: Optional[int] = None,
+) -> str:
     """Create a JWT refresh token."""
     expire = datetime.utcnow() + timedelta(days=settings.refresh_token_expire_days)
-    to_encode = {"exp": expire, "sub": str(subject), "type": "refresh"}
+    to_encode: dict[str, Any] = {"exp": expire, "sub": str(subject), "type": "refresh"}
+    if refresh_version is not None:
+        to_encode["rv"] = refresh_version
     encoded_jwt = jwt.encode(to_encode, settings.secret_key, algorithm=settings.algorithm)
     return encoded_jwt
 
@@ -79,15 +85,19 @@ def create_ws_ticket(
     subject: str | int,
     workspace_id: int,
     expires_delta: Optional[timedelta] = None,
+    token_version: Optional[int] = None,
 ) -> str:
-    """Create a very short-lived ticket for the terminal WebSocket."""
+    """Create a very short-lived, single-use ticket for the terminal WebSocket."""
     expire = datetime.utcnow() + (expires_delta or timedelta(seconds=60))
-    to_encode = {
+    to_encode: dict[str, Any] = {
         "exp": expire,
         "sub": str(subject),
         "type": "ws",
         "workspace_id": workspace_id,
+        "jti": uuid.uuid4().hex,
     }
+    if token_version is not None:
+        to_encode["tv"] = token_version
     return jwt.encode(to_encode, settings.secret_key, algorithm=settings.algorithm)
 
 

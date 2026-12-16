@@ -1,3 +1,5 @@
+import { clearStoredAuth, getStoredAuthToken, setStoredAuthTokens } from "./auth";
+
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
 
 export function getErrorMessage(error: unknown, fallback = "Something went wrong") {
@@ -89,26 +91,114 @@ export interface DiagnosticResponse {
 
 class ApiClient {
     private baseUrl: string;
+    private refreshPromise: Promise<string | null> | null = null;
 
     constructor(baseUrl: string = API_BASE_URL) {
         this.baseUrl = baseUrl;
     }
 
     private getAuthHeaders(): Record<string, string> {
-        const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
+        const token = getStoredAuthToken();
         return token ? { Authorization: `Bearer ${token}` } : {};
+    }
+
+    private async refreshAccessToken(): Promise<string | null> {
+        if (this.refreshPromise) {
+            return this.refreshPromise;
+        }
+        if (typeof window === "undefined") {
+            return null;
+        }
+        const refreshToken = window.localStorage.getItem("refresh_token");
+        if (!refreshToken) {
+            clearStoredAuth();
+            return null;
+        }
+
+        this.refreshPromise = (async () => {
+            try {
+                const resp = await fetch(`${this.baseUrl}/auth/refresh`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ refresh_token: refreshToken }),
+                });
+                if (!resp.ok) {
+                    clearStoredAuth();
+                    return null;
+                }
+                const data = (await resp.json()) as {
+                    access_token?: string;
+                    refresh_token?: string;
+                };
+                if (!data.access_token) {
+                    clearStoredAuth();
+                    return null;
+                }
+                setStoredAuthTokens({
+                    accessToken: data.access_token,
+                    refreshToken: data.refresh_token || refreshToken,
+                });
+                return data.access_token;
+            } catch {
+                return null;
+            } finally {
+                this.refreshPromise = null;
+            }
+        })();
+
+        return this.refreshPromise;
+    }
+
+    async fetchWithAuth(endpoint: string, options: RequestInit = {}): Promise<Response> {
+        const buildHeaders = (): Record<string, string> => ({
+            ...this.getAuthHeaders(),
+            ...((options.headers as Record<string, string> | undefined) || {}),
+        });
+
+        let response = await fetch(`${this.baseUrl}${endpoint}`, {
+            ...options,
+            headers: buildHeaders(),
+        });
+
+        if (
+            response.status === 401 &&
+            !endpoint.startsWith("/auth/login") &&
+            !endpoint.startsWith("/auth/register") &&
+            !endpoint.startsWith("/auth/refresh")
+        ) {
+            const refreshed = await this.refreshAccessToken();
+            if (refreshed) {
+                response = await fetch(`${this.baseUrl}${endpoint}`, {
+                    ...options,
+                    headers: {
+                        ...((options.headers as Record<string, string> | undefined) || {}),
+                        Authorization: `Bearer ${refreshed}`,
+                    },
+                });
+            }
+            if (response.status === 401) {
+                clearStoredAuth();
+            }
+        } else if (response.status === 403) {
+            const cloned = response.clone();
+            const err = await cloned.json().catch(() => ({}));
+            if (err?.detail === "User is inactive") {
+                clearStoredAuth();
+            }
+        }
+
+        return response;
     }
 
     private async request<T>(
         endpoint: string,
         options: RequestInit = {}
     ): Promise<T> {
-        const response = await fetch(`${this.baseUrl}${endpoint}`, {
+        const response = await this.fetchWithAuth(endpoint, {
             ...options,
             headers: {
                 "Content-Type": "application/json",
-                ...this.getAuthHeaders(),
-                ...options.headers,
+                ...((options.headers as Record<string, string> | undefined) || {}),
             },
         });
 
@@ -118,6 +208,21 @@ class ApiClient {
         }
 
         return response.json();
+    }
+
+    async getMe(): Promise<AdminUser> {
+        return this.request<AdminUser>("/auth/me");
+    }
+
+    async logout(): Promise<void> {
+        const token = getStoredAuthToken();
+        if (token) {
+            await fetch(`${this.baseUrl}/auth/logout`, {
+                method: "POST",
+                headers: { Authorization: `Bearer ${token}` },
+            }).catch(() => undefined);
+        }
+        clearStoredAuth();
     }
 
     // Chat endpoints
@@ -137,11 +242,10 @@ class ApiClient {
     ): Promise<ChatStreamMeta> {
         let meta: ChatStreamMeta = { conversationId: null, sessionId: null };
         try {
-            const response = await fetch(`${this.baseUrl}/chat/stream`, {
+            const response = await this.fetchWithAuth("/chat/stream", {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
-                    ...this.getAuthHeaders(),
                 },
                 body: JSON.stringify(request),
             });
@@ -181,6 +285,9 @@ class ApiClient {
                             onComplete();
                             return meta;
                         }
+                        if (data.startsWith("[ERROR] ")) {
+                            throw new Error(data.slice(8));
+                        }
                         onChunk(data);
                     }
                     lineEnd = buffer.indexOf("\n");
@@ -189,6 +296,9 @@ class ApiClient {
 
             if (buffer.startsWith("data: ")) {
                 const data = buffer.slice(6);
+                if (data.startsWith("[ERROR] ")) {
+                    throw new Error(data.slice(8));
+                }
                 if (data !== "[DONE]") onChunk(data);
             }
             onComplete();
@@ -340,9 +450,9 @@ class ApiClient {
 
         (async () => {
             try {
-                const response = await fetch(`${this.baseUrl}/agent/stream`, {
+                const response = await this.fetchWithAuth("/agent/stream", {
                     method: "POST",
-                    headers: { "Content-Type": "application/json", ...this.getAuthHeaders() },
+                    headers: { "Content-Type": "application/json" },
                     body: JSON.stringify(request),
                     signal: controller.signal,
                 });
@@ -465,12 +575,10 @@ class ApiClient {
     // ── File extraction (Phase 6 — attachment context) ───────────────────
 
     async extractFileText(file: File): Promise<{ filename: string; file_type: string; text: string; char_count: number; truncated: boolean }> {
-        const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
         const formData = new FormData();
         formData.append("file", file);
-        const response = await fetch(`${this.baseUrl}/files/extract-text`, {
+        const response = await this.fetchWithAuth("/files/extract-text", {
             method: "POST",
-            headers: token ? { Authorization: `Bearer ${token}` } : {},
             body: formData,
         });
         if (!response.ok) {

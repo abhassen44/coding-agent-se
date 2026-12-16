@@ -18,6 +18,7 @@ import {
     X,
 } from "lucide-react";
 import { apiClient, ConversationListItem } from "@/lib/api";
+import { useAuthToken } from "@/lib/auth";
 
 const navItems = [
     { icon: MessageSquare, label: "Chat", href: "/chat" },
@@ -33,21 +34,12 @@ export interface RecentChat {
     timestamp: number;
 }
 
-function loadRecentChatsLocal(): RecentChat[] {
-    if (typeof window === "undefined") return [];
-    try {
-        const raw = window.localStorage.getItem("recent_chats");
-        return raw ? (JSON.parse(raw) as RecentChat[]) : [];
-    } catch {
-        return [];
-    }
-}
-
 export default function Sidebar() {
     const pathname = usePathname();
     const router = useRouter();
+    const token = useAuthToken();
     const [isMobileOpen, setIsMobileOpen] = useState(false);
-    const [recentChats, setRecentChats] = useState<RecentChat[]>([]);
+    const [storedRecentChats, setStoredRecentChats] = useState<{ token: string; items: RecentChat[] } | null>(null);
     const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
     const [renamingId, setRenamingId] = useState<string | null>(null);
     const [renameValue, setRenameValue] = useState("");
@@ -55,7 +47,18 @@ export default function Sidebar() {
     const menuRef = useRef<HTMLDivElement>(null);
     const renameInputRef = useRef<HTMLInputElement>(null);
 
+    const recentChats = token && storedRecentChats?.token === token ? storedRecentChats.items : [];
+    const setRecentChats = (updater: RecentChat[] | ((prev: RecentChat[]) => RecentChat[])) => {
+        if (!token) return;
+        setStoredRecentChats((current) => {
+            const prevItems = current?.token === token ? current.items : [];
+            const nextItems = typeof updater === "function" ? updater(prevItems) : updater;
+            return { token, items: nextItems };
+        });
+    };
+
     useEffect(() => {
+        if (!token) return;
         let cancelled = false;
 
         (async () => {
@@ -63,16 +66,17 @@ export default function Sidebar() {
                 const response = await apiClient.listConversations();
                 if (cancelled) return;
 
-                setRecentChats(
-                    response.conversations.slice(0, 5).map((conversation: ConversationListItem) => ({
+                setStoredRecentChats({
+                    token,
+                    items: response.conversations.slice(0, 5).map((conversation: ConversationListItem) => ({
                         id: String(conversation.id),
                         title: conversation.title || "Untitled",
                         timestamp: new Date(conversation.updated_at).getTime(),
                     })),
-                );
+                });
             } catch {
                 if (!cancelled) {
-                    setRecentChats(loadRecentChatsLocal().slice(0, 5));
+                    setStoredRecentChats({ token, items: [] });
                 }
             }
         })();
@@ -80,7 +84,7 @@ export default function Sidebar() {
         return () => {
             cancelled = true;
         };
-    }, [pathname, refreshKey]);
+    }, [pathname, refreshKey, token]);
 
     useEffect(() => {
         const handler = () => setRefreshKey((current) => current + 1);

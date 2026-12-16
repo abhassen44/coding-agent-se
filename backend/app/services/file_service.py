@@ -1,8 +1,10 @@
 """File service for handling file uploads and storage."""
+from contextlib import suppress
 import os
 import re
 import hashlib
 import mimetypes
+import uuid
 from pathlib import Path
 from typing import Optional, List, BinaryIO
 from datetime import datetime
@@ -125,15 +127,20 @@ class FileService:
         mime_type, _ = mimetypes.guess_type(filename)
         language = self.detect_language(filename)
         
-        # Determine storage path
+        # Determine storage path with unique temp filename so concurrent uploads never collide
         storage_path = self._get_storage_path(owner_id, filename, content_hash)
-        temp_path = storage_path.with_suffix(".tmp")
-        
+        temp_path = storage_path.with_name(f".{storage_path.name}.{uuid.uuid4().hex}.tmp")
+
         # Atomic write: temp file then rename
-        with open(temp_path, "wb") as f:
-            f.write(file_content)
-        os.replace(temp_path, storage_path)
-        
+        try:
+            with open(temp_path, "wb") as f:
+                f.write(file_content)
+            os.replace(temp_path, storage_path)
+        except Exception:
+            with suppress(Exception):
+                temp_path.unlink(missing_ok=True)
+            raise
+
         # Create database record
         file = File(
             name=filename,
@@ -146,16 +153,21 @@ class FileService:
             owner_id=owner_id,
             storage_path=str(storage_path)
         )
-        
+
         try:
             self.db.add(file)
             await self.db.commit()
             await self.db.refresh(file)
         except Exception:
             await self.db.rollback()
-            storage_path.unlink(missing_ok=True)
+            # Only unlink content-addressed blob if no committed DB record still references it
+            ref_count = await self.db.scalar(
+                select(func.count(File.id)).where(File.storage_path == str(storage_path))
+            )
+            if (ref_count or 0) == 0:
+                storage_path.unlink(missing_ok=True)
             raise
-        
+
         return file
 
     async def get_file(self, file_id: int, owner_id: int) -> Optional[File]:
@@ -196,18 +208,29 @@ class FileService:
         return list(result.scalars().all()), count_result.scalar_one()
 
     async def delete_file(self, file_id: int, owner_id: int) -> bool:
-        """Delete a file."""
+        """Delete a file DB record atomically first, then unlink disk blob if unreferenced."""
         file = await self.get_file(file_id, owner_id)
         if not file:
             return False
-        
-        # Delete from storage
-        storage_path = Path(file.storage_path)
-        if storage_path.exists():
-            storage_path.unlink()
-        
-        # Delete from database
-        await self.db.delete(file)
-        await self.db.commit()
-        
+
+        storage_path_str = file.storage_path
+        other_refs = await self.db.scalar(
+            select(func.count(File.id)).where(
+                File.storage_path == storage_path_str,
+                File.id != file.id,
+            )
+        )
+
+        try:
+            await self.db.delete(file)
+            await self.db.commit()
+        except Exception:
+            await self.db.rollback()
+            raise
+
+        if (other_refs or 0) == 0 and storage_path_str:
+            storage_path = Path(storage_path_str)
+            if storage_path.exists():
+                storage_path.unlink(missing_ok=True)
+
         return True

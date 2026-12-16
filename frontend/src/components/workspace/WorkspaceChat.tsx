@@ -127,20 +127,47 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
         isStreamingRef.current = false;
     }, []);
 
-    const mapConversationMessages = useCallback((conversationMessages: ConversationMessage[]): ChatMessage[] => (
-        conversationMessages
-            .filter((message: ConversationMessage) => message.role !== 'tool_summary')
-            .map((message: ConversationMessage) => ({
-                role: message.role === 'user' ? 'user' as const : 'agent' as const,
-                content: message.content,
-                toolCalls: message.metadata_json?.tool_name ? [{
-                    name: message.metadata_json.tool_name as string,
+    const mapConversationMessages = useCallback((conversationMessages: ConversationMessage[]): ChatMessage[] => {
+        const mapped: ChatMessage[] = [];
+        let pendingTools: ToolCallCard[] = [];
+
+        for (const message of conversationMessages) {
+            if (message.role === 'tool_summary') {
+                pendingTools.push({
+                    name: String(message.metadata_json?.tool_name || 'tool'),
                     args: {},
-                    status: 'done' as const,
-                    output: (message.metadata_json.full_output as string) || '',
-                }] : undefined,
-            }))
-    ), []);
+                    status: 'done',
+                    output: String(message.metadata_json?.full_output || message.content || ''),
+                });
+                continue;
+            }
+
+            if (message.role === 'user') {
+                pendingTools = [];
+                mapped.push({ role: 'user', content: message.content });
+                continue;
+            }
+
+            const inlineTools: ToolCallCard[] = message.metadata_json?.tool_name
+                ? [{
+                    name: String(message.metadata_json.tool_name),
+                    args: {},
+                    status: 'done',
+                    output: String(message.metadata_json.full_output || ''),
+                }]
+                : [];
+            const toolCalls = [...pendingTools, ...inlineTools];
+            pendingTools = [];
+
+            mapped.push({
+                role: 'agent',
+                content: message.content,
+                toolCalls: toolCalls.length > 0 ? toolCalls : undefined,
+            });
+        }
+
+        return mapped;
+    }, []);
 
     const refreshConversations = useCallback(async () => {
         setIsHistoryLoading(true);
@@ -222,7 +249,10 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
             ]);
         }
         clearStreamingState();
-    }, [clearStreamingState]);
+        if (conversationId) {
+            void refreshConversations();
+        }
+    }, [clearStreamingState, conversationId, refreshConversations]);
 
     const handleSend = useCallback(async () => {
         const prompt = input.trim();
@@ -273,11 +303,14 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
                         break;
                     }
                     case 'tool_result': {
-                        streamingToolsRef.current = streamingToolsRef.current.map((tool) =>
-                            tool.name === event.name && tool.status === 'running'
-                                ? { ...tool, status: 'done' as const, output: event.output }
-                                : tool
-                        );
+                        let matched = false;
+                        streamingToolsRef.current = streamingToolsRef.current.map((tool) => {
+                            if (!matched && tool.name === event.name && tool.status === 'running') {
+                                matched = true;
+                                return { ...tool, status: 'done' as const, output: event.output };
+                            }
+                            return tool;
+                        });
                         setStreamingTools(streamingToolsRef.current);
                         break;
                     }
@@ -361,7 +394,9 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
             (error: Error) => {
                 setMessages((prev) => [...prev, { role: 'agent', content: `Error: ${error.message}` }]);
                 setStreamingContent('');
+                streamingContentRef.current = '';
                 setStreamingTools([]);
+                streamingToolsRef.current = [];
                 setStreamingModel('');
                 setIsStreaming(false);
                 isStreamingRef.current = false;

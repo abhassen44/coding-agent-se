@@ -61,7 +61,10 @@ async def change_user_role(
     if user_id == admin.id:
         raise HTTPException(status_code=400, detail="Cannot change your own role")
     service = AdminService(db)
-    user = await service.change_role(user_id=user_id, role=request.role, admin_id=admin.id)
+    try:
+        user = await service.change_role(user_id=user_id, role=request.role, admin_id=admin.id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     return UserListItem.model_validate(user)
 
 
@@ -75,7 +78,10 @@ async def delete_user(
     if user_id == admin.id:
         raise HTTPException(status_code=400, detail="Cannot delete yourself")
     service = AdminService(db)
-    return await service.delete_user_cascade(user_id=user_id, admin_id=admin.id)
+    try:
+        return await service.delete_user_cascade(user_id=user_id, admin_id=admin.id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 # ── Stats ──────────────────────────────────────────────────────────────────

@@ -31,6 +31,28 @@ TEXT_TYPES = {"text/plain", "text/markdown", "text/csv", "text", "markdown", "tx
               "html", "css", "json", "yaml", "sql", "bash", "powershell"}
 
 MAX_EXTRACT_SIZE = 20 * 1024 * 1024  # 20MB
+MAX_UPLOAD_SIZE = 10 * 1024 * 1024   # 10MB
+UPLOAD_CHUNK_SIZE = 1024 * 1024      # 1MB
+
+
+async def _read_upload_with_limit(
+    file: UploadFile, max_bytes: int, error_detail: str
+) -> bytes:
+    """Stream UploadFile in chunks and abort early with 413 if limit is exceeded."""
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = await file.read(UPLOAD_CHUNK_SIZE)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > max_bytes:
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail=error_detail,
+            )
+        chunks.append(chunk)
+    return b"".join(chunks)
 
 
 
@@ -44,13 +66,12 @@ async def extract_text(
     Supports: PDF, Word (.docx/.doc), images (Gemini Vision), and plain text/code.
     Does NOT save to DB — purely for the current chat session.
     """
-    content = await file.read()
+    content = await _read_upload_with_limit(
+        file, MAX_EXTRACT_SIZE, "File too large (max 20MB for extraction)"
+    )
     filename = file.filename or "unnamed"
     mime = (file.content_type or "").lower()
     ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
-
-    if len(content) > MAX_EXTRACT_SIZE:
-        raise HTTPException(status_code=413, detail="File too large (max 20MB for extraction)")
 
     extracted = ""
     file_type = "unknown"
@@ -204,16 +225,12 @@ async def upload_file(
     repository_id: Optional[int] = None
 ):
     """Upload a file and optionally associate with a repository."""
-    # Read file content
-    content = await file.read()
-    
-    # Check file size (max 10MB)
-    max_size = 10 * 1024 * 1024
-    if len(content) > max_size:
-        raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            detail=f"File too large. Maximum size is {max_size // (1024*1024)}MB"
-        )
+    # Stream-check file size (max 10MB)
+    content = await _read_upload_with_limit(
+        file,
+        MAX_UPLOAD_SIZE,
+        f"File too large. Maximum size is {MAX_UPLOAD_SIZE // (1024 * 1024)}MB",
+    )
     
     file_service = FileService(db)
     

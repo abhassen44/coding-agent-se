@@ -29,8 +29,6 @@ interface AttachedFile {
     error?: string;
 }
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
-
 const INITIAL_MESSAGES: Message[] = [
     {
         id: "welcome",
@@ -116,10 +114,10 @@ export default function ChatInterface() {
                         content: m.content,
                         timestamp: new Date(m.created_at),
                     }));
-                if (loaded.length > 0) {
-                    setMessages(loaded);
-                    setConversationId(convId);
-                }
+                setMessages(loaded.length > 0 ? loaded : INITIAL_MESSAGES);
+                setConversationId(convId);
+                setAttachedFiles([]);
+                setStreamingContent("");
             } catch (err) {
                 console.warn("Failed to load conversation history:", err);
             }
@@ -133,18 +131,19 @@ export default function ChatInterface() {
             const token = getToken();
             if (!token) return;
             try {
-                const response = await fetch(`${API_BASE}/repo`, {
-                    headers: { Authorization: `Bearer ${token}` },
-                });
-                if (response.ok) {
-                    const data = await response.json();
-                    setRepositories(data.repositories || []);
-                }
+                const data = await apiClient.listRepositories();
+                setRepositories(
+                    (data.repositories || []).map((repo) => ({
+                        id: repo.id,
+                        name: repo.name,
+                        file_count: 0,
+                    }))
+                );
             } catch (err) {
                 console.error("Failed to fetch repositories:", err);
             }
         };
-        fetchRepos();
+        void fetchRepos();
     }, []);
 
     const scrollToBottom = () => {
@@ -180,6 +179,15 @@ export default function ChatInterface() {
                     const aiMessage: Message = { id: (Date.now() + 1).toString(), role: "assistant", content: response.message, timestamp: new Date() };
                     setMessages(prev => [...prev, aiMessage]);
                     setSessionId(response.session_id);
+                    if (response.conversation_id) {
+                        setConversationId(response.conversation_id);
+                    }
+                    const chatKey = String(response.conversation_id || response.session_id || "");
+                    if (chatKey) {
+                        const title = q.slice(0, 40) + (q.length > 40 ? "..." : "");
+                        saveRecentChat(chatKey, title);
+                        window.dispatchEvent(new CustomEvent("conversation-updated"));
+                    }
                 })
                 .catch(err => {
                     const errMsg: Message = { id: (Date.now() + 1).toString(), role: "assistant", content: `⚠️ Error: ${err?.message || "Unknown error"}`, timestamp: new Date() };
@@ -258,32 +266,63 @@ export default function ChatInterface() {
                 content: msg.content,
             }));
 
+        const buildFileContext = () => {
+            const readyFiles = attachedFiles.filter(f => f.status === "ready");
+            if (readyFiles.length === 0) return { readyFiles, fileContext: undefined as string | undefined };
+            const fileContext = readyFiles.map(f => {
+                const typeLabel =
+                    f.fileType === "pdf" ? "📄 PDF" :
+                        f.fileType === "word" ? "📝 Word Doc" :
+                            f.fileType === "image" ? "🖼️ Image" : "📄 File";
+                return `=== Attached ${typeLabel}: ${f.name} ===\n${f.text}\n=== End of ${f.name} ===`;
+            }).join("\n\n");
+            return { readyFiles, fileContext };
+        };
+
         try {
             if (useStreaming) {
                 let fullContent = "";
                 let streamMeta: ChatStreamMeta | null = null;
                 const activeConversationId = conversationId;
+                const { readyFiles, fileContext } = buildFileContext();
                 await apiClient.streamMessage(
-                    { message: currentInput, conversation_id: conversationId || undefined, session_id: sessionId || undefined, history, repository_id: selectedRepoId || undefined, provider },
+                    {
+                        message: currentInput,
+                        conversation_id: conversationId || undefined,
+                        session_id: sessionId || undefined,
+                        history,
+                        repository_id: selectedRepoId || undefined,
+                        provider,
+                        context: fileContext,
+                    },
                     (chunk) => { fullContent += chunk; setStreamingContent(fullContent); },
                     () => {
                         if (fullContent) {
                             const aiMessage: Message = { id: (Date.now() + 1).toString(), role: "assistant", content: fullContent, timestamp: new Date() };
                             setMessages((prev) => [...prev, aiMessage]);
                         }
+                        if (readyFiles.length > 0) {
+                            setAttachedFiles((prev) => prev.filter((file) => file.status !== "ready"));
+                        }
                         setStreamingContent("");
                         setIsLoading(false);
                         isLoadingRef.current = false;
-                        if (!activeConversationId && streamMeta?.sessionId) {
+                        const recentKey = streamMeta?.conversationId
+                            ? String(streamMeta.conversationId)
+                            : streamMeta?.sessionId;
+                        if (!activeConversationId && recentKey) {
                             const title = currentInput.slice(0, 40) + (currentInput.length > 40 ? "..." : "");
-                            saveRecentChat(streamMeta.sessionId, title);
+                            saveRecentChat(recentKey, title);
                             window.dispatchEvent(new CustomEvent("conversation-updated"));
                         }
                     },
                     (error) => {
                         console.error("Streaming error:", error);
                         if (!fullContent) {
-                            void handleNonStreamingResponse(currentInput, history);
+                            void handleNonStreamingResponse(currentInput, history, {
+                                conversationId: streamMeta?.conversationId || activeConversationId || undefined,
+                                sessionId: streamMeta?.sessionId || sessionId || undefined,
+                            });
                         } else {
                             setStreamingContent("");
                             setIsLoading(false);
@@ -312,7 +351,11 @@ export default function ChatInterface() {
         }
     };
 
-    const handleNonStreamingResponse = async (message: string, history: ApiChatMessage[]) => {
+    const handleNonStreamingResponse = async (
+        message: string,
+        history: ApiChatMessage[],
+        metaOverride?: { conversationId?: number; sessionId?: string }
+    ) => {
         try {
             // Build inline context from attached files
             const readyFiles = attachedFiles.filter(f => f.status === "ready");
@@ -327,10 +370,13 @@ export default function ChatInterface() {
                 }).join("\n\n");
             }
 
+            const effectiveConvId = metaOverride?.conversationId ?? conversationId ?? undefined;
+            const effectiveSessionId = metaOverride?.sessionId ?? sessionId ?? undefined;
+
             const response = await apiClient.sendMessage({
                 message,
-                conversation_id: conversationId || undefined,
-                session_id: sessionId || undefined,
+                conversation_id: effectiveConvId,
+                session_id: effectiveSessionId,
                 history,
                 repository_id: selectedRepoId || undefined,
                 provider,
@@ -342,12 +388,13 @@ export default function ChatInterface() {
             }
             // Clear ready files after successful send
             if (readyFiles.length > 0) {
-                setAttachedFiles([]);
+                setAttachedFiles((prev) => prev.filter((file) => file.status !== "ready"));
             }
             // Save to recent chats on the very first exchange
-            if (!sessionId && response.session_id) {
+            const recentKey = response.conversation_id ? String(response.conversation_id) : response.session_id;
+            if (!effectiveConvId && recentKey) {
                 const title = message.slice(0, 40) + (message.length > 40 ? "..." : "");
-                saveRecentChat(response.session_id, title);
+                saveRecentChat(recentKey, title);
                 // Notify sidebar to refresh its list
                 window.dispatchEvent(new CustomEvent("conversation-updated"));
             }

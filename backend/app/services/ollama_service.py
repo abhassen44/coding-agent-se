@@ -1,6 +1,7 @@
 """Service for interacting with Ollama models (both local and cloud variants)."""
 import httpx
 import logging
+import time
 from typing import AsyncGenerator, Optional
 
 from app.core.config import get_settings
@@ -45,13 +46,17 @@ IMPORTANT: Do NOT wrap your response in <think> tags or show internal reasoning.
         self.base_url = OLLAMA_BASE_URL
         self.provider_key = provider_key
         self.model = MODEL_MAPPING.get(provider_key, "qwen3.5:9b")
-        self._available = None
+        self._available: Optional[bool] = None
+        self._available_checked_at: float = 0.0
         logger.info(f"OllamaService initialized (provider: {provider_key}, model: {self.model})")
 
     async def _check_available(self) -> bool:
-        """Check if Ollama is running and model is available."""
-        if self._available is not None:
-            return self._available
+        """Check if Ollama is running and model is available, retrying after short TTL."""
+        now = time.monotonic()
+        if self._available is True and (now - self._available_checked_at) < 30.0:
+            return True
+        if self._available is False and (now - self._available_checked_at) < 5.0:
+            return False
         try:
             async with httpx.AsyncClient(timeout=5.0) as client:
                 resp = await client.get(f"{self.base_url}/api/tags")
@@ -59,10 +64,12 @@ IMPORTANT: Do NOT wrap your response in <think> tags or show internal reasoning.
                     models = [m["name"] for m in resp.json().get("models", [])]
                     # We match partially because Ollama might have tags like model:latest
                     self._available = any(self.model in m or m.startswith(self.model) for m in models)
+                    self._available_checked_at = time.monotonic()
                     return self._available
         except Exception as e:
             logger.warning(f"Ollama connection check failed: {e}")
         self._available = False
+        self._available_checked_at = time.monotonic()
         return False
 
     def _build_messages(
@@ -131,6 +138,8 @@ IMPORTANT: Do NOT wrap your response in <think> tags or show internal reasoning.
                 data = resp.json()
                 return data.get("message", {}).get("content", "No response received.")
         except httpx.ConnectError:
+            self._available = None
+            self._available_checked_at = 0.0
             return f"⚠️ **Cannot connect to Ollama** at {self.base_url}\n\nMake sure Ollama is running: `ollama serve`"
         except httpx.TimeoutException:
             return f"⚠️ **Request timed out** — {self.model} is taking too long to respond. The model may still be loading."
@@ -180,6 +189,8 @@ IMPORTANT: Do NOT wrap your response in <think> tags or show internal reasoning.
                             except json.JSONDecodeError:
                                 continue
         except httpx.ConnectError:
+            self._available = None
+            self._available_checked_at = 0.0
             yield f"⚠️ **Cannot connect to Ollama** at {self.base_url}\n\nMake sure Ollama is running: `ollama serve`"
         except httpx.TimeoutException:
             yield "⚠️ **Request timed out** — Ollama is taking too long to respond."

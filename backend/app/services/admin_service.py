@@ -1,10 +1,12 @@
 """AdminService — business logic for the admin panel."""
+import asyncio
 import logging
+from contextlib import suppress
+from pathlib import Path
 from typing import Optional
 
-import asyncio
 import docker
-from sqlalchemy import select, func, update
+from sqlalchemy import select, func, update, delete as sql_delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.user import User, UserRole
@@ -56,11 +58,39 @@ class AdminService:
         )
 
     async def ban_user(self, user_id: int, ban: bool, admin_id: int) -> User:
-        """Toggle is_active flag on a user."""
+        """Toggle is_active flag on a user, revoke active tokens, and stop active workspaces when banning."""
         user = await self._get_user_or_404(user_id)
         user.is_active = not ban
+        user.token_version = (user.token_version or 1) + 1
+        user.refresh_version = (user.refresh_version or 1) + 1
         await self.db.commit()
         await self.db.refresh(user)
+
+        if ban:
+            from app.models.workspace import Workspace
+            from app.services.workspace_service import WorkspaceService
+
+            ws_rows = (
+                await self.db.execute(
+                    select(Workspace).where(
+                        Workspace.user_id == user_id,
+                        Workspace.status.in_(("creating", "starting", "running")),
+                    )
+                )
+            ).scalars().all()
+            if ws_rows:
+                ws_service = WorkspaceService(self.db)
+                for ws in ws_rows:
+                    try:
+                        await ws_service.stop_workspace(ws.id, user_id)
+                    except Exception as exc:
+                        logger.warning(
+                            "Failed to stop workspace %s while banning user %s: %s",
+                            ws.id,
+                            user_id,
+                            exc,
+                        )
+
         await LogService(self.db).log(
             action=USER_BANNED,
             user_id=admin_id,
@@ -69,12 +99,14 @@ class AdminService:
         return user
 
     async def change_role(self, user_id: int, role: str, admin_id: int) -> User:
-        """Promote or demote a user's role."""
+        """Promote or demote a user's role and invalidate existing tokens."""
         if role not in (UserRole.USER.value, UserRole.ADMIN.value):
             raise ValueError(f"Invalid role: {role}")
         user = await self._get_user_or_404(user_id)
         old_role = user.role
         user.role = role
+        user.token_version = (user.token_version or 1) + 1
+        user.refresh_version = (user.refresh_version or 1) + 1
         await self.db.commit()
         await self.db.refresh(user)
         await LogService(self.db).log(
@@ -89,6 +121,7 @@ class AdminService:
         user = await self._get_user_or_404(user_id)
         if user_id == admin_id:
             raise ValueError("Admins cannot delete their own account")
+        target_email = user.email
 
         await self._inline_delete_user(user_id)
         logger.info(f"Admin {admin_id} deleted user {user_id}")
@@ -96,97 +129,161 @@ class AdminService:
         await LogService(self.db).log(
             action=USER_DELETED,
             user_id=admin_id,
-            metadata={"target_user_id": user_id, "email": user.email},
+            metadata={"target_user_id": user_id, "email": target_email},
         )
         return {"message": f"User {user_id} deleted", "user_id": user_id}
 
     async def _inline_delete_user(self, user_id: int):
-        """Delete workspaces, containers, files, vectors, memory, and executions."""
-        from pathlib import Path
-        from sqlalchemy import delete as sql_delete
+        """Delete DB rows atomically first, then tear down containers, vectors, Redis memory, and disk files."""
         from app.models.file import Repository, FileChunk, File
         from app.models.workspace import Workspace
         from app.models.conversation import Conversation, ChatMessageRecord
         from app.models.execution import Execution
         from app.services.rag_service import RAGService
+        from app.services.redis_memory import get_redis_memory
         from app.services.workspace_service import WorkspaceService
 
-        rag = RAGService(self.db)
-        workspace_service = WorkspaceService(self.db)
-
-        # Stop/remove containers and volumes (also deletes DB rows).
-        ws_result = await self.db.execute(
-            select(Workspace).where(Workspace.user_id == user_id)
+        # Gather side-effect identifiers before removing DB records.
+        ws_targets = list(
+            (
+                await self.db.execute(
+                    select(Workspace.id, Workspace.container_id, Workspace.volume_name).where(
+                        Workspace.user_id == user_id
+                    )
+                )
+            ).all()
         )
-        for ws in ws_result.scalars().all():
-            try:
-                await workspace_service.destroy_workspace(ws.id, user_id)
-            except Exception as exc:
-                logger.warning("Failed to destroy workspace %s: %s", ws.id, exc)
-
-        # Remove Qdrant points for repositories and files.
-        repo_result = await self.db.execute(
-            select(Repository).where(Repository.owner_id == user_id)
+        conv_ids_list = list(
+            (
+                await self.db.execute(
+                    select(Conversation.id).where(Conversation.user_id == user_id)
+                )
+            ).scalars().all()
         )
-        repo_ids = [repo.id for repo in repo_result.scalars().all()]
-        for repo_id in repo_ids:
-            await rag.delete_repository_vectors(repo_id)
-
-        file_result = await self.db.execute(
-            select(File).where(File.owner_id == user_id)
+        repo_ids = list(
+            (
+                await self.db.execute(
+                    select(Repository.id).where(Repository.owner_id == user_id)
+                )
+            ).scalars().all()
         )
-        files = list(file_result.scalars().all())
-        for file in files:
-            await rag.delete_file_vectors(file.id)
-            Path(file.storage_path).unlink(missing_ok=True)
-        await rag.delete_owner_vectors(user_id)
-
-        # Delete database rows in FK-safe order.
-        conv_ids = select(Conversation.id).where(Conversation.user_id == user_id)
-        await self.db.execute(
-            sql_delete(ChatMessageRecord).where(
-                ChatMessageRecord.conversation_id.in_(conv_ids)
+        owned_file_rows = list(
+            (
+                await self.db.execute(
+                    select(File.id, File.storage_path).where(File.owner_id == user_id)
+                )
+            ).all()
+        )
+        repo_file_rows = (
+            list(
+                (
+                    await self.db.execute(
+                        select(File.id, File.storage_path).where(
+                            File.repository_id.in_(repo_ids)
+                        )
+                    )
+                ).all()
             )
+            if repo_ids
+            else []
         )
-        await self.db.execute(
-            sql_delete(Conversation).where(Conversation.user_id == user_id)
-        )
-        await self.db.execute(
-            sql_delete(Execution).where(Execution.user_id == user_id)
-        )
+        all_files_map = {fid: spath for fid, spath in (*owned_file_rows, *repo_file_rows)}
+        file_ids = list(all_files_map.keys())
+        candidate_paths = {p for p in all_files_map.values() if p}
 
-        repo_ids_subq = select(Repository.id).where(Repository.owner_id == user_id)
-        await self.db.execute(
-            sql_delete(FileChunk).where(
-                FileChunk.file_id.in_(
-                    select(File.id).where(File.repository_id.in_(repo_ids_subq))
+        try:
+            # 1. Delete chat messages & conversations BEFORE workspaces/users (FK-safe).
+            conv_ids = select(Conversation.id).where(Conversation.user_id == user_id)
+            await self.db.execute(
+                sql_delete(ChatMessageRecord).where(
+                    ChatMessageRecord.conversation_id.in_(conv_ids)
                 )
             )
-        )
-        await self.db.execute(
-            sql_delete(File).where(File.repository_id.in_(repo_ids_subq))
-        )
-        await self.db.execute(
-            sql_delete(FileChunk).where(
-                FileChunk.file_id.in_(select(File.id).where(File.owner_id == user_id))
+            await self.db.execute(
+                sql_delete(Conversation).where(Conversation.user_id == user_id)
             )
-        )
-        await self.db.execute(
-            sql_delete(File).where(File.owner_id == user_id)
-        )
-        await self.db.execute(
-            sql_delete(Repository).where(Repository.owner_id == user_id)
-        )
-        await self.db.execute(
-            sql_delete(Workspace).where(Workspace.user_id == user_id)
-        )
-        await self.db.execute(
-            sql_delete(ActivityLog).where(ActivityLog.user_id == user_id)
-        )
-        await self.db.execute(
-            sql_delete(User).where(User.id == user_id)
-        )
-        await self.db.commit()
+            await self.db.execute(
+                sql_delete(Execution).where(Execution.user_id == user_id)
+            )
+
+            # 2. Delete repository/file chunks, files, and repositories.
+            if repo_ids:
+                repo_file_ids_subq = select(File.id).where(
+                    File.repository_id.in_(repo_ids)
+                )
+                await self.db.execute(
+                    sql_delete(FileChunk).where(FileChunk.file_id.in_(repo_file_ids_subq))
+                )
+                await self.db.execute(
+                    sql_delete(File).where(File.repository_id.in_(repo_ids))
+                )
+            owned_file_ids_subq = select(File.id).where(File.owner_id == user_id)
+            await self.db.execute(
+                sql_delete(FileChunk).where(FileChunk.file_id.in_(owned_file_ids_subq))
+            )
+            await self.db.execute(
+                sql_delete(File).where(File.owner_id == user_id)
+            )
+            await self.db.execute(
+                sql_delete(Repository).where(Repository.owner_id == user_id)
+            )
+
+            # 3. Delete workspaces, activity logs, and user row inside the same commit.
+            await self.db.execute(
+                sql_delete(Workspace).where(Workspace.user_id == user_id)
+            )
+            await self.db.execute(
+                sql_delete(ActivityLog).where(ActivityLog.user_id == user_id)
+            )
+            await self.db.execute(
+                sql_delete(User).where(User.id == user_id)
+            )
+            await self.db.commit()
+        except Exception:
+            await self.db.rollback()
+            raise
+
+        # Recompute shared storage paths still referenced by surviving rows before unlinking.
+        still_referenced: set[str] = set()
+        if candidate_paths:
+            ref_rows = (
+                await self.db.execute(
+                    select(File.storage_path).where(File.storage_path.in_(candidate_paths))
+                )
+            ).scalars().all()
+            still_referenced = {p for p in ref_rows if p}
+
+        # Best-effort external cleanup after DB state is committed.
+        ws_service = WorkspaceService(self.db)
+        for ws_id, container_id, volume_name in ws_targets:
+            with suppress(Exception):
+                ws_service.cancel_setup_task(ws_id)
+            try:
+                if ws_service.docker_client:
+                    await asyncio.to_thread(
+                        ws_service._destroy_resources, container_id, volume_name
+                    )
+            except Exception as exc:
+                logger.warning("Failed to destroy workspace %s resources: %s", ws_id, exc)
+
+        redis_mem = get_redis_memory()
+        for conv_id in conv_ids_list:
+            with suppress(Exception):
+                await redis_mem.clear(conv_id)
+
+        rag = RAGService(self.db)
+        for repo_id in repo_ids:
+            with suppress(Exception):
+                await rag.delete_repository_vectors(repo_id)
+        for file_id in file_ids:
+            with suppress(Exception):
+                await rag.delete_file_vectors(file_id)
+        with suppress(Exception):
+            await rag.delete_owner_vectors(user_id)
+
+        for storage_path in candidate_paths - still_referenced:
+            with suppress(Exception):
+                Path(storage_path).unlink(missing_ok=True)
 
     # ── Stats ──────────────────────────────────────────────────────────────
 

@@ -86,7 +86,7 @@ class ConversationService:
         query = (
             select(Conversation)
             .where(Conversation.user_id == user_id)
-            .order_by(desc(Conversation.updated_at))
+            .order_by(desc(Conversation.updated_at), desc(Conversation.id))
             .limit(limit)
         )
         if workspace_id is not None:
@@ -149,19 +149,19 @@ class ConversationService:
     async def get_history(
         self, conversation_id: int, limit: int = 50
     ) -> list[ChatMessageRecord]:
-        """Get the most recent N messages in chronological order."""
-        # Subquery to get the last N message IDs
+        """Get the most recent N messages in deterministic chronological order."""
+        # Subquery to get the last N message IDs using id as tie-breaker
         subq = (
             select(ChatMessageRecord.id)
             .where(ChatMessageRecord.conversation_id == conversation_id)
-            .order_by(desc(ChatMessageRecord.created_at))
+            .order_by(desc(ChatMessageRecord.created_at), desc(ChatMessageRecord.id))
             .limit(limit)
             .subquery()
         )
         result = await self.db.execute(
             select(ChatMessageRecord)
             .where(ChatMessageRecord.id.in_(select(subq)))
-            .order_by(ChatMessageRecord.created_at)
+            .order_by(ChatMessageRecord.created_at, ChatMessageRecord.id)
         )
         return list(result.scalars().all())
 

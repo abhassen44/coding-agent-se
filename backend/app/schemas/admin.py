@@ -1,6 +1,6 @@
 """Pydantic schemas for the Admin Panel API."""
 from datetime import datetime
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 from pydantic import BaseModel
 
 
@@ -29,7 +29,7 @@ class BanRequest(BaseModel):
 
 
 class RoleRequest(BaseModel):
-    role: str  # "user" or "admin"
+    role: Literal["user", "admin"]
 
 
 # ── Stats ──────────────────────────────────────────────────────────────────

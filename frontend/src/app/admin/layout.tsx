@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { BarChart3, ChevronLeft, ClipboardList, Shield, Users } from "lucide-react";
-import { getJwtPayload, useAuthToken } from "@/lib/auth";
+import { getJwtPayload, isTokenExpired, useAuthToken } from "@/lib/auth";
+import { apiClient } from "@/lib/api";
 
 const NAV_ITEMS = [
     { href: "/admin/users", label: "Users", icon: Users },
@@ -12,16 +13,54 @@ const NAV_ITEMS = [
     { href: "/admin/logs", label: "Logs", icon: ClipboardList },
 ];
 
+type AccessState = "loading" | "authorized" | "unauthorized" | "forbidden";
+
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
     const router = useRouter();
     const pathname = usePathname();
     const token = useAuthToken();
+    const [verification, setVerification] = useState<{ token: string; state: AccessState } | null>(null);
 
-    const accessState = useMemo(() => {
+    const preliminaryState = useMemo<AccessState | "verify">(() => {
         if (!token) return "unauthorized";
         const payload = getJwtPayload(token);
-        return payload?.role === "admin" ? "authorized" : "forbidden";
+        if (!payload) return "unauthorized";
+        if (!isTokenExpired(token) && payload.role !== "admin") return "forbidden";
+        return "verify";
     }, [token]);
+
+    const accessState: AccessState = useMemo(() => {
+        if (preliminaryState !== "verify") return preliminaryState;
+        if (verification && verification.token === token) return verification.state;
+        return "loading";
+    }, [preliminaryState, token, verification]);
+
+    useEffect(() => {
+        if (preliminaryState !== "verify" || !token) return;
+
+        let cancelled = false;
+        apiClient
+            .getMe()
+            .then((me) => {
+                if (cancelled) return;
+                if (!me.is_active) {
+                    setVerification({ token, state: "unauthorized" });
+                } else if (me.role !== "admin") {
+                    setVerification({ token, state: "forbidden" });
+                } else {
+                    setVerification({ token, state: "authorized" });
+                }
+            })
+            .catch(() => {
+                if (!cancelled) {
+                    setVerification({ token, state: "unauthorized" });
+                }
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [preliminaryState, token]);
 
     useEffect(() => {
         if (accessState === "unauthorized") {

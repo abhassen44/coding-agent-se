@@ -3,6 +3,7 @@ import base64
 import logging
 from typing import Optional, List
 from dataclasses import dataclass
+from urllib.parse import urlparse
 
 import httpx
 
@@ -72,15 +73,25 @@ class GitHubService:
           - https://github.com/owner/repo
           - https://github.com/owner/repo.git
           - https://github.com/owner/repo/tree/branch
+          - http://github.com/owner/repo
         """
-        url = url.rstrip('/')
-        if url.endswith('.git'):
-            url = url[:-4]
+        cleaned = (url or "").strip()
+        parsed = urlparse(cleaned)
+        if parsed.scheme not in ("http", "https") or parsed.netloc.lower() not in (
+            "github.com",
+            "www.github.com",
+        ):
+            raise ValueError(f"Invalid GitHub URL: {url}")
 
-        parts = url.replace("https://github.com/", "").split("/")
+        parts = [p for p in parsed.path.strip("/").split("/") if p]
         if len(parts) < 2:
             raise ValueError(f"Invalid GitHub URL: {url}")
-        return parts[0], parts[1]
+
+        owner = parts[0]
+        repo = parts[1].removesuffix(".git")
+        if not owner or not repo or owner in (".", "..") or repo in (".", ".."):
+            raise ValueError(f"Invalid GitHub URL: {url}")
+        return owner, repo
 
     async def get_repo_info(self, owner: str, repo: str) -> GitHubRepoInfo:
         """Fetch repository metadata."""

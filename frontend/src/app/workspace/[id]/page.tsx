@@ -179,9 +179,9 @@ export default function WorkspacePage() {
     const statusRef = React.useRef(status);
     statusRef.current = status;
 
-    const fetchFiles = useCallback(async (path: string = '.') => {
-        // Use ref instead of state to avoid dependency changes
-        if (statusRef.current !== 'running') return [];
+    const fetchFiles = useCallback(async (path: string = '.', options?: { force?: boolean }) => {
+        // Use ref instead of state to avoid dependency changes, unless explicitly forced during state transition
+        if (!options?.force && statusRef.current !== 'running') return [];
         setIsLoadingFiles(true);
         try {
             const data = await apiClient.listWorkspaceFiles(id, path);
@@ -274,8 +274,9 @@ export default function WorkspacePage() {
             if (action === 'start') {
                 const ws = await apiClient.startWorkspace(id);
                 setWorkspace(ws);
+                statusRef.current = 'running';
                 setStatus('running');
-                fetchFiles('.');
+                await fetchFiles('.', { force: true });
             } else if (action === 'stop') {
                 const ws = await apiClient.stopWorkspace(id);
                 setWorkspace(ws);
@@ -450,12 +451,15 @@ export default function WorkspacePage() {
             try {
                 const data = await apiClient.readWorkspaceFile(id, path);
                 setOpenFiles(prev => {
-                    if (!prev[path]) return prev;
+                    const existing = prev[path];
+                    if (!existing) return prev;
+                    const isDirty = existing.content !== existing.originalContent;
                     return {
                         ...prev,
                         [path]: {
-                            ...prev[path],
-                            content: data.content,
+                            ...existing,
+                            // Never clobber unsaved local edits if the disk/agent copy changed concurrently
+                            content: isDirty ? existing.content : data.content,
                             originalContent: data.content,
                             language: data.language
                         }
@@ -463,7 +467,9 @@ export default function WorkspacePage() {
                 });
             } catch (error) {
                 console.error(`Failed to refresh file ${path}:`, error);
-                if (openFilesRef.current[path]) {
+                const existing = openFilesRef.current[path];
+                const isDirty = existing && existing.content !== existing.originalContent;
+                if (existing && !isDirty) {
                     closeFileSilently(path);
                 }
             }
@@ -667,7 +673,6 @@ export default function WorkspacePage() {
                                         </div>
                                     ) : null}
                                     <FileExplorer 
-                                        key={explorerRefreshKey}
                                         entries={fileTree}
                                         onFileSelect={handleFileSelect}
                                         selectedPath={activePath || undefined}
@@ -675,6 +680,7 @@ export default function WorkspacePage() {
                                         onCreateFile={handleCreateFile}
                                         onDelete={handleDeleteFile}
                                         onFetchChildren={fetchChildren}
+                                        refreshTrigger={explorerRefreshKey}
                                     />
                                 </div>
                             </div>

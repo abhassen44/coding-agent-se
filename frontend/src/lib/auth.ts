@@ -48,7 +48,16 @@ export function clearStoredAuth() {
     if (typeof window === "undefined") return;
     window.localStorage.removeItem("auth_token");
     window.localStorage.removeItem("refresh_token");
+    window.localStorage.removeItem("recent_chats");
+    window.localStorage.removeItem("recent_searches");
     emitAuthChange();
+}
+
+export function isTokenExpired(token: string, skewSeconds = 10): boolean {
+    const payload = getJwtPayload(token);
+    if (!payload) return true;
+    if (typeof payload.exp !== "number") return false;
+    return payload.exp * 1000 <= Date.now() + skewSeconds * 1000;
 }
 
 export function useAuthToken() {

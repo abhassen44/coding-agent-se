@@ -80,7 +80,7 @@ export function LivePreview({ workspace, isVisible, allowDirect }: LivePreviewPr
 
     const loadPreview = useCallback(async (targetPath?: string, cacheBust = false) => {
         const path = targetPath ?? pathRef.current;
-        if (!workspace?.id || !effectivePort) {
+        if (!workspace?.id || workspace.status !== 'running' || !effectivePort) {
             setIframeUrl('');
             setPreviewSession(null);
             return;
@@ -106,21 +106,27 @@ export function LivePreview({ workspace, isVisible, allowDirect }: LivePreviewPr
         } finally {
             setIsLoading(false);
         }
-    }, [workspace?.id, effectivePort, getProxyUrl]);
+    }, [workspace?.id, workspace?.status, effectivePort, getProxyUrl]);
 
-    // Load (or reload) when the pane opens, the workspace changes, or the port changes.
+    // Load (or reload) when the pane opens, the workspace runs, or the port changes.
     useEffect(() => {
-        if (!isVisible || mode === 'direct') return;
+        if (!isVisible || mode === 'direct' || workspace?.status !== 'running') {
+            if (workspace?.status !== 'running') {
+                setPreviewSession(null);
+                setIframeUrl('');
+            }
+            return;
+        }
         void loadPreview();
-    }, [isVisible, loadPreview, mode]);
+    }, [isVisible, loadPreview, mode, workspace?.status]);
 
-    // Refresh the short-lived token before it expires.
+    // Refresh the short-lived token before it expires while running.
     useEffect(() => {
-        if (!isVisible || mode === 'direct' || !previewSession) return;
+        if (!isVisible || mode === 'direct' || workspace?.status !== 'running' || !previewSession) return;
         const refreshIn = Math.max(5_000, previewSession.expiresAt - Date.now() - 60_000);
         const timer = window.setTimeout(() => void loadPreview(), refreshIn);
         return () => window.clearTimeout(timer);
-    }, [isVisible, mode, previewSession, loadPreview]);
+    }, [isVisible, mode, previewSession, loadPreview, workspace?.status]);
 
     const handleRefresh = () => {
         if (mode === 'direct') {
@@ -259,6 +265,7 @@ export function LivePreview({ workspace, isVisible, allowDirect }: LivePreviewPr
                             <iframe
                                 ref={iframeRef}
                                 src={displayUrl}
+                                sandbox={mode === 'proxy' ? 'allow-scripts allow-forms allow-popups allow-modals allow-downloads' : undefined}
                                 className="w-full h-full border-none"
                                 onLoad={() => setIsLoading(false)}
                                 onError={() => {

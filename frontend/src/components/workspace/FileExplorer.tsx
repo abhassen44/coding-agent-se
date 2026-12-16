@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { 
     ChevronRight, 
     ChevronDown, 
@@ -24,6 +24,7 @@ interface FileExplorerProps {
     currentPath: string;
     // New: fetch children for a directory path
     onFetchChildren?: (path: string) => Promise<FileNode[]>;
+    refreshTrigger?: number;
 }
 
 const HIDDEN_NAMES = new Set(['.git', '.DS_Store', '__pycache__', 'node_modules']);
@@ -55,13 +56,29 @@ const FileTreeItem: React.FC<{
     onCreateClick: (path: string, isDir: boolean) => void;
     onDeleteClick: (path: string) => void;
     onFetchChildren?: (path: string) => Promise<FileNode[]>;
-}> = ({ node, level, onSelect, selectedPath, onCreateClick, onDeleteClick, onFetchChildren }) => {
+    refreshTrigger?: number;
+}> = ({ node, level, onSelect, selectedPath, onCreateClick, onDeleteClick, onFetchChildren, refreshTrigger = 0 }) => {
     const isSelected = selectedPath === node.path;
     const [isHovered, setIsHovered] = useState(false);
     const [showMenu, setShowMenu] = useState(false);
     const [isExpanded, setIsExpanded] = useState(false);
     const [children, setChildren] = useState<FileNode[] | null>(null);
     const [isLoading, setIsLoading] = useState(false);
+
+    useEffect(() => {
+        if (!isExpanded || node.type !== 'dir' || !onFetchChildren || refreshTrigger === 0) return;
+        let cancelled = false;
+        onFetchChildren(node.path)
+            .then((kids) => {
+                if (!cancelled) setChildren(kids);
+            })
+            .catch((err) => {
+                console.error('Failed to refresh children:', err);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [refreshTrigger, isExpanded, node.path, node.type, onFetchChildren]);
 
     const handleClick = async () => {
         if (node.type === 'dir') {
@@ -183,6 +200,7 @@ const FileTreeItem: React.FC<{
                             onCreateClick={onCreateClick}
                             onDeleteClick={onDeleteClick}
                             onFetchChildren={onFetchChildren}
+                            refreshTrigger={refreshTrigger}
                         />
                     ))}
                 </div>
@@ -205,6 +223,7 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
     onDelete,
     currentPath,
     onFetchChildren,
+    refreshTrigger = 0,
 }) => {
     const handleCreateClick = (path: string, isDir: boolean) => {
         if (onCreateFile) onCreateFile(path, isDir);
@@ -258,6 +277,7 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
                             onCreateClick={handleCreateClick}
                             onDeleteClick={handleDeleteClick}
                             onFetchChildren={onFetchChildren}
+                            refreshTrigger={refreshTrigger}
                         />
                     ))
                 )}

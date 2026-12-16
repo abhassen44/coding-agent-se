@@ -1,4 +1,5 @@
 """RAG service for semantic search and context retrieval."""
+import asyncio
 import logging
 from typing import Optional, List
 from dataclasses import dataclass
@@ -39,6 +40,10 @@ class ChunkWithScore:
     file_name: str
 
 
+_SHARED_QDRANT_CLIENT: Optional["QdrantClient"] = None
+_SHARED_GENAI_CLIENT = None
+
+
 class RAGService:
     """Service for RAG-based semantic search and context retrieval."""
 
@@ -49,26 +54,33 @@ class RAGService:
         self._initialize_clients()
 
     def _initialize_clients(self):
-        """Initialize Qdrant and Gemini clients."""
-        # Initialize Qdrant
+        """Initialize or reuse shared Qdrant and Gemini clients without blocking per request."""
+        global _SHARED_QDRANT_CLIENT, _SHARED_GENAI_CLIENT
+
         if QDRANT_AVAILABLE:
             try:
-                self._qdrant_client = QdrantClient(
-                    host=settings.qdrant_host,
-                    port=settings.qdrant_port,
-                    check_compatibility=False
-                )
-                self._ensure_collection()
-                logger.info("Qdrant client initialized successfully")
+                if _SHARED_QDRANT_CLIENT is None:
+                    client = QdrantClient(
+                        host=settings.qdrant_host,
+                        port=settings.qdrant_port,
+                        check_compatibility=False,
+                    )
+                    self._qdrant_client = client
+                    self._ensure_collection()
+                    _SHARED_QDRANT_CLIENT = client
+                    logger.info("Qdrant client initialized successfully")
+                else:
+                    self._qdrant_client = _SHARED_QDRANT_CLIENT
             except Exception as e:
                 logger.warning(f"Qdrant initialization failed: {e}. Using fallback search.")
                 self._qdrant_client = None
-        
-        # Initialize Gemini for embeddings
+
         if GENAI_AVAILABLE and settings.gemini_api_key:
             try:
-                self._genai_client = genai.Client(api_key=settings.gemini_api_key)
-                logger.info("Gemini embedding client initialized")
+                if _SHARED_GENAI_CLIENT is None:
+                    _SHARED_GENAI_CLIENT = genai.Client(api_key=settings.gemini_api_key)
+                    logger.info("Gemini embedding client initialized")
+                self._genai_client = _SHARED_GENAI_CLIENT
             except Exception as e:
                 logger.warning(f"Gemini initialization failed: {e}")
 
@@ -91,13 +103,14 @@ class RAGService:
             logger.info(f"Created Qdrant collection: {settings.qdrant_collection}")
 
     async def generate_embedding(self, text: str) -> Optional[List[float]]:
-        """Generate embedding for text using Gemini."""
-        if not GENAI_AVAILABLE or not self._genai_client:
+        """Generate embedding for text using Gemini off the event loop."""
+        if not GENAI_AVAILABLE or not getattr(self, "_genai_client", None):
             logger.warning("Gemini not available for embeddings")
             return None
         
         try:
-            result = self._genai_client.models.embed_content(
+            result = await asyncio.to_thread(
+                self._genai_client.models.embed_content,
                 model="models/gemini-embedding-001",
                 contents=text,
                 config={"task_type": "RETRIEVAL_DOCUMENT"},
@@ -108,12 +121,13 @@ class RAGService:
             return None
 
     async def generate_query_embedding(self, query: str) -> Optional[List[float]]:
-        """Generate embedding for search query."""
-        if not GENAI_AVAILABLE or not self._genai_client:
+        """Generate embedding for search query off the event loop."""
+        if not GENAI_AVAILABLE or not getattr(self, "_genai_client", None):
             return None
         
         try:
-            result = self._genai_client.models.embed_content(
+            result = await asyncio.to_thread(
+                self._genai_client.models.embed_content,
                 model="models/gemini-embedding-001",
                 contents=query,
                 config={"task_type": "RETRIEVAL_QUERY"},
@@ -168,7 +182,8 @@ class RAGService:
             
             if embedding and self._qdrant_client:
                 point_id = f"chunk_{chunk.id}"
-                self._qdrant_client.upsert(
+                await asyncio.to_thread(
+                    self._qdrant_client.upsert,
                     collection_name=settings.qdrant_collection,
                     points=[
                         PointStruct(
@@ -185,7 +200,7 @@ class RAGService:
                                 "end_line": chunk_data['end_line']
                             }
                         )
-                    ]
+                    ],
                 )
                 chunk.embedding_id = point_id
             
@@ -207,7 +222,7 @@ class RAGService:
         await self._delete_vectors([("owner_id", owner_id)])
 
     async def _delete_vectors(self, conditions: list[tuple[str, int]]) -> None:
-        if not self._qdrant_client:
+        if not getattr(self, "_qdrant_client", None):
             return
         try:
             points_filter = Filter(
@@ -216,7 +231,8 @@ class RAGService:
                     for key, value in conditions
                 ]
             )
-            self._qdrant_client.delete(
+            await asyncio.to_thread(
+                self._qdrant_client.delete,
                 collection_name=settings.qdrant_collection,
                 points_selector=points_filter,
                 wait=True,
@@ -235,7 +251,7 @@ class RAGService:
         # Generate query embedding
         query_embedding = await self.generate_query_embedding(query)
         
-        if not query_embedding or not self._qdrant_client:
+        if not query_embedding or not getattr(self, "_qdrant_client", None):
             # Fallback to keyword search
             return await self._keyword_search(query, top_k, repository_id, owner_id)
         
@@ -257,13 +273,18 @@ class RAGService:
             )
         search_filter = Filter(must=conditions) if conditions else None
         
-        # Search Qdrant
-        search_result = self._qdrant_client.query_points(
-            collection_name=settings.qdrant_collection,
-            query=query_embedding,
-            limit=top_k,
-            query_filter=search_filter
-        )
+        # Search Qdrant off event loop, falling back to keyword search on transient errors
+        try:
+            search_result = await asyncio.to_thread(
+                self._qdrant_client.query_points,
+                collection_name=settings.qdrant_collection,
+                query=query_embedding,
+                limit=top_k,
+                query_filter=search_filter,
+            )
+        except Exception as exc:
+            logger.warning("Qdrant search failed, falling back to keyword search: %s", exc)
+            return await self._keyword_search(query, top_k, repository_id, owner_id)
         
         # Fetch chunks from database, enforcing ownership again
         chunks_with_scores = []

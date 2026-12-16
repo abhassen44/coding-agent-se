@@ -14,6 +14,8 @@ async def init_db():
     # Import models to register them with Base
     from app.models.user import User
     from app.models.file import Repository, File, FileChunk
+    from app.models.workspace import Workspace
+    from app.models.execution import Execution
     from app.models.activity_log import ActivityLog
     from app.models.conversation import Conversation, ChatMessageRecord
     

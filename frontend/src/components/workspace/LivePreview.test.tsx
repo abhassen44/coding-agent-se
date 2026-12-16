@@ -81,4 +81,23 @@ describe("LivePreview", () => {
             expect(iframe?.getAttribute("src")).toBe("http://127.0.0.1:12345/");
         });
     });
+
+    it("sandboxes proxy iframes without allow-same-origin and pauses tokens when stopped", async () => {
+        const tokenSpy = vi.spyOn(apiClient, "getWorkspacePreviewToken").mockResolvedValue({
+            token: "tok",
+            expires_in: 600,
+        });
+
+        const { rerender } = render(<LivePreview workspace={workspace} isVisible />);
+        await waitFor(() => {
+            const iframe = document.querySelector("iframe");
+            const sandbox = iframe?.getAttribute("sandbox") || "";
+            expect(sandbox).toContain("allow-scripts");
+            expect(sandbox).not.toContain("allow-same-origin");
+        });
+
+        tokenSpy.mockClear();
+        rerender(<LivePreview workspace={{ ...workspace, status: "stopped" }} isVisible />);
+        expect(tokenSpy).not.toHaveBeenCalled();
+    });
 });

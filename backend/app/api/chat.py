@@ -97,6 +97,11 @@ async def send_message(
         )
         if not conversation:
             raise HTTPException(status_code=404, detail="Conversation not found")
+        if conversation.workspace_id is not None:
+            raise HTTPException(
+                status_code=400,
+                detail="Cannot use a workspace agent conversation in general chat",
+            )
     if not conversation:
         title = request.message[:40] + ("..." if len(request.message) > 40 else "")
         conversation = await conv_service.create(
@@ -170,18 +175,25 @@ async def stream_message(
     await _assert_repository_owner(db, request.repository_id, current_user.id)
 
     conversation = None
+    created_new_conversation = False
     if request.conversation_id:
         conversation = await conv_service.get_for_user(
             request.conversation_id, current_user.id
         )
         if not conversation:
             raise HTTPException(status_code=404, detail="Conversation not found")
+        if conversation.workspace_id is not None:
+            raise HTTPException(
+                status_code=400,
+                detail="Cannot use a workspace agent conversation in general chat",
+            )
     if not conversation:
         title = request.message[:40] + ("..." if len(request.message) > 40 else "")
         conversation = await conv_service.create(
             user_id=current_user.id,
             title=title,
         )
+        created_new_conversation = True
 
     history_msgs = await ctx_mgr.get_context_messages(conversation.id)
     history = ctx_mgr.to_chat_history_dicts(history_msgs)
@@ -212,6 +224,8 @@ async def stream_message(
                 yield f"data: {chunk}\n\n"
             yield "data: [DONE]\n\n"
             completed = True
+        except Exception as exc:
+            yield f"data: [ERROR] {exc}\n\n"
         finally:
             if chunks and not saved:
                 saved = True
@@ -239,6 +253,19 @@ async def stream_message(
                     import logging
                     logging.getLogger(__name__).warning(
                         "Failed to persist streamed chat: %s", exc
+                    )
+            elif not chunks and created_new_conversation:
+                try:
+                    async with async_session_maker() as cleanup_db:
+                        await ConversationService(cleanup_db).delete_conversation(
+                            conversation.id, current_user.id
+                        )
+                except Exception as exc:
+                    import logging
+                    logging.getLogger(__name__).warning(
+                        "Failed to cleanup empty streamed conversation %s: %s",
+                        conversation.id,
+                        exc,
                     )
 
     return StreamingResponse(

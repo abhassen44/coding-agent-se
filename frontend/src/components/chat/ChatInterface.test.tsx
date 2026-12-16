@@ -126,4 +126,58 @@ describe("ChatInterface streaming", () => {
         expect(values).not.toContain("deepseek-cloud");
         expect(values).not.toContain("nemotron-cloud");
     });
+
+    it("attaches extracted file context on stream and preserves conversationId on fallback", async () => {
+        vi.spyOn(apiClient, "extractFileText").mockResolvedValue({
+            filename: "notes.txt",
+            file_type: "text",
+            text: "important spec",
+            char_count: 14,
+            truncated: false,
+        });
+        const streamSpy = vi
+            .spyOn(apiClient, "streamMessage")
+            .mockImplementation(async (_req, _onChunk, _onComplete, onError, onStart) => {
+                onStart?.({ conversationId: 88, sessionId: "sess-88" });
+                onError(new Error("dropped before first chunk"));
+                return { conversationId: 88, sessionId: "sess-88" };
+            });
+        const sendSpy = vi.spyOn(apiClient, "sendMessage").mockResolvedValue({
+            message: "recovered reply",
+            session_id: "sess-88",
+            conversation_id: 88,
+        });
+
+        const { container } = render(<ChatInterface />);
+        const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
+        const file = new File(["important spec"], "notes.txt", { type: "text/plain" });
+        fireEvent.change(fileInput, { target: { files: [file] } });
+
+        await waitFor(() => {
+            expect(screen.getByText("notes.txt")).toBeInTheDocument();
+        });
+
+        fireEvent.change(screen.getByPlaceholderText("Ask me anything about code..."), {
+            target: { value: "summarize" },
+        });
+        fireEvent.click(screen.getByRole("button", { name: /send message/i }));
+
+        await waitFor(() => {
+            expect(streamSpy).toHaveBeenCalledWith(
+                expect.objectContaining({ context: expect.stringContaining("important spec") }),
+                expect.any(Function),
+                expect.any(Function),
+                expect.any(Function),
+                expect.any(Function)
+            );
+            expect(sendSpy).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    conversation_id: 88,
+                    session_id: "sess-88",
+                    context: expect.stringContaining("important spec"),
+                })
+            );
+            expect(screen.getByText("recovered reply")).toBeInTheDocument();
+        });
+    });
 });

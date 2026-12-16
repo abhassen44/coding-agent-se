@@ -3,9 +3,8 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { clearStoredAuth, useAuthToken } from '@/lib/auth';
-
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
+import { useAuthToken } from '@/lib/auth';
+import { apiClient } from '@/lib/api';
 
 interface UserData {
     id: number;
@@ -23,8 +22,8 @@ export default function DashboardPage() {
     const token = useAuthToken();
     const router = useRouter();
 
-    const handleLogout = React.useCallback(() => {
-        clearStoredAuth();
+    const handleLogout = React.useCallback(async () => {
+        await apiClient.logout();
         router.push('/login');
     }, [router]);
 
@@ -37,20 +36,15 @@ export default function DashboardPage() {
 
         const fetchUserData = async () => {
             try {
-                const response = await fetch(`${API_BASE}/auth/me`, {
-                    headers: { 'Authorization': `Bearer ${token}` },
-                });
-
-                if (response.ok) {
-                    const data = await response.json();
-                    if (!cancelled) {
-                        setUser(data);
-                    }
-                } else if (response.status === 401) {
-                    handleLogout();
+                const data = await apiClient.getMe();
+                if (!cancelled) {
+                    setUser(data);
                 }
             } catch (error) {
                 console.error('Failed to fetch user data:', error);
+                if (!cancelled) {
+                    router.push('/login');
+                }
             } finally {
                 if (!cancelled) {
                     setIsLoading(false);
@@ -63,7 +57,7 @@ export default function DashboardPage() {
         return () => {
             cancelled = true;
         };
-    }, [handleLogout, router, token]);
+    }, [router, token]);
 
     const formatDate = (dateString: string) => {
         return new Date(dateString).toLocaleDateString('en-US', {

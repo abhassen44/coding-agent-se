@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { FolderGit2, Github, Upload as UploadIcon } from "lucide-react";
 import { getStoredAuthToken } from "@/lib/auth";
+import { apiClient } from "@/lib/api";
 
 interface UploadedFile {
     id: number;
@@ -38,6 +39,19 @@ export default function UploadPage() {
     const [importStatus, setImportStatus] = useState<string | null>(null);
     const [importProgress, setImportProgress] = useState<ImportProgress | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const pollIntervalRef = useRef<number | null>(null);
+    const isMountedRef = useRef(true);
+
+    useEffect(() => {
+        isMountedRef.current = true;
+        return () => {
+            isMountedRef.current = false;
+            if (pollIntervalRef.current !== null) {
+                window.clearInterval(pollIntervalRef.current);
+                pollIntervalRef.current = null;
+            }
+        };
+    }, []);
 
     const fetchRepositories = useCallback(async () => {
         const token = getStoredAuthToken();
@@ -192,18 +206,28 @@ export default function UploadPage() {
         const token = getStoredAuthToken();
         if (!token) return;
 
-        const interval = window.setInterval(async () => {
-            try {
-                const response = await fetch(`${API_BASE}/repo/import/progress/${repoId}`, {
-                    headers: { Authorization: `Bearer ${token}` },
-                });
+        if (pollIntervalRef.current !== null) {
+            window.clearInterval(pollIntervalRef.current);
+            pollIntervalRef.current = null;
+        }
 
+        const interval = window.setInterval(async () => {
+            if (!isMountedRef.current) {
+                window.clearInterval(interval);
+                return;
+            }
+            try {
+                const response = await apiClient.fetchWithAuth(`/repo/import/progress/${repoId}`);
+                if (!isMountedRef.current) return;
                 if (!response.ok) return;
                 const data = await response.json();
                 setImportProgress({ percent: data.percent || 0, message: data.message || "" });
 
                 if (data.status === "complete" || data.status === "error") {
                     window.clearInterval(interval);
+                    if (pollIntervalRef.current === interval) {
+                        pollIntervalRef.current = null;
+                    }
                     setIsImporting(false);
 
                     if (data.status === "complete") {
@@ -219,6 +243,7 @@ export default function UploadPage() {
                 console.error("Progress poll error", error);
             }
         }, 1000);
+        pollIntervalRef.current = interval;
     }, [fetchRepositories]);
 
     const handleGitHubImport = async () => {
@@ -230,13 +255,12 @@ export default function UploadPage() {
         setImportProgress({ percent: 0, message: "Starting..." });
 
         try {
-            const response = await fetch(`${API_BASE}/repo/import`, {
+            const response = await apiClient.fetchWithAuth("/repo/import", {
                 method: "POST",
                 headers: {
-                    Authorization: `Bearer ${token}`,
                     "Content-Type": "application/json",
                 },
-                body: JSON.stringify({ url: githubUrl.trim(), branch: "main" }),
+                body: JSON.stringify({ url: githubUrl.trim() }),
             });
 
             if (response.ok) {

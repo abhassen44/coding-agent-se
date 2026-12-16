@@ -21,6 +21,11 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
 }) => {
     const monaco = useMonaco();
     const editorRef = useRef<MonacoEditor.IStandaloneCodeEditor | null>(null);
+    const onSaveRef = useRef(onSave);
+
+    useEffect(() => {
+        onSaveRef.current = onSave;
+    }, [onSave]);
 
     useEffect(() => {
         if (!monaco) return;
@@ -63,7 +68,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
     const handleEditorDidMount: OnMount = (editor, monacoInstance) => {
         editorRef.current = editor;
         editor.addCommand(monacoInstance.KeyMod.CtrlCmd | monacoInstance.KeyCode.KeyS, () => {
-            onSave();
+            onSaveRef.current();
         });
     };
 

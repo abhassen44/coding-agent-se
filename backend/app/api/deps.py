@@ -34,14 +34,18 @@ async def get_current_user(
         )
     
     user_id = payload.get("sub")
-    if user_id is None:
+    try:
+        uid = int(user_id) if user_id is not None else None
+    except (TypeError, ValueError):
+        uid = None
+    if uid is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid token payload",
         )
     
     auth_service = AuthService(db)
-    user = await auth_service.get_user_by_id(int(user_id))
+    user = await auth_service.get_user_by_id(uid)
     
     if user is None:
         raise HTTPException(
@@ -53,6 +57,16 @@ async def get_current_user(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="User is inactive",
+        )
+
+    token_tv = payload.get("tv")
+    if (token_tv is not None and token_tv != user.token_version) or (
+        token_tv is None and user.token_version > 1
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token has been revoked",
+            headers={"WWW-Authenticate": "Bearer"},
         )
     
     return user

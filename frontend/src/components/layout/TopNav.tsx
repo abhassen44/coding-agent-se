@@ -19,7 +19,7 @@ import {
     Wrench,
     X,
 } from "lucide-react";
-import { clearStoredAuth, useIsLoggedIn } from "@/lib/auth";
+import { useIsLoggedIn } from "@/lib/auth";
 import { apiClient } from "@/lib/api";
 
 interface Suggestion {
@@ -128,12 +128,17 @@ export default function TopNav() {
         return () => document.removeEventListener("mousedown", handler);
     }, []);
 
+    const visibleRecentSearches = useMemo(
+        () => (isLoggedIn ? recentSearches : []),
+        [isLoggedIn, recentSearches]
+    );
+
     const suggestions = useMemo<Suggestion[]>(() => {
         const query = searchQuery.trim().toLowerCase();
 
         if (!query) {
             return [
-                ...recentSearches.slice(0, 4).map((value) => ({
+                ...visibleRecentSearches.slice(0, 4).map((value) => ({
                     type: "recent" as const,
                     label: value,
                     query: value,
@@ -166,7 +171,7 @@ export default function TopNav() {
                     href: "/repository",
                     icon: <FolderGit2 className="h-4 w-4" />,
                 })),
-            ...recentSearches
+            ...visibleRecentSearches
                 .filter((value) => value.toLowerCase().includes(query))
                 .map((value) => ({
                     type: "recent" as const,
@@ -181,7 +186,7 @@ export default function TopNav() {
                 icon: <MessageSquare className="h-4 w-4" />,
             },
         ];
-    }, [isLoggedIn, recentSearches, repos, searchQuery]);
+    }, [isLoggedIn, repos, searchQuery, visibleRecentSearches]);
 
     const persistRecentSearches = useCallback((nextValues: string[]) => {
         window.localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(nextValues));
@@ -251,8 +256,8 @@ export default function TopNav() {
         }
     };
 
-    const handleLogout = () => {
-        clearStoredAuth();
+    const handleLogout = async () => {
+        await apiClient.logout();
         setShowUserMenu(false);
         router.push("/login");
     };

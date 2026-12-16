@@ -14,6 +14,7 @@ from app.models.activity_log import ActivityLog
 
 # ── Standard action constants ──────────────────────────────────────────────
 USER_LOGIN = "USER_LOGIN"
+USER_LOGOUT = "USER_LOGOUT"
 USER_DELETED = "USER_DELETED"
 USER_BANNED = "USER_BANNED"
 USER_ROLE_CHANGED = "USER_ROLE_CHANGED"

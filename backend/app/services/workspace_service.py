@@ -1,17 +1,18 @@
 """Workspace service for managing persistent Docker sandbox environments."""
+import asyncio
+import logging
 import os
 import re
 import shlex
-import asyncio
-import logging
 from contextlib import suppress
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Optional, List
+from urllib.parse import urlparse
 
 import docker
 from docker.errors import NotFound, APIError, ImageNotFound
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, desc, func
+from sqlalchemy import select, desc, func, update
 
 from app.models.workspace import Workspace
 from app.models.file import Repository
@@ -19,6 +20,13 @@ from app.core.config import get_settings
 
 settings = get_settings()
 logger = logging.getLogger(__name__)
+
+# Serialize create_workspace quota checks and track background setup tasks.
+_CREATE_QUOTA_LOCK = asyncio.Lock()
+_SETUP_TASKS: dict[int, asyncio.Task] = {}
+_CANCELLED_WORKSPACES: set[int] = set()
+_STALE_CREATING_TIMEOUT = timedelta(minutes=15)
+_SETUP_CONTAINER_TIMEOUT_SECONDS = 600
 
 # Language detection for file extensions
 EXTENSION_LANGUAGES = {
@@ -42,6 +50,49 @@ class WorkspaceService:
             logger.warning(f"Docker client not available: {e}")
             self.docker_client = None
 
+    @classmethod
+    def cancel_setup_task(cls, workspace_id: int) -> None:
+        """Mark a workspace setup as cancelled and cancel any in-flight setup task."""
+        _CANCELLED_WORKSPACES.add(workspace_id)
+        task = _SETUP_TASKS.pop(workspace_id, None)
+        if task and not task.done():
+            task.cancel()
+
+    @staticmethod
+    def _validate_repo_url(repo_url: str) -> str:
+        """Allow only clean https:// repository URLs without embedded credentials or option injection."""
+        cleaned = repo_url.strip()
+        if not cleaned or cleaned.startswith("-") or any(c.isspace() for c in cleaned):
+            raise ValueError("Invalid repository URL")
+        parsed = urlparse(cleaned)
+        if parsed.scheme != "https" or not parsed.netloc:
+            raise ValueError("Only https:// repository URLs are allowed")
+        if parsed.username is not None or parsed.password is not None:
+            raise ValueError("Repository URL must not include embedded credentials")
+        return cleaned
+
+    async def _expire_stale_pending_workspaces(self) -> None:
+        """Mark abandoned 'creating'/'starting' workspaces older than threshold as error."""
+        cutoff = datetime.utcnow() - _STALE_CREATING_TIMEOUT
+        stale_rows = (
+            await self.db.execute(
+                select(Workspace).where(
+                    Workspace.status.in_(("creating", "starting")),
+                    Workspace.created_at < cutoff,
+                )
+            )
+        ).scalars().all()
+        changed = False
+        for ws in stale_rows:
+            active_task = _SETUP_TASKS.get(ws.id)
+            if active_task and not active_task.done():
+                continue
+            ws.status = "error"
+            ws.error_message = "Workspace setup timed out"
+            changed = True
+        if changed:
+            await self.db.commit()
+
     # ── Lifecycle ──────────────────────────────────────────────
 
     async def create_workspace(
@@ -55,8 +106,8 @@ class WorkspaceService:
         if not self.docker_client:
             raise RuntimeError("Docker is not available. Please ensure Docker Desktop is running.")
 
-        # Resolve repo URL from DB if repo_id given
-        if repo_id and not repo_url:
+        # Always verify repository ownership when repo_id is provided.
+        if repo_id is not None:
             result = await self.db.execute(
                 select(Repository).where(
                     Repository.id == repo_id,
@@ -66,47 +117,66 @@ class WorkspaceService:
             repo = result.scalar_one_or_none()
             if not repo:
                 raise ValueError(f"Repository {repo_id} not found")
-            repo_url = repo.url
+            repo_url = repo_url or repo.url
             name = name or repo.name
 
-        if not repo_url and not repo_id:
+        if not repo_url and repo_id is None:
             raise ValueError("Either repo_url or repo_id must be provided")
+
+        if repo_url:
+            repo_url = self._validate_repo_url(repo_url)
 
         active_statuses = ("creating", "starting", "running")
         pending_statuses = ("creating", "starting")
-        pending_user = await self.db.scalar(
-            select(func.count(Workspace.id)).where(
-                Workspace.user_id == user_id,
-                Workspace.status.in_(pending_statuses),
-            )
-        )
-        pending_global = await self.db.scalar(
-            select(func.count(Workspace.id)).where(
-                Workspace.status.in_(pending_statuses)
-            )
-        )
-        user_count = pending_user or 0
-        total_count = pending_global or 0
-        if self.docker_client:
-            try:
-                user_count += len(
-                    await asyncio.to_thread(
-                        self.docker_client.containers.list,
-                        filters={
-                            "label": f"ica.user_id={user_id}",
-                            "status": "running",
-                        },
-                    )
+
+        async with _CREATE_QUOTA_LOCK:
+            await self._expire_stale_pending_workspaces()
+
+            pending_user = await self.db.scalar(
+                select(func.count(Workspace.id)).where(
+                    Workspace.user_id == user_id,
+                    Workspace.status.in_(pending_statuses),
                 )
-                total_count += len(
-                    await asyncio.to_thread(
-                        self.docker_client.containers.list,
-                        filters={"name": "ica_ws_", "status": "running"},
-                    )
+            )
+            pending_global = await self.db.scalar(
+                select(func.count(Workspace.id)).where(
+                    Workspace.status.in_(pending_statuses)
                 )
-            except Exception as exc:
-                logger.warning("Could not count live workspace containers: %s", exc)
-                # Fall back to DB status when Docker cannot be queried.
+            )
+            user_count = pending_user or 0
+            total_count = pending_global or 0
+            if self.docker_client:
+                try:
+                    user_count += len(
+                        await asyncio.to_thread(
+                            self.docker_client.containers.list,
+                            filters={
+                                "label": f"ica.user_id={user_id}",
+                                "status": "running",
+                            },
+                        )
+                    )
+                    total_count += len(
+                        await asyncio.to_thread(
+                            self.docker_client.containers.list,
+                            filters={"name": "ica_ws_", "status": "running"},
+                        )
+                    )
+                except Exception as exc:
+                    logger.warning("Could not count live workspace containers: %s", exc)
+                    # Fall back to DB status when Docker cannot be queried.
+                    user_count = await self.db.scalar(
+                        select(func.count(Workspace.id)).where(
+                            Workspace.user_id == user_id,
+                            Workspace.status.in_(active_statuses),
+                        )
+                    ) or 0
+                    total_count = await self.db.scalar(
+                        select(func.count(Workspace.id)).where(
+                            Workspace.status.in_(active_statuses)
+                        )
+                    ) or 0
+            else:
                 user_count = await self.db.scalar(
                     select(func.count(Workspace.id)).where(
                         Workspace.user_id == user_id,
@@ -118,49 +188,37 @@ class WorkspaceService:
                         Workspace.status.in_(active_statuses)
                     )
                 ) or 0
-        else:
-            user_count = await self.db.scalar(
-                select(func.count(Workspace.id)).where(
-                    Workspace.user_id == user_id,
-                    Workspace.status.in_(active_statuses),
-                )
-            ) or 0
-            total_count = await self.db.scalar(
-                select(func.count(Workspace.id)).where(
-                    Workspace.status.in_(active_statuses)
-                )
-            ) or 0
 
-        if user_count >= settings.max_workspaces_per_user:
-            raise ValueError(
-                f"Workspace limit reached ({settings.max_workspaces_per_user}). "
-                "Stop or destroy an existing workspace first."
+            if user_count >= settings.max_workspaces_per_user:
+                raise ValueError(
+                    f"Workspace limit reached ({settings.max_workspaces_per_user}). "
+                    "Stop or destroy an existing workspace first."
+                )
+            if total_count >= settings.max_workspaces_global:
+                raise ValueError("Server workspace capacity reached. Try again later.")
+
+            if not name:
+                name = repo_url.rstrip("/").rsplit("/", 1)[-1].replace(".git", "") if repo_url else f"workspace_{repo_id}"
+            docker_name = self._safe_docker_name(name)
+            volume_name = f"ica_ws_{user_id}_{docker_name}_{int(datetime.utcnow().timestamp())}"
+            base_image = settings.workspace_base_image
+
+            # Create DB record while holding quota lock so concurrent requests see it immediately.
+            workspace = Workspace(
+                user_id=user_id,
+                repo_id=repo_id,
+                name=name,
+                status="creating",
+                base_image=base_image,
+                volume_name=volume_name,
+                repo_url=repo_url,
             )
-        if total_count >= settings.max_workspaces_global:
-            raise ValueError("Server workspace capacity reached. Try again later.")
+            self.db.add(workspace)
+            await self.db.commit()
+            await self.db.refresh(workspace)
 
-        if not name:
-            name = repo_url.rstrip("/").rsplit("/", 1)[-1].replace(".git", "") if repo_url else f"workspace_{repo_id}"
-        docker_name = self._safe_docker_name(name)
-        volume_name = f"ica_ws_{user_id}_{docker_name}_{int(datetime.utcnow().timestamp())}"
-        base_image = settings.workspace_base_image
-
-        # Create DB record
-        workspace = Workspace(
-            user_id=user_id,
-            repo_id=repo_id,
-            name=name,
-            status="creating",
-            base_image=base_image,
-            volume_name=volume_name,
-            repo_url=repo_url,
-        )
-        self.db.add(workspace)
-        await self.db.commit()
-        await self.db.refresh(workspace)
-
-        # Run Docker setup in true background to immediately return to frontend
-        asyncio.create_task(
+        _CANCELLED_WORKSPACES.discard(workspace.id)
+        task = asyncio.create_task(
             self._background_setup(
                 workspace.id,
                 volume_name,
@@ -170,6 +228,8 @@ class WorkspaceService:
                 user_id,
             )
         )
+        _SETUP_TASKS[workspace.id] = task
+        task.add_done_callback(lambda _t, wid=workspace.id: _SETUP_TASKS.pop(wid, None))
 
         return workspace
 
@@ -177,33 +237,58 @@ class WorkspaceService:
         self, workspace_id: int, volume_name: str, base_image: str, repo_url: Optional[str], name: str, user_id: int
     ):
         """Runs the blocking Docker setup and updates the DB with a new session."""
+        from app.core.database import async_session_maker
+
         try:
-            container_id = await asyncio.get_event_loop().run_in_executor(
-                None,
-                self._setup_container,
-                volume_name,
-                base_image,
-                repo_url,
-                name,
-                user_id,
+            container_id = await asyncio.wait_for(
+                asyncio.get_event_loop().run_in_executor(
+                    None,
+                    self._setup_container,
+                    volume_name,
+                    base_image,
+                    repo_url,
+                    name,
+                    user_id,
+                ),
+                timeout=_SETUP_CONTAINER_TIMEOUT_SECONDS,
             )
-            from app.core.database import async_session_maker
             async with async_session_maker() as db:
                 workspace = await db.get(Workspace, workspace_id)
-                if workspace:
-                    workspace.container_id = container_id
-                    workspace.status = "running"
-                    workspace.last_accessed_at = datetime.utcnow()
+                if (
+                    workspace is None
+                    or workspace.status == "destroyed"
+                    or workspace_id in _CANCELLED_WORKSPACES
+                ):
+                    await asyncio.to_thread(self._destroy_resources, container_id, volume_name)
+                    _CANCELLED_WORKSPACES.discard(workspace_id)
+                    return
+                workspace.container_id = container_id
+                workspace.status = "running"
+                workspace.last_accessed_at = datetime.utcnow()
+                await db.commit()
+        except asyncio.CancelledError:
+            await asyncio.to_thread(self._destroy_resources, None, volume_name)
+            async with async_session_maker() as db:
+                workspace = await db.get(Workspace, workspace_id)
+                if workspace and workspace.status == "creating":
+                    workspace.status = "error"
+                    workspace.error_message = "Workspace setup was cancelled"
                     await db.commit()
+            _CANCELLED_WORKSPACES.discard(workspace_id)
         except Exception as e:
             logger.error(f"Failed to create workspace in background: {e}")
-            from app.core.database import async_session_maker
+            await asyncio.to_thread(self._destroy_resources, None, volume_name)
             async with async_session_maker() as db:
                 workspace = await db.get(Workspace, workspace_id)
-                if workspace:
+                if workspace and workspace.status != "destroyed":
                     workspace.status = "error"
-                    workspace.error_message = str(e)
+                    workspace.error_message = (
+                        "Workspace setup timed out"
+                        if isinstance(e, asyncio.TimeoutError)
+                        else str(e)
+                    )
                     await db.commit()
+            _CANCELLED_WORKSPACES.discard(workspace_id)
 
     def _setup_container(
         self, volume_name: str, base_image: str, repo_url: Optional[str], name: str, user_id: int
@@ -252,7 +337,11 @@ class WorkspaceService:
         # Clone repo inside container (skip for local repos with no URL)
         if repo_url:
             exit_code, output = container.exec_run(
-                ["/bin/sh", "-c", f"git clone {shlex.quote(repo_url)} ."],
+                [
+                    "/bin/sh",
+                    "-c",
+                    f"GIT_TERMINAL_PROMPT=0 git -c core.hooksPath=/dev/null clone -- {shlex.quote(repo_url)} .",
+                ],
                 workdir="/workspace",
             )
             if exit_code != 0:
@@ -270,20 +359,27 @@ class WorkspaceService:
         return container.id
 
     async def start_workspace(self, workspace_id: int, user_id: int) -> Workspace:
-        """Start a stopped workspace."""
+        """Start a stopped workspace after reconciling live container state."""
         workspace = await self._get_owned(workspace_id, user_id)
         if not workspace:
             raise ValueError("Workspace not found")
-        if workspace.status == "running":
-            return workspace
-
+        if workspace.status == "creating":
+            raise ValueError("Workspace is still being created")
         if not workspace.container_id:
             raise ValueError("No container associated with this workspace")
+
+        if self.docker_client:
+            actual_status = await asyncio.get_event_loop().run_in_executor(
+                None, self._check_container_status, workspace.container_id
+            )
+            if workspace.status == "running" and actual_status == "running":
+                return workspace
 
         await asyncio.get_event_loop().run_in_executor(
             None, self._start_container, workspace.container_id
         )
         workspace.status = "running"
+        workspace.error_message = None
         workspace.last_accessed_at = datetime.utcnow()
         await self.db.commit()
         await self.db.refresh(workspace)
@@ -295,19 +391,30 @@ class WorkspaceService:
             container.start()
         except NotFound:
             raise ValueError("Container no longer exists")
+        except APIError as exc:
+            raise ValueError(f"Failed to start container: {exc}")
 
     async def stop_workspace(self, workspace_id: int, user_id: int) -> Workspace:
-        """Stop a running workspace."""
+        """Stop a running or creating workspace cleanly."""
         workspace = await self._get_owned(workspace_id, user_id)
         if not workspace:
             raise ValueError("Workspace not found")
-        if workspace.status == "stopped":
-            return workspace
 
-        if workspace.container_id:
+        if workspace.status in ("creating", "starting"):
+            self.cancel_setup_task(workspace_id)
+
+        if self.docker_client and workspace.container_id:
+            actual_status = await asyncio.get_event_loop().run_in_executor(
+                None, self._check_container_status, workspace.container_id
+            )
+            if workspace.status == "stopped" and actual_status != "running":
+                return workspace
             await asyncio.get_event_loop().run_in_executor(
                 None, self._stop_container, workspace.container_id
             )
+        elif workspace.status == "stopped":
+            return workspace
+
         workspace.status = "stopped"
         await self.db.commit()
         await self.db.refresh(workspace)
@@ -317,34 +424,55 @@ class WorkspaceService:
         try:
             container = self.docker_client.containers.get(container_id)
             container.stop(timeout=5)
-        except NotFound:
+        except (NotFound, APIError):
             pass
 
     async def destroy_workspace(self, workspace_id: int, user_id: int) -> None:
-        """Remove container, volume, and DB record."""
+        """Cancel any active setup, detach conversations, delete DB row, then remove container and volume."""
+        from app.models.conversation import Conversation
+
         workspace = await self._get_owned(workspace_id, user_id)
         if not workspace:
             raise ValueError("Workspace not found")
 
-        await asyncio.get_event_loop().run_in_executor(
-            None, self._destroy_resources, workspace.container_id, workspace.volume_name
-        )
-        workspace.status = "destroyed"
-        await self.db.delete(workspace)
-        await self.db.commit()
+        self.cancel_setup_task(workspace_id)
+        container_id = workspace.container_id
+        volume_name = workspace.volume_name
+
+        try:
+            await self.db.execute(
+                update(Conversation)
+                .where(Conversation.workspace_id == workspace_id)
+                .values(workspace_id=None)
+            )
+            await self.db.delete(workspace)
+            await self.db.commit()
+        except Exception:
+            await self.db.rollback()
+            raise
+
+        if self.docker_client:
+            try:
+                await asyncio.get_event_loop().run_in_executor(
+                    None, self._destroy_resources, container_id, volume_name
+                )
+            except Exception as exc:
+                logger.warning("Docker resource cleanup failed for workspace %s: %s", workspace_id, exc)
 
     def _destroy_resources(self, container_id: Optional[str], volume_name: Optional[str]):
+        if not self.docker_client:
+            return
         if container_id:
             try:
                 container = self.docker_client.containers.get(container_id)
                 container.remove(force=True)
-            except NotFound:
+            except (NotFound, APIError):
                 pass
         if volume_name:
             try:
                 volume = self.docker_client.volumes.get(volume_name)
                 volume.remove(force=True)
-            except NotFound:
+            except (NotFound, APIError):
                 pass
 
     # ── Queries ────────────────────────────────────────────────
@@ -405,47 +533,84 @@ class WorkspaceService:
         )
         return result.scalar_one_or_none()
 
+    async def touch_activity(self, workspace: Workspace, min_interval_seconds: int = 60) -> None:
+        """Update last_accessed_at throttled to reduce redundant commits."""
+        now = datetime.utcnow()
+        if (
+            workspace.last_accessed_at is None
+            or (now - workspace.last_accessed_at).total_seconds() >= min_interval_seconds
+        ):
+            workspace.last_accessed_at = now
+            await self.db.commit()
+
     # ── File System Operations ─────────────────────────────────
 
     async def list_files(self, workspace_id: int, user_id: int, path: str = ".") -> list[dict]:
         """List files/dirs in a workspace path."""
         workspace = await self._get_running(workspace_id, user_id)
         full_path = self._resolve_path(workspace.work_dir, path)
+        root_q = self._shell_quote(workspace.work_dir.rstrip("/"))
+        target_q = self._shell_quote(full_path)
 
         output = await self._exec(
             workspace.container_id,
-            f"ls -laF --group-directories-first -- {self._shell_quote(full_path)}",
+            f'ROOT=$(readlink -f -- {root_q}); TARGET=$(readlink -f -- {target_q}); '
+            f'case "$TARGET" in "$ROOT"|"$ROOT"/*) ls -laF --group-directories-first -- {target_q} ;; '
+            f'*) echo "Path escapes workspace" >&2; exit 1 ;; esac',
         )
         entries = []
+        clean_dir = path.strip("/")
         for line in output.strip().split("\n"):
             if line.startswith("total") or not line.strip():
                 continue
             parts = line.split(None, 8)
             if len(parts) < 9:
                 continue
-            name = parts[8].rstrip("*/@ ")
-            if name in (".", ".."):
+            mode = parts[0]
+            raw_name = parts[8]
+            if " -> " in raw_name:
+                raw_name = raw_name.split(" -> ", 1)[0]
+
+            is_dir = mode.startswith("d")
+            # Strip only the single type indicator added by ls -F matching the entry type.
+            if raw_name:
+                if is_dir and raw_name.endswith("/"):
+                    raw_name = raw_name[:-1]
+                elif mode.startswith("l") and raw_name.endswith("@"):
+                    raw_name = raw_name[:-1]
+                elif mode.startswith("-") and "x" in mode[:10] and raw_name.endswith("*"):
+                    raw_name = raw_name[:-1]
+                elif mode.startswith(("s", "p")) and raw_name[-1] in ("=", "|"):
+                    raw_name = raw_name[:-1]
+
+            name = raw_name.strip()
+            if name in ("", ".", ".."):
                 continue
 
-            is_dir = parts[0].startswith("d")
-            size = int(parts[4]) if not is_dir else None
-            entry_path = f"{path}/{name}".lstrip("./")
+            size = int(parts[4]) if (not is_dir and parts[4].isdigit()) else None
+            entry_path = name if clean_dir in ("", ".") else f"{clean_dir}/{name}"
             entries.append({
                 "name": name,
                 "path": entry_path,
                 "type": "dir" if is_dir else "file",
                 "size": size,
             })
+
+        await self.touch_activity(workspace)
         return entries
 
     async def read_file(self, workspace_id: int, user_id: int, path: str) -> dict:
         """Read file content from workspace."""
         workspace = await self._get_running(workspace_id, user_id)
         full_path = self._resolve_path(workspace.work_dir, path)
+        root_q = self._shell_quote(workspace.work_dir.rstrip("/"))
+        target_q = self._shell_quote(full_path)
 
         content = await self._exec(
             workspace.container_id,
-            f"cat -- {self._shell_quote(full_path)}",
+            f'ROOT=$(readlink -f -- {root_q}); TARGET=$(readlink -f -- {target_q}); '
+            f'case "$TARGET" in "$ROOT"|"$ROOT"/*) cat -- {target_q} ;; '
+            f'*) echo "Path escapes workspace via symlink" >&2; exit 1 ;; esac',
         )
 
         # Detect language
@@ -464,25 +629,31 @@ class WorkspaceService:
         workspace = await self._get_running(workspace_id, user_id)
         full_path = self._resolve_path(workspace.work_dir, path)
         quoted_path = self._shell_quote(full_path)
+        root_q = self._shell_quote(workspace.work_dir.rstrip("/"))
 
         # Ensure parent directory exists
-        parent_dir = "/".join(full_path.split("/")[:-1])
-        if parent_dir:
-            await self._exec(
-                workspace.container_id,
-                f"mkdir -p -- {self._shell_quote(parent_dir)}",
-            )
+        parent_dir = "/".join(full_path.split("/")[:-1]) or workspace.work_dir
+        parent_q = self._shell_quote(parent_dir)
+        await self._exec(
+            workspace.container_id,
+            f"mkdir -p -- {parent_q}",
+        )
 
-        # Write file using base64 encoding to safely handle ANY content
-        # (heredoc + shell escaping breaks on code with quotes, backslashes, $, etc.)
+        # Write file using base64 encoding while enforcing symlink boundary in-place
         import base64
         encoded = base64.b64encode(content.encode("utf-8")).decode("ascii")
         await self._exec(
             workspace.container_id,
-            f"printf '%s' {self._shell_quote(encoded)} | base64 -d > {quoted_path}",
+            f'ROOT=$(readlink -f -- {root_q}); PARENT=$(readlink -f -- {parent_q}); '
+            f'TARGET=$(readlink -f -- {quoted_path} 2>/dev/null || printf "%s" "$PARENT/$(basename -- {quoted_path})"); '
+            f'case "$PARENT" in "$ROOT"|"$ROOT"/*) '
+            f'case "$TARGET" in "$ROOT"|"$ROOT"/*) '
+            f'printf \'%s\' {self._shell_quote(encoded)} | base64 -d > {quoted_path} ;; '
+            f'*) echo "Path escapes workspace via symlink" >&2; exit 1 ;; esac ;; '
+            f'*) echo "Parent path escapes workspace via symlink" >&2; exit 1 ;; esac',
         )
 
-        # Verify the write actually landed (catch silent pipeline failures)
+        # Verify the exact byte length landed
         verify_out = await self._exec(
             workspace.container_id,
             f"wc -c < {quoted_path}",
@@ -492,10 +663,10 @@ class WorkspaceService:
             actual_bytes = int(verify_out.strip())
         except ValueError:
             raise ValueError(f"Write verification failed for {path}: unexpected wc output: {verify_out!r}")
-        if abs(actual_bytes - expected_bytes) > 1:  # 1 byte tolerance for trailing newline
+        if actual_bytes != expected_bytes:
             raise ValueError(
                 f"Write verification failed for {path}: "
-                f"expected ~{expected_bytes} bytes, got {actual_bytes}"
+                f"expected {expected_bytes} bytes, got {actual_bytes}"
             )
 
         workspace.last_accessed_at = datetime.utcnow()
@@ -510,25 +681,42 @@ class WorkspaceService:
         workspace = await self._get_running(workspace_id, user_id)
         full_path = self._resolve_path(workspace.work_dir, path)
         quoted_path = self._shell_quote(full_path)
+        root_q = self._shell_quote(workspace.work_dir.rstrip("/"))
+        parent = "/".join(full_path.split("/")[:-1]) or workspace.work_dir
+        parent_q = self._shell_quote(parent)
 
         if is_directory:
-            await self._exec(workspace.container_id, f"mkdir -p -- {quoted_path}")
+            await self._exec(
+                workspace.container_id,
+                f"mkdir -p -- {quoted_path} && "
+                f'ROOT=$(readlink -f -- {root_q}) && TARGET=$(readlink -f -- {quoted_path}) && '
+                f'case "$TARGET" in "$ROOT"|"$ROOT"/*) true ;; *) echo "Path escapes workspace" >&2; exit 1 ;; esac',
+            )
         else:
-            parent = "/".join(full_path.split("/")[:-1])
-            if parent:
-                await self._exec(
-                    workspace.container_id,
-                    f"mkdir -p -- {self._shell_quote(parent)}",
-                )
+            await self._exec(
+                workspace.container_id,
+                f"mkdir -p -- {parent_q}",
+            )
             if content:
                 import base64
                 encoded = base64.b64encode(content.encode("utf-8")).decode("ascii")
                 await self._exec(
                     workspace.container_id,
-                    f"printf '%s' {self._shell_quote(encoded)} | base64 -d > {quoted_path}",
+                    f'ROOT=$(readlink -f -- {root_q}); PARENT=$(readlink -f -- {parent_q}); '
+                    f'TARGET=$(readlink -f -- {quoted_path} 2>/dev/null || printf "%s" "$PARENT/$(basename -- {quoted_path})"); '
+                    f'case "$PARENT" in "$ROOT"|"$ROOT"/*) '
+                    f'case "$TARGET" in "$ROOT"|"$ROOT"/*) '
+                    f'printf \'%s\' {self._shell_quote(encoded)} | base64 -d > {quoted_path} ;; '
+                    f'*) echo "Path escapes workspace via symlink" >&2; exit 1 ;; esac ;; '
+                    f'*) echo "Parent path escapes workspace via symlink" >&2; exit 1 ;; esac',
                 )
             else:
-                await self._exec(workspace.container_id, f"touch -- {quoted_path}")
+                await self._exec(
+                    workspace.container_id,
+                    f'ROOT=$(readlink -f -- {root_q}); PARENT=$(readlink -f -- {parent_q}); '
+                    f'case "$PARENT" in "$ROOT"|"$ROOT"/*) touch -- {quoted_path} ;; '
+                    f'*) echo "Parent path escapes workspace via symlink" >&2; exit 1 ;; esac',
+                )
 
         workspace.last_accessed_at = datetime.utcnow()
         await self.db.commit()
@@ -544,9 +732,16 @@ class WorkspaceService:
         if full_path.rstrip("/") == workspace.work_dir.rstrip("/"):
             raise ValueError("Cannot delete workspace root directory")
 
+        parent_dir = "/".join(full_path.split("/")[:-1]) or workspace.work_dir
+        root_q = self._shell_quote(workspace.work_dir.rstrip("/"))
+        parent_q = self._shell_quote(parent_dir)
+        target_q = self._shell_quote(full_path)
+
         await self._exec(
             workspace.container_id,
-            f"rm -rf -- {self._shell_quote(full_path)}",
+            f'ROOT=$(readlink -f -- {root_q}); PARENT=$(readlink -f -- {parent_q}); '
+            f'case "$PARENT" in "$ROOT"|"$ROOT"/*) rm -rf -- {target_q} ;; '
+            f'*) echo "Path escapes workspace via symlink" >&2; exit 1 ;; esac',
         )
         workspace.last_accessed_at = datetime.utcnow()
         await self.db.commit()

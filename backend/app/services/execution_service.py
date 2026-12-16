@@ -34,12 +34,11 @@ LANGUAGE_EXTENSIONS = {
 }
 
 # Language → run command templates
-# {file} will be replaced with the actual filename inside container
 LANGUAGE_COMMANDS = {
     "python": "python /code/main.py",
     "javascript": "node /code/main.js",
-    "cpp": "bash -c 'g++ -o /tmp/a.out /code/main.cpp && /tmp/a.out'",
-    "java": "bash -c 'cd /code && javac Main.java && java Main'",
+    "cpp": "g++ -o /tmp/a.out /code/main.cpp && /tmp/a.out",
+    "java": "cd /code && javac -d /tmp Main.java && java -cp /tmp Main",
 }
 
 
@@ -118,14 +117,23 @@ class ExecutionService:
         await self.db.refresh(execution)
 
         # Run in thread pool to avoid blocking async event loop
-        result = await asyncio.get_event_loop().run_in_executor(
-            None,
-            self._run_in_container,
-            code,
-            language,
-            stdin,
-            timeout,
-        )
+        try:
+            result = await asyncio.get_event_loop().run_in_executor(
+                None,
+                self._run_in_container,
+                code,
+                language,
+                stdin,
+                timeout,
+            )
+        except Exception as exc:
+            result = {
+                "stdout": "",
+                "stderr": f"Execution error: {exc}",
+                "status": "error",
+                "exit_code": -1,
+                "execution_time_ms": 0,
+            }
 
         # Update execution record
         execution.stdout = result["stdout"]
@@ -149,7 +157,7 @@ class ExecutionService:
         """Run code inside a Docker container (blocking, runs in thread pool)."""
         image = LANGUAGE_IMAGES[language]
         ext = LANGUAGE_EXTENSIONS[language]
-        cmd = LANGUAGE_COMMANDS[language]
+        base_cmd = LANGUAGE_COMMANDS[language]
 
         # For Java, the file must be named Main.java
         filename = "Main.java" if language == "java" else f"main{ext}"
@@ -160,14 +168,17 @@ class ExecutionService:
         with open(code_file, "w", encoding="utf-8") as f:
             f.write(code)
 
-        # Write stdin to file if provided
-        stdin_file = None
-        if stdin:
+        # Write stdin to file if provided (avoid nested bash -c quoting bugs)
+        cmd: str | list[str]
+        if stdin is not None and stdin != "":
             stdin_file = os.path.join(tmp_dir, "stdin.txt")
             with open(stdin_file, "w", encoding="utf-8") as f:
                 f.write(stdin)
-            # Modify command to pipe stdin
-            cmd = f"bash -c '{cmd} < /code/stdin.txt'"
+            cmd = ["bash", "-c", f"{{ {base_cmd}; }} < /code/stdin.txt"]
+        elif "&&" in base_cmd:
+            cmd = ["bash", "-c", base_cmd]
+        else:
+            cmd = base_cmd
 
         start_time = time.time()
 
@@ -191,6 +202,9 @@ class ExecutionService:
                 mem_limit=settings.execution_memory_limit,
                 cpu_period=100000,
                 cpu_quota=settings.execution_cpu_quota,
+                pids_limit=64,
+                cap_drop=["ALL"],
+                security_opt=["no-new-privileges:true"],
                 detach=True,
                 stderr=True,
                 stdout=True,
@@ -221,27 +235,54 @@ class ExecutionService:
                 }
 
             except Exception as wait_error:
-                # Timeout or other error — kill container
+                # Timeout or other error — kill container, then preserve partial logs
                 try:
                     container.kill()
                 except Exception:
                     pass
 
-                elapsed_ms = int((time.time() - start_time) * 1000)
+                partial_stdout = ""
+                partial_stderr = ""
+                try:
+                    partial_stdout = container.logs(stdout=True, stderr=False).decode(
+                        "utf-8", errors="replace"
+                    )[:50000]
+                    partial_stderr = container.logs(stdout=False, stderr=True).decode(
+                        "utf-8", errors="replace"
+                    )[:50000]
+                except Exception:
+                    pass
 
-                # Check if it's a timeout
-                if "timed out" in str(wait_error).lower() or elapsed_ms >= timeout * 1000:
+                elapsed_ms = int((time.time() - start_time) * 1000)
+                err_msg = str(wait_error).lower()
+                is_timeout = (
+                    isinstance(wait_error, TimeoutError)
+                    or "timed out" in err_msg
+                    or "read timeout" in err_msg
+                )
+
+                if is_timeout:
+                    timeout_note = f"Execution timed out after {timeout} seconds."
+                    combined_err = (
+                        f"{partial_stderr.rstrip()}\n{timeout_note}"
+                        if partial_stderr
+                        else timeout_note
+                    )
                     return {
-                        "stdout": "",
-                        "stderr": f"Execution timed out after {timeout} seconds.",
+                        "stdout": partial_stdout,
+                        "stderr": combined_err[:50000],
                         "status": "timeout",
                         "exit_code": -1,
                         "execution_time_ms": elapsed_ms,
                     }
 
                 return {
-                    "stdout": "",
-                    "stderr": f"Container error: {str(wait_error)}",
+                    "stdout": partial_stdout,
+                    "stderr": (
+                        f"{partial_stderr.rstrip()}\nContainer error: {wait_error}"
+                        if partial_stderr
+                        else f"Container error: {wait_error}"
+                    )[:50000],
                     "status": "error",
                     "exit_code": -1,
                     "execution_time_ms": elapsed_ms,

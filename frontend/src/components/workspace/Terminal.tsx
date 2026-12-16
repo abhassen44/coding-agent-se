@@ -25,99 +25,115 @@ export const WorkspaceTerminal: React.FC<WorkspaceTerminalProps> = ({ workspaceI
         let cancelled = false;
 
         const init = async () => {
-            const { Terminal } = await import("@xterm/xterm");
-            const { FitAddon } = await import("@xterm/addon-fit");
-            await import("@xterm/xterm/css/xterm.css");
-
-            if (cancelled || !terminalRef.current) return;
-
-            const term = new Terminal({
-                cursorBlink: true,
-                fontFamily: "'JetBrains Mono', 'Fira Code', 'Consolas', monospace",
-                fontSize: 14,
-                theme: {
-                    background: "#0B0F0E",
-                    foreground: "#E6F1EC",
-                    cursor: "#2EFF7B",
-                    cursorAccent: "#0B0F0E",
-                    selectionBackground: "#2EFF7B33",
-                    black: "#0B0F0E",
-                    red: "#FF5555",
-                    green: "#2EFF7B",
-                    yellow: "#E6CD69",
-                    blue: "#69B4E6",
-                    magenta: "#7EE5FF",
-                    cyan: "#69E6E6",
-                    white: "#E6F1EC",
-                    brightBlack: "#5A7268",
-                    brightRed: "#FF6E67",
-                    brightGreen: "#5AF78E",
-                    brightYellow: "#F4F99D",
-                    brightBlue: "#CAA9FA",
-                    brightMagenta: "#A9F0FF",
-                    brightCyan: "#9AEDFE",
-                    brightWhite: "#FFFFFF",
-                },
-                scrollback: 5000,
-                allowProposedApi: true,
-            });
-
-            const fitAddon = new FitAddon();
-            term.loadAddon(fitAddon);
-            term.open(terminalRef.current);
-            window.setTimeout(() => fitAddon.fit(), 100);
-
-            xtermRef.current = term;
-            fitAddonRef.current = fitAddon;
-
-            const wsProtocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-            const wsHost = process.env.NEXT_PUBLIC_WS_URL || `${wsProtocol}//localhost:8000`;
-
-            let ticket: string;
             try {
-                const response = await apiClient.createTerminalTicket(workspaceId);
-                ticket = response.ticket;
-            } catch {
-                term.writeln("\r\nCould not authenticate the terminal session.\r\n");
-                return;
-            }
+                const { Terminal } = await import("@xterm/xterm");
+                const { FitAddon } = await import("@xterm/addon-fit");
+                await import("@xterm/xterm/css/xterm.css");
 
-            const wsUrl = `${wsHost}/api/v1/terminal/${workspaceId}?ticket=${encodeURIComponent(ticket)}`;
-            const ws = new WebSocket(wsUrl);
-
-            ws.binaryType = "arraybuffer";
-            wsRef.current = ws;
-
-            ws.onopen = () => {
-                term.clear();
-                term.focus();
-            };
-
-            ws.onmessage = (event) => {
-                if (event.data instanceof ArrayBuffer) {
-                    term.write(new Uint8Array(event.data));
+                if (cancelled || !terminalRef.current) {
+                    connectingRef.current = false;
                     return;
                 }
-                term.write(event.data);
-            };
 
-            ws.onclose = (event) => {
-                if (!cancelled) {
-                    term.writeln(`\r\nTerminal disconnected (${event.code})`);
-                }
-            };
+                const term = new Terminal({
+                    cursorBlink: true,
+                    fontFamily: "'JetBrains Mono', 'Fira Code', 'Consolas', monospace",
+                    fontSize: 14,
+                    theme: {
+                        background: "#0B0F0E",
+                        foreground: "#E6F1EC",
+                        cursor: "#2EFF7B",
+                        cursorAccent: "#0B0F0E",
+                        selectionBackground: "#2EFF7B33",
+                        black: "#0B0F0E",
+                        red: "#FF5555",
+                        green: "#2EFF7B",
+                        yellow: "#E6CD69",
+                        blue: "#69B4E6",
+                        magenta: "#7EE5FF",
+                        cyan: "#69E6E6",
+                        white: "#E6F1EC",
+                        brightBlack: "#5A7268",
+                        brightRed: "#FF6E67",
+                        brightGreen: "#5AF78E",
+                        brightYellow: "#F4F99D",
+                        brightBlue: "#CAA9FA",
+                        brightMagenta: "#A9F0FF",
+                        brightCyan: "#9AEDFE",
+                        brightWhite: "#FFFFFF",
+                    },
+                    scrollback: 5000,
+                    allowProposedApi: true,
+                });
 
-            ws.onerror = () => {
-                if (!cancelled) {
-                    term.writeln("\r\nWebSocket error");
-                }
-            };
+                const fitAddon = new FitAddon();
+                term.loadAddon(fitAddon);
+                term.open(terminalRef.current);
+                window.setTimeout(() => fitAddon.fit(), 100);
 
-            term.onData((data: string) => {
-                if (ws.readyState === WebSocket.OPEN) {
-                    ws.send(new TextEncoder().encode(data));
+                xtermRef.current = term;
+                fitAddonRef.current = fitAddon;
+
+                const wsProtocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+                const wsHost = process.env.NEXT_PUBLIC_WS_URL || `${wsProtocol}//localhost:8000`;
+
+                let ticket: string;
+                try {
+                    const response = await apiClient.createTerminalTicket(workspaceId);
+                    ticket = response.ticket;
+                } catch {
+                    term.writeln("\r\nCould not authenticate the terminal session.\r\n");
+                    connectingRef.current = false;
+                    return;
                 }
-            });
+
+                if (cancelled) {
+                    connectingRef.current = false;
+                    return;
+                }
+
+                const wsUrl = `${wsHost}/api/v1/terminal/${workspaceId}?ticket=${encodeURIComponent(ticket)}`;
+                const ws = new WebSocket(wsUrl);
+
+                ws.binaryType = "arraybuffer";
+                wsRef.current = ws;
+
+                ws.onopen = () => {
+                    connectingRef.current = false;
+                    term.clear();
+                    term.focus();
+                };
+
+                ws.onmessage = (event) => {
+                    if (event.data instanceof ArrayBuffer) {
+                        term.write(new Uint8Array(event.data));
+                        return;
+                    }
+                    term.write(event.data);
+                };
+
+                ws.onclose = (event) => {
+                    connectingRef.current = false;
+                    if (!cancelled) {
+                        term.writeln(`\r\nTerminal disconnected (${event.code})`);
+                    }
+                };
+
+                ws.onerror = () => {
+                    connectingRef.current = false;
+                    if (!cancelled) {
+                        term.writeln("\r\nWebSocket error");
+                    }
+                };
+
+                term.onData((data: string) => {
+                    if (ws.readyState === WebSocket.OPEN) {
+                        ws.send(new TextEncoder().encode(data));
+                    }
+                });
+            } catch {
+                connectingRef.current = false;
+            }
         };
 
         init();

@@ -13,7 +13,9 @@ class Workspace(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
-    repo_id: Mapped[Optional[int]] = mapped_column(ForeignKey("repositories.id"), nullable=True)
+    repo_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("repositories.id", ondelete="SET NULL"), nullable=True
+    )
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     container_id: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     volume_name: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
