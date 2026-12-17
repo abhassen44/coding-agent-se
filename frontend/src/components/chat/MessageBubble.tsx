@@ -76,27 +76,27 @@ export default function MessageBubble({ message }: MessageBubbleProps) {
     return (
         <div className={`flex ${isUser ? "justify-end" : "justify-start"} animate-fadeIn`}>
             <div
-                className={`w-full rounded-xl border p-4 backdrop-blur-md ${
+                className={`w-full rounded-xl border p-4 ${
                     isUser
-                        ? "max-w-[82%] border-[#6366F1]/40 bg-[#121735] text-[#EEF1FA]"
-                        : "max-w-[92%] border-slate-400/15 bg-[#0E111A]/95 text-[#EEF1FA]"
+                        ? "max-w-[82%] border-[#C2EAE0]/30 bg-[#141414] text-[#F5F5F5]"
+                        : "max-w-[92%] border-white/[0.08] bg-[#0B0B0B] text-[#F5F5F5]"
                 }`}
             >
-                <div className="mb-3 flex items-center justify-between border-b border-[#1F2233] pb-2">
+                <div className="mb-3 flex items-center justify-between border-b border-white/[0.08] pb-2">
                     <div className="flex items-center gap-2">
                         <span
-                            className={`inline-block h-2 w-2 ${
-                                isUser ? "bg-[#93C5FD]" : "bg-[#6366F1]"
+                            className={`inline-block h-2 w-2 rounded-full ${
+                                isUser ? "bg-[#C2EAE0]" : "bg-[#2CE890]"
                             }`}
                             aria-hidden="true"
                         />
-                        <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#9BA3BC]">
+                        <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#F5F5F5]/55">
                             {isUser ? "USER // PROMPT" : "ICA // RAG SYNTHESIS"}
                         </span>
                     </div>
                     <span
                         suppressHydrationWarning
-                        className="font-mono text-[10px] text-[#666F8D]"
+                        className="font-mono text-[10px] text-[#F5F5F5]/40"
                     >
                         {message.timestamp.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                     </span>
@@ -117,11 +117,11 @@ export default function MessageBubble({ message }: MessageBubbleProps) {
                                 if (match) {
                                     return (
                                         <div className="my-3">
-                                            <div className="relative overflow-hidden border border-[#323663] bg-[#07080D]">
-                                                <div className="flex h-9 items-center justify-between border-b border-[#323663] bg-[#181C32] px-3">
+                                            <div className="relative overflow-hidden rounded-lg border border-white/[0.08] bg-[#090802]">
+                                                <div className="flex h-9 items-center justify-between border-b border-white/[0.08] bg-[#141414] px-3">
                                                     <div className="flex items-center gap-2">
-                                                        <span className="h-1.5 w-1.5 bg-[#34D399]" aria-hidden="true" />
-                                                        <span className="font-mono text-[11px] uppercase tracking-wider text-[#9BA3BC]">
+                                                        <span className="h-1.5 w-1.5 rounded-full bg-[#2CE890]" aria-hidden="true" />
+                                                        <span className="font-mono text-[11px] uppercase tracking-wider text-[#F5F5F5]/60">
                                                             {language}
                                                         </span>
                                                     </div>
@@ -129,7 +129,7 @@ export default function MessageBubble({ message }: MessageBubbleProps) {
                                                         <button
                                                             type="button"
                                                             onClick={() => copyToClipboard(codeString)}
-                                                            className="border border-[#323663] bg-[#0E1019] px-2 py-0.5 font-mono text-[11px] text-[#9BA3BC] transition-colors hover:border-[#6366F1] hover:text-[#EEF1FA]"
+                                                            className="rounded border border-white/[0.12] bg-[#0B0B0B] px-2 py-0.5 font-mono text-[11px] text-[#F5F5F5]/70 transition-colors hover:border-[#C2EAE0]/60 hover:text-[#F5F5F5]"
                                                         >
                                                             {copiedCode === codeString ? "Copied" : "Copy"}
                                                         </button>
@@ -138,10 +138,10 @@ export default function MessageBubble({ message }: MessageBubbleProps) {
                                                                 type="button"
                                                                 onClick={() => void runCode(codeString, language)}
                                                                 disabled={isThisRunning}
-                                                                className={`px-2.5 py-0.5 font-mono text-[11px] font-medium transition-colors ${
+                                                                className={`rounded px-2.5 py-0.5 font-mono text-[11px] font-medium transition-colors ${
                                                                     isThisRunning
-                                                                        ? "cursor-wait bg-[#F59E0B] text-[#07080D]"
-                                                                        : "bg-[#6366F1] text-[#FFFFFF] hover:bg-[#7C3AED]"
+                                                                        ? "cursor-wait bg-[#E8CB2C] text-[#090802]"
+                                                                        : "bg-[#C2EAE0] text-[#090802] hover:bg-[#D4F2EA]"
                                                                 }`}
                                                             >
                                                                 {isThisRunning ? "Running..." : "Run in Sandbox ->"}
@@ -166,17 +166,17 @@ export default function MessageBubble({ message }: MessageBubbleProps) {
 
                                             {execResult ? (
                                                 <div
-                                                    className={`mt-1.5 border font-mono text-xs ${
+                                                    className={`mt-1.5 rounded-lg border font-mono text-xs ${
                                                         execResult.status === "success"
-                                                            ? "border-[#34D399]/60 bg-[#090B12]"
-                                                            : "border-[#FF5543]/70 bg-[#090B12]"
+                                                            ? "border-[#2CE890]/50 bg-[#090802]"
+                                                            : "border-[#FF4D55]/60 bg-[#090802]"
                                                     }`}
                                                 >
                                                     <div
                                                         className={`flex items-center justify-between border-b px-3 py-1.5 ${
                                                             execResult.status === "success"
-                                                                ? "border-[#34D399]/30 bg-[#34D399]/15 text-[#34D399]"
-                                                                : "border-[#FF5543]/30 bg-[#FF5543]/15 text-[#FF5543]"
+                                                                ? "border-[#2CE890]/25 bg-[#2CE890]/10 text-[#2CE890]"
+                                                                : "border-[#FF4D55]/25 bg-[#FF4D55]/10 text-[#FF4D55]"
                                                         }`}
                                                     >
                                                         <span className="text-[10px] font-bold uppercase tracking-wider">
@@ -191,7 +191,7 @@ export default function MessageBubble({ message }: MessageBubbleProps) {
                                                             ) : null}
                                                         </div>
                                                     </div>
-                                                    <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-words p-3 text-[#EEF1FA]">
+                                                    <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-words p-3 text-[#F5F5F5]">
                                                         {execResult.status === "success"
                                                             ? execResult.stdout || "(no output)"
                                                             : execResult.stderr || "(no error details)"}
@@ -204,7 +204,7 @@ export default function MessageBubble({ message }: MessageBubbleProps) {
 
                                 return (
                                     <code
-                                        className="border border-[#323663] bg-[#181C32] px-1.5 py-0.5 font-mono text-xs text-[#93C5FD]"
+                                        className="rounded border border-white/[0.1] bg-[#141414] px-1.5 py-0.5 font-mono text-xs text-[#C2EAE0]"
                                         {...props}
                                     >
                                         {children}
@@ -212,46 +212,46 @@ export default function MessageBubble({ message }: MessageBubbleProps) {
                                 );
                             },
                             p({ children }) {
-                                return <p className="mb-2 text-sm leading-relaxed text-[#EEF1FA] last:mb-0">{children}</p>;
+                                return <p className="mb-2 text-sm leading-relaxed text-[#F5F5F5] last:mb-0">{children}</p>;
                             },
                             ul({ children }) {
-                                return <ul className="mb-2 list-inside list-disc space-y-1 text-sm text-[#9BA3BC]">{children}</ul>;
+                                return <ul className="mb-2 list-inside list-disc space-y-1 text-sm text-[#F5F5F5]/75">{children}</ul>;
                             },
                             ol({ children }) {
-                                return <ol className="mb-2 list-inside list-decimal space-y-1 text-sm text-[#9BA3BC]">{children}</ol>;
+                                return <ol className="mb-2 list-inside list-decimal space-y-1 text-sm text-[#F5F5F5]/75">{children}</ol>;
                             },
                             h1({ children }) {
-                                return <h1 className="mb-2 font-display text-lg font-medium text-[#EEF1FA]">{children}</h1>;
+                                return <h1 className="mb-2 font-display text-lg font-medium text-[#F5F5F5]">{children}</h1>;
                             },
                             h2({ children }) {
-                                return <h2 className="mb-2 font-display text-base font-medium text-[#93C5FD]">{children}</h2>;
+                                return <h2 className="mb-2 font-display text-base font-medium text-[#C2EAE0]">{children}</h2>;
                             },
                             h3({ children }) {
-                                return <h3 className="mb-1 font-display text-sm font-semibold text-[#34D399]">{children}</h3>;
+                                return <h3 className="mb-1 font-display text-sm font-semibold text-[#2CE890]">{children}</h3>;
                             },
                             blockquote({ children }) {
                                 return (
-                                    <blockquote className="my-2 border-l-2 border-[#6366F1] bg-[#181C32]/60 py-1.5 pl-4 text-xs text-[#9BA3BC]">
+                                    <blockquote className="my-2 border-l-2 border-[#C2EAE0] bg-[#141414] py-1.5 pl-4 text-xs text-[#F5F5F5]/70">
                                         {children}
                                     </blockquote>
                                 );
                             },
                             table({ children }) {
                                 return (
-                                    <div className="my-3 overflow-x-auto border border-[#323663]">
+                                    <div className="my-3 overflow-x-auto rounded-lg border border-white/[0.08]">
                                         <table className="min-w-full">{children}</table>
                                     </div>
                                 );
                             },
                             th({ children }) {
                                 return (
-                                    <th className="border-b border-[#323663] bg-[#181C32] px-3 py-2 text-left font-mono text-xs font-semibold text-[#EEF1FA]">
+                                    <th className="border-b border-white/[0.08] bg-[#141414] px-3 py-2 text-left font-mono text-xs font-semibold text-[#F5F5F5]">
                                         {children}
                                     </th>
                                 );
                             },
                             td({ children }) {
-                                return <td className="border-b border-[#1F2233] px-3 py-2 text-xs text-[#9BA3BC]">{children}</td>;
+                                return <td className="border-b border-white/[0.06] px-3 py-2 text-xs text-[#F5F5F5]/75">{children}</td>;
                             },
                         }}
                     >

@@ -11,15 +11,14 @@ interface BorderBeamProps {
 }
 
 /**
- * Traveling luminous perimeter beam inspired by 21st.dev/appica-dev/border-beam.
- * Renders a crisp masked conic beam around any `relative overflow-hidden` dark container.
+ * Restrained monochrome/pale-mint traveling hairline perimeter sweep.
  */
 export function BorderBeam({
     active = true,
     className = '',
-    durationSec = 5,
-    colorFrom = '#6366F1',
-    colorTo = '#22D3EE',
+    durationSec = 6,
+    colorFrom = '#C2EAE0',
+    colorTo = 'rgba(245, 245, 245, 0.35)',
 }: BorderBeamProps) {
     if (!active) return null;
 
@@ -38,7 +37,7 @@ export function BorderBeam({
                 className="absolute inset-[-120%] animate-border-beam"
                 style={{
                     animationDuration: `${durationSec}s`,
-                    background: `conic-gradient(from 0deg, transparent 0deg, ${colorFrom} 55deg, ${colorTo} 110deg, transparent 175deg, transparent 360deg)`,
+                    background: `conic-gradient(from 0deg, transparent 0deg, ${colorFrom} 45deg, ${colorTo} 95deg, transparent 155deg, transparent 360deg)`,
                 }}
             />
         </span>

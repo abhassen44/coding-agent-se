@@ -42,7 +42,7 @@ function getShellMode(pathname: string) {
             topNav: true,
             sidebar: false,
             dock: true,
-            mainClassName: "min-h-screen overflow-x-hidden pb-20",
+            mainClassName: "min-h-screen overflow-x-clip pb-20",
         };
     }
 
@@ -54,8 +54,8 @@ function getShellMode(pathname: string) {
         sidebar: true,
         dock: showDock,
         mainClassName: showDock
-            ? "pt-14 md:pl-56 min-h-screen overflow-x-hidden pb-20"
-            : "pt-14 md:pl-56 min-h-screen overflow-x-hidden",
+            ? "pt-14 md:pl-56 min-h-screen overflow-x-clip pb-20"
+            : "pt-14 md:pl-56 min-h-screen overflow-x-clip",
     };
 }
 

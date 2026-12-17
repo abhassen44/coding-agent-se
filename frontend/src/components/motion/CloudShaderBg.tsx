@@ -33,9 +33,9 @@ export function CloudShaderBg({ className = '' }: CloudShaderBgProps) {
         resize();
 
         const blobs = [
-            { x: 0.25, y: 0.35, r: 0.45, color: 'rgba(99, 102, 241, 0.16)', speed: 0.00035, phase: 0 },
-            { x: 0.72, y: 0.28, r: 0.42, color: 'rgba(34, 211, 238, 0.11)', speed: 0.00028, phase: 2.1 },
-            { x: 0.52, y: 0.74, r: 0.48, color: 'rgba(52, 211, 153, 0.07)', speed: 0.00022, phase: 4.3 },
+            { x: 0.25, y: 0.35, r: 0.45, color: 'rgba(242, 240, 234, 0.055)', speed: 0.00035, phase: 0 },
+            { x: 0.72, y: 0.28, r: 0.42, color: 'rgba(194, 234, 224, 0.065)', speed: 0.00028, phase: 2.1 },
+            { x: 0.52, y: 0.74, r: 0.48, color: 'rgba(245, 245, 245, 0.04)', speed: 0.00022, phase: 4.3 },
         ];
 
         const drawFrame = (time: number) => {
@@ -50,7 +50,7 @@ export function CloudShaderBg({ className = '' }: CloudShaderBgProps) {
                 const rad = Math.max(cw, ch) * b.r;
                 const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, rad);
                 g.addColorStop(0, b.color);
-                g.addColorStop(1, 'rgba(5, 6, 11, 0)');
+                g.addColorStop(1, 'rgba(9, 8, 2, 0)');
                 ctx.fillStyle = g;
                 ctx.fillRect(0, 0, cw, ch);
             }

@@ -53,15 +53,15 @@ function TreeNode({ node, depth, onSelect, selectedPath }: TreeNodeProps) {
                 style={{ paddingLeft: `${depth * 14 + 10}px` }}
                 className={`flex w-full items-center gap-2 border-l-2 py-1.5 pr-3 text-left transition-colors ${
                     isSelected
-                        ? "border-l-[#6366F1] bg-[#212645] text-[#EEF1FA]"
-                        : "border-l-transparent text-[#9BA3BC] hover:bg-[#181C32] hover:text-[#EEF1FA]"
+                        ? "border-l-[#C2EAE0] bg-[#141414] text-[#F5F5F5]"
+                        : "border-l-transparent text-[#F5F5F5]/65 hover:bg-[#141414]/60 hover:text-[#F5F5F5]"
                 }`}
             >
                 {hasChildren ? (
                     isOpen ? (
-                        <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#666F8D]" />
+                        <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#F5F5F5]/45" />
                     ) : (
-                        <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#666F8D]" />
+                        <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#F5F5F5]/45" />
                     )
                 ) : (
                     <span className="inline-block w-3.5 shrink-0" />
@@ -69,14 +69,14 @@ function TreeNode({ node, depth, onSelect, selectedPath }: TreeNodeProps) {
 
                 {isFolder ? (
                     isOpen ? (
-                        <FolderOpen className="h-3.5 w-3.5 shrink-0 text-[#93C5FD]" />
+                        <FolderOpen className="h-3.5 w-3.5 shrink-0 text-[#C2EAE0]" />
                     ) : (
-                        <Folder className="h-3.5 w-3.5 shrink-0 text-[#93C5FD]" />
+                        <Folder className="h-3.5 w-3.5 shrink-0 text-[#C2EAE0]" />
                     )
                 ) : (
                     <FileCode2
                         className={`h-3.5 w-3.5 shrink-0 ${
-                            isSelected ? "text-[#34D399]" : "text-[#666F8D]"
+                            isSelected ? "text-[#2CE890]" : "text-[#F5F5F5]/45"
                         }`}
                     />
                 )}
@@ -84,7 +84,7 @@ function TreeNode({ node, depth, onSelect, selectedPath }: TreeNodeProps) {
                 <span className="flex-1 truncate font-mono text-xs">{node.name}</span>
 
                 {!isFolder && node.size !== undefined ? (
-                    <span className="shrink-0 font-mono text-[10px] text-[#666F8D]">
+                    <span className="shrink-0 font-mono text-[10px] text-[#F5F5F5]/40">
                         {formatSize(node.size)}
                     </span>
                 ) : null}
@@ -109,12 +109,12 @@ function TreeNode({ node, depth, onSelect, selectedPath }: TreeNodeProps) {
 
 export default function FileTree({ files, onFileSelect, selectedPath }: FileTreeProps) {
     return (
-        <div className="flex h-full flex-col bg-[#131629] text-[#EEF1FA]">
-            <div className="flex items-center justify-between border-b border-[#323663] bg-[#0E1019] px-4 py-3">
-                <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#9BA3BC]">
+        <div className="flex h-full flex-col bg-[#0E0E0F] text-[#F5F5F5]">
+            <div className="flex items-center justify-between border-b border-white/[0.08] bg-[#0B0B0B] px-4 py-3">
+                <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#F5F5F5]/60">
                     REPOSITORY FILES
                 </span>
-                <span className="font-mono text-[10px] text-[#666F8D]">{files.length}</span>
+                <span className="font-mono text-[10px] text-[#F5F5F5]/45">{files.length}</span>
             </div>
 
             <div className="flex-1 overflow-y-auto py-1.5">
@@ -128,7 +128,7 @@ export default function FileTree({ files, onFileSelect, selectedPath }: FileTree
                     />
                 ))}
                 {files.length === 0 ? (
-                    <div className="px-4 py-8 text-center font-mono text-xs text-[#666F8D]">
+                    <div className="px-4 py-8 text-center font-mono text-xs text-[#F5F5F5]/45">
                         No files in this repository
                     </div>
                 ) : null}

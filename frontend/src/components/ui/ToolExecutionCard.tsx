@@ -12,7 +12,7 @@ export interface ToolCallCardData {
 }
 
 /**
- * Architectural tool-call inspection row for Workspace Copilot.
+ * Monochrome tool-call inspection row for Workspace Copilot.
  * Preserves `button` + `.animate-spin` selectors asserted by WorkspaceState.test.tsx.
  */
 export function ToolExecutionCard({ tool }: { tool: ToolCallCardData }) {
@@ -33,27 +33,27 @@ export function ToolExecutionCard({ tool }: { tool: ToolCallCardData }) {
         .join(", ");
 
     return (
-        <div className="border border-[#1F2233] bg-[#090B12] text-[11px] overflow-hidden rounded-none">
+        <div className="overflow-hidden rounded-[6px] border border-white/[0.08] bg-[#141414] text-[11px]">
             <button
                 type="button"
                 onClick={() => setExpanded((p) => !p)}
-                className="flex w-full items-center gap-2 px-2.5 py-2 text-left transition-colors hover:bg-[#181C32]"
+                className="flex w-full items-center gap-2 px-2.5 py-2 text-left transition-colors hover:bg-white/[0.04]"
             >
                 {tool.status === "running" ? (
-                    <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[#F59E0B]" />
+                    <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[#E8CB2C]" />
                 ) : tool.status === "done" ? (
-                    <Check className="h-3.5 w-3.5 shrink-0 text-[#34D399]" />
+                    <Check className="h-3.5 w-3.5 shrink-0 text-[#2CE890]" />
                 ) : (
-                    <X className="h-3.5 w-3.5 shrink-0 text-[#FF5543]" />
+                    <X className="h-3.5 w-3.5 shrink-0 text-[#FF4D55]" />
                 )}
 
-                <Wrench className="h-3 w-3 shrink-0 text-[#9BA3BC]" />
-                <span className="font-mono font-semibold text-[#EEF1FA] shrink-0">{tool.name}</span>
+                <Wrench className="h-3 w-3 shrink-0 text-[#F5F5F5]/50" />
+                <span className="shrink-0 font-mono font-semibold text-[#F5F5F5]">{tool.name}</span>
 
                 {fileArg ? (
-                    <span className="truncate font-mono text-[10px] text-[#93C5FD] flex-1">{fileArg}</span>
+                    <span className="flex-1 truncate font-mono text-[10px] text-[#C2EAE0]">{fileArg}</span>
                 ) : (
-                    <span className="truncate font-mono text-[10px] text-[#666F8D] flex-1">
+                    <span className="flex-1 truncate font-mono text-[10px] text-[#F5F5F5]/40">
                         {argSummary ? `(${argSummary})` : ""}
                     </span>
                 )}
@@ -70,16 +70,16 @@ export function ToolExecutionCard({ tool }: { tool: ToolCallCardData }) {
 
                 {tool.output ? (
                     expanded ? (
-                        <ChevronUp className="h-3 w-3 shrink-0 text-[#666F8D]" />
+                        <ChevronUp className="h-3 w-3 shrink-0 text-[#F5F5F5]/40" />
                     ) : (
-                        <ChevronDown className="h-3 w-3 shrink-0 text-[#666F8D]" />
+                        <ChevronDown className="h-3 w-3 shrink-0 text-[#F5F5F5]/40" />
                     )
                 ) : null}
             </button>
 
             {expanded && tool.output ? (
-                <div className="max-h-36 overflow-y-auto border-t border-[#1F2233] bg-[#07080D] px-3 py-2">
-                    <pre className="whitespace-pre-wrap break-words font-mono text-[10px] text-[#9BA3BC]">
+                <div className="max-h-36 overflow-y-auto border-t border-white/[0.08] bg-[#090802] px-3 py-2">
+                    <pre className="whitespace-pre-wrap break-words font-mono text-[10px] text-[#F5F5F5]/65">
                         {tool.output}
                     </pre>
                 </div>

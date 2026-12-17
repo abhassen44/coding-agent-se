@@ -3,56 +3,56 @@
 import { createTheme } from '@mui/material/styles';
 
 /**
- * Obsidian 3D Motion Dark Theme for Material UI v9 (Frontend 2).
- * Keeps all surfaces deeply dark (#05060B -> #0E111A -> #151A28) with crisp luminous rims.
+ * Akai Editorial Monochrome Dark Theme for Material UI v9.
+ * Warm obsidian (#090802 -> #0E0E0F -> #141414), bone paper (#F5F5F5), single pale mint accent (#C2EAE0).
  */
 export const muiDarkTheme = createTheme({
     palette: {
         mode: 'dark',
         primary: {
-            main: '#6366F1',
-            light: '#818CF8',
-            dark: '#4F46E5',
-            contrastText: '#EEF1FA',
+            main: '#C2EAE0',
+            light: '#D6F3EB',
+            dark: '#9ED4C6',
+            contrastText: '#090802',
         },
         secondary: {
-            main: '#22D3EE',
-            light: '#67E8F9',
-            dark: '#06B6D4',
-            contrastText: '#05060B',
+            main: '#F5F5F5',
+            light: '#FFFFFF',
+            dark: '#A1A1A1',
+            contrastText: '#090802',
         },
         success: {
-            main: '#34D399',
-            contrastText: '#05060B',
+            main: '#2CE890',
+            contrastText: '#090802',
         },
         error: {
-            main: '#FF5543',
-            contrastText: '#EEF1FA',
+            main: '#FF4D55',
+            contrastText: '#F5F5F5',
         },
         warning: {
-            main: '#F59E0B',
-            contrastText: '#05060B',
+            main: '#E8CB2C',
+            contrastText: '#090802',
         },
         background: {
-            default: '#05060B',
-            paper: '#0E111A',
+            default: '#090802',
+            paper: '#141414',
         },
         text: {
-            primary: '#EEF1FA',
-            secondary: '#9BA3BC',
-            disabled: '#666F8D',
+            primary: '#F5F5F5',
+            secondary: 'rgba(245, 245, 245, 0.56)',
+            disabled: 'rgba(245, 245, 245, 0.35)',
         },
-        divider: 'rgba(148, 163, 184, 0.16)',
+        divider: 'rgba(255, 255, 255, 0.08)',
     },
     shape: {
-        borderRadius: 8,
+        borderRadius: 6,
     },
     typography: {
         fontFamily: 'var(--font-sans), Inter, system-ui, sans-serif',
-        h1: { fontFamily: 'var(--font-display), Space Grotesk, system-ui, sans-serif', fontWeight: 500 },
-        h2: { fontFamily: 'var(--font-display), Space Grotesk, system-ui, sans-serif', fontWeight: 500 },
-        h3: { fontFamily: 'var(--font-display), Space Grotesk, system-ui, sans-serif', fontWeight: 500 },
-        h4: { fontFamily: 'var(--font-display), Space Grotesk, system-ui, sans-serif', fontWeight: 500 },
+        h1: { fontFamily: 'var(--font-display), Geist, system-ui, sans-serif', fontWeight: 400 },
+        h2: { fontFamily: 'var(--font-display), Geist, system-ui, sans-serif', fontWeight: 400 },
+        h3: { fontFamily: 'var(--font-display), Geist, system-ui, sans-serif', fontWeight: 400 },
+        h4: { fontFamily: 'var(--font-display), Geist, system-ui, sans-serif', fontWeight: 400 },
         button: {
             textTransform: 'none',
             fontWeight: 500,
@@ -62,28 +62,29 @@ export const muiDarkTheme = createTheme({
         MuiPaper: {
             styleOverrides: {
                 root: {
-                    backgroundColor: '#0E111A',
+                    backgroundColor: '#141414',
                     backgroundImage: 'none',
-                    border: '1px solid rgba(148, 163, 184, 0.16)',
+                    border: '1px solid rgba(255, 255, 255, 0.1)',
                 },
             },
         },
         MuiDialog: {
             styleOverrides: {
                 paper: {
-                    backgroundColor: '#0E111A',
-                    border: '1px solid rgba(99, 102, 241, 0.35)',
-                    boxShadow: '0 24px 64px rgba(0, 0, 0, 0.72)',
-                    backdropFilter: 'blur(16px)',
+                    backgroundColor: '#141414',
+                    border: '1px solid rgba(255, 255, 255, 0.14)',
+                    boxShadow: '0 24px 64px rgba(0, 0, 0, 0.85)',
+                    borderRadius: '10px',
                 },
             },
         },
         MuiAccordion: {
             styleOverrides: {
                 root: {
-                    backgroundColor: '#0E111A',
+                    backgroundColor: 'transparent',
                     backgroundImage: 'none',
-                    border: '1px solid rgba(148, 163, 184, 0.14)',
+                    border: 'none',
+                    borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
                     boxShadow: 'none',
                     '&::before': { display: 'none' },
                 },
@@ -92,9 +93,9 @@ export const muiDarkTheme = createTheme({
         MuiTooltip: {
             styleOverrides: {
                 tooltip: {
-                    backgroundColor: '#151A28',
-                    color: '#EEF1FA',
-                    border: '1px solid rgba(99, 102, 241, 0.35)',
+                    backgroundColor: '#141414',
+                    color: '#F5F5F5',
+                    border: '1px solid rgba(255, 255, 255, 0.12)',
                     fontFamily: 'var(--font-mono), monospace',
                     fontSize: '11px',
                 },
@@ -111,12 +112,12 @@ export const muiDarkTheme = createTheme({
         MuiLinearProgress: {
             styleOverrides: {
                 root: {
-                    backgroundColor: 'rgba(148, 163, 184, 0.12)',
+                    backgroundColor: 'rgba(255, 255, 255, 0.08)',
                     borderRadius: 999,
-                    height: 6,
+                    height: 4,
                 },
                 bar: {
-                    background: 'linear-gradient(90deg, #6366F1 0%, #22D3EE 65%, #34D399 100%)',
+                    backgroundColor: '#C2EAE0',
                     borderRadius: 999,
                 },
             },

@@ -10,11 +10,11 @@ interface GridRailContainerProps {
 }
 
 const SURFACE_CLASS: Record<NonNullable<GridRailContainerProps["surface"]>, string> = {
-    obsidian: "bg-[#07080D]",
-    surface: "bg-[#0E1019]",
-    band: "indigo-starfield",
-    elevated: "bg-[#181C32]",
-    spotlight: "bg-[#16192C]",
+    obsidian: "bg-[#090802]",
+    surface: "bg-[#0B0B0B]",
+    band: "akai-halftone-surface",
+    elevated: "bg-[#141414]",
+    spotlight: "bg-[#1A1A1A]",
 };
 
 /**
@@ -28,7 +28,7 @@ export function GridRailContainer({
     railColor = "hairline",
     as: Tag = "section",
 }: GridRailContainerProps) {
-    const borderCls = railColor === "indigo" ? "border-[#2E3459]" : "border-[#1F2233]";
+    const borderCls = railColor === "indigo" ? "border-white/[0.12]" : "border-white/[0.08]";
 
     return (
         <Tag className={`w-full ${SURFACE_CLASS[surface]} ${className}`}>

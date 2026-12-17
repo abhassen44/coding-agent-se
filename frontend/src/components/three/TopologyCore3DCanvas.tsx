@@ -40,21 +40,19 @@ function IridescentTopologyRig({ scrollProgress }: MeshRigProps) {
 
     return (
         <group ref={groupRef}>
-            {/* Physical obsidian-iridescent glass knot */}
+            {/* Physical obsidian-monochrome knot */}
             <mesh scale={0.92}>
                 <torusKnotGeometry args={[0.88, 0.26, 180, 32]} />
                 <meshPhysicalMaterial
-                    color="#0E1430"
-                    emissive="#312E81"
-                    emissiveIntensity={0.5}
-                    metalness={0.35}
-                    roughness={0.14}
-                    transmission={0.58}
-                    thickness={1.4}
-                    iridescence={1.0}
-                    iridescenceIOR={1.42}
-                    clearcoat={1.0}
-                    clearcoatRoughness={0.1}
+                    color="#141414"
+                    emissive="#1C1B16"
+                    emissiveIntensity={0.35}
+                    metalness={0.45}
+                    roughness={0.22}
+                    transmission={0.35}
+                    thickness={1.2}
+                    clearcoat={0.9}
+                    clearcoatRoughness={0.18}
                 />
             </mesh>
 
@@ -62,12 +60,12 @@ function IridescentTopologyRig({ scrollProgress }: MeshRigProps) {
             <mesh ref={wireRef} scale={1.72}>
                 <icosahedronGeometry args={[1, 1]} />
                 <meshStandardMaterial
-                    color="#22D3EE"
-                    emissive="#6366F1"
-                    emissiveIntensity={0.65}
+                    color="#F2F0EA"
+                    emissive="#C2EAE0"
+                    emissiveIntensity={0.25}
                     wireframe
                     transparent
-                    opacity={0.28}
+                    opacity={0.22}
                 />
             </mesh>
 
@@ -75,11 +73,11 @@ function IridescentTopologyRig({ scrollProgress }: MeshRigProps) {
             <mesh ref={ringRef} rotation={[Math.PI / 2.4, 0.2, 0]}>
                 <torusGeometry args={[1.65, 0.014, 16, 100]} />
                 <meshStandardMaterial
-                    color="#34D399"
-                    emissive="#22D3EE"
-                    emissiveIntensity={0.9}
+                    color="#C2EAE0"
+                    emissive="#F2F0EA"
+                    emissiveIntensity={0.4}
                     transparent
-                    opacity={0.55}
+                    opacity={0.45}
                 />
             </mesh>
         </group>
@@ -94,10 +92,10 @@ export default function TopologyCore3DCanvas({ scrollProgress = 0 }: MeshRigProp
             gl={{ alpha: true, antialias: true, powerPreference: 'high-performance' }}
             style={{ background: 'transparent' }}
         >
-            <ambientLight intensity={0.45} color="#C7D2FE" />
-            <directionalLight position={[4, 5, 4]} intensity={1.8} color="#818CF8" />
-            <pointLight position={[-4, -3, 3]} intensity={2.2} color="#22D3EE" />
-            <pointLight position={[3, -2, -2]} intensity={1.4} color="#34D399" />
+            <ambientLight intensity={0.45} color="#F2F0EA" />
+            <directionalLight position={[4, 5, 4]} intensity={1.8} color="#F5F5F5" />
+            <pointLight position={[-4, -3, 3]} intensity={1.8} color="#C2EAE0" />
+            <pointLight position={[3, -2, -2]} intensity={1.1} color="#F2F0EA" />
             <IridescentTopologyRig scrollProgress={scrollProgress} />
         </Canvas>
     );

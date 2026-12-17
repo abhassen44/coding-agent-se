@@ -74,55 +74,55 @@ export function CommandTerminal() {
     };
 
     return (
-        <div className="w-full border border-[#323663] bg-[#0E1019] rounded-[2px]">
+        <div className="w-full rounded-lg border border-white/[0.12] bg-[#0B0B0B]">
             {/* Window Header */}
-            <div className="flex items-center justify-between border-b border-[#1F2233] bg-[#090B12] px-4 py-2.5">
+            <div className="flex items-center justify-between border-b border-white/[0.08] bg-[#141414] px-4 py-2.5">
                 <div className="flex items-center gap-2">
-                    <span className="inline-block h-2 w-2 bg-[#323663]" aria-hidden="true" />
-                    <span className="inline-block h-2 w-2 bg-[#666F8D]" aria-hidden="true" />
-                    <span className="inline-block h-2 w-2 bg-[#34D399]" aria-hidden="true" />
-                    <span className="ml-2 font-mono text-[11px] text-[#9BA3BC]">
+                    <span className="inline-block h-2 w-2 rounded-full bg-[#FF4D55]" aria-hidden="true" />
+                    <span className="inline-block h-2 w-2 rounded-full bg-[#E8CB2C]" aria-hidden="true" />
+                    <span className="inline-block h-2 w-2 rounded-full bg-[#2CE890]" aria-hidden="true" />
+                    <span className="ml-2 font-mono text-[11px] text-[#F5F5F5]/60">
                         ica-sandbox — /workspace/core-engine
                     </span>
                 </div>
                 <button
                     type="button"
                     onClick={handleCopy}
-                    className="inline-flex items-center gap-1.5 border border-[#1F2233] bg-[#0E1019] px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-[#9BA3BC] transition-colors hover:border-[#6366F1] hover:text-[#EEF1FA]"
+                    className="inline-flex items-center gap-1.5 rounded border border-white/[0.1] bg-[#090802] px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-[#F5F5F5]/65 transition-colors hover:border-[#C2EAE0]/60 hover:text-[#F5F5F5]"
                 >
-                    {copied ? <Check className="h-3 w-3 text-[#34D399]" /> : <Copy className="h-3 w-3" />}
+                    {copied ? <Check className="h-3 w-3 text-[#2CE890]" /> : <Copy className="h-3 w-3" />}
                     {copied ? "COPIED" : "COPY"}
                 </button>
             </div>
 
             {/* Terminal Stream Body */}
-            <div className="min-h-[268px] space-y-2.5 bg-[#090B12] px-5 py-5 font-mono text-[12px] leading-relaxed sm:text-[13px]">
+            <div className="min-h-[268px] space-y-2.5 bg-[#090802] px-5 py-5 font-mono text-[12px] leading-relaxed sm:text-[13px]">
                 {current.lines.map((line, index) => {
                     if (line.kind === "prompt") {
                         return (
-                            <div key={index} className="text-[#93C5FD] break-words">
+                            <div key={index} className="text-[#C2EAE0] break-words">
                                 {line.text}
                             </div>
                         );
                     }
                     if (line.kind === "success") {
                         return (
-                            <div key={index} className="text-[#34D399] break-words">
+                            <div key={index} className="text-[#2CE890] break-words">
                                 {line.text}
                             </div>
                         );
                     }
                     if (line.kind === "ready") {
                         return (
-                            <div key={index} className="flex items-center gap-2 pt-2 text-[#EEF1FA]">
-                                <span className="inline-block h-2 w-2 bg-[#2EFF7B]" aria-hidden="true" />
+                            <div key={index} className="flex items-center gap-2 pt-2 text-[#F5F5F5]">
+                                <span className="inline-block h-2 w-2 rounded-full bg-[#2CE890]" aria-hidden="true" />
                                 <span>{line.text}</span>
-                                <span className="inline-block h-4 w-2 bg-[#34D399] animate-pulse" aria-hidden="true" />
+                                <span className="inline-block h-4 w-2 bg-[#C2EAE0] animate-pulse" aria-hidden="true" />
                             </div>
                         );
                     }
                     return (
-                        <div key={index} className="text-[#9BA3BC] break-words">
+                        <div key={index} className="text-[#F5F5F5]/60 break-words">
                             {line.text}
                         </div>
                     );
@@ -130,7 +130,7 @@ export function CommandTerminal() {
             </div>
 
             {/* Bottom Mode Switcher */}
-            <div className="flex items-center gap-6 border-t border-[#1F2233] bg-[#0E1019] px-5">
+            <div className="flex items-center gap-6 border-t border-white/[0.08] bg-[#0B0B0B] px-5">
                 {(Object.keys(TAB_DATA) as TerminalTab[]).map((tabKey) => {
                     const isActive = activeTab === tabKey;
                     return (
@@ -140,8 +140,8 @@ export function CommandTerminal() {
                             onClick={() => setActiveTab(tabKey)}
                             className={`border-b-2 py-3 font-mono text-[11px] uppercase tracking-[0.14em] transition-colors ${
                                 isActive
-                                    ? "border-[#34D399] text-[#EEF1FA] font-semibold"
-                                    : "border-transparent text-[#666F8D] hover:text-[#9BA3BC]"
+                                    ? "border-[#C2EAE0] text-[#F5F5F5] font-semibold"
+                                    : "border-transparent text-[#F5F5F5]/45 hover:text-[#F5F5F5]"
                             }`}
                         >
                             {TAB_DATA[tabKey].label}

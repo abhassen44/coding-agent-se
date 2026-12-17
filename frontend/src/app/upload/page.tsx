@@ -320,7 +320,7 @@ export default function UploadPage() {
     })();
 
     return (
-        <DarkGradientBg className="min-h-[calc(100vh-3.5rem)] text-[#EEF1FA]">
+        <DarkGradientBg className="min-h-[calc(100vh-3.5rem)] text-[#F5F5F5]">
             <div className="mx-auto max-w-7xl px-6 pt-8 pb-12">
                 {/* Header */}
                 <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -330,10 +330,10 @@ export default function UploadPage() {
                             detail="AST + PGVECTOR PIPELINE"
                             status={isImporting ? "busy" : "online"}
                         />
-                        <h1 className="mt-3 font-display text-3xl font-medium tracking-tight text-[#EEF1FA] lg:text-4xl">
+                        <h1 className="mt-3 font-display text-3xl font-normal tracking-[-0.02em] text-[#F5F5F5] lg:text-4xl">
                             Upload Files &amp; GitHub Import
                         </h1>
-                        <p className="mt-2 max-w-2xl text-sm text-[#9BA3BC]">
+                        <p className="mt-2 max-w-2xl text-sm text-[#F5F5F5]/60">
                             Upload source archives or clone public Git repositories into AST-chunked pgvector context.
                         </p>
                     </div>
@@ -349,8 +349,8 @@ export default function UploadPage() {
                     <div className="flex flex-col gap-6 lg:col-span-5">
                         <ShineBorder borderRadius="12px" innerClassName="p-6">
                             <div className="mb-4 flex items-center justify-between">
-                                <h2 className="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-[0.12em] text-[#EEF1FA]">
-                                    <FolderGit2 className="h-4 w-4 text-[#34D399]" />
+                                <h2 className="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-[0.12em] text-[#F5F5F5]">
+                                    <FolderGit2 className="h-4 w-4 text-[#C2EAE0]" />
                                     Target Repository
                                 </h2>
                                 <MonoBadge variant="outline">{repositories.length} REPOS</MonoBadge>
@@ -365,7 +365,7 @@ export default function UploadPage() {
                                 onChange={(event) =>
                                     setSelectedRepo(event.target.value ? Number(event.target.value) : null)
                                 }
-                                className="mb-5 h-10 w-full rounded-lg border border-slate-400/20 bg-[#05060B] px-3 font-mono text-xs text-[#EEF1FA] focus:border-[#6366F1] focus:outline-none"
+                                className="mb-5 h-10 w-full rounded-lg border border-white/[0.12] bg-[#090802] px-3 font-mono text-xs text-[#F5F5F5] focus:border-[#C2EAE0] focus:outline-none"
                             >
                                 <option value="">Standalone (No Repository)</option>
                                 {repositories.map((repo) => (
@@ -375,8 +375,8 @@ export default function UploadPage() {
                                 ))}
                             </select>
 
-                            <div className="border-t border-slate-400/15 pt-4">
-                                <div className="mb-3 font-mono text-[10px] uppercase tracking-[0.14em] text-[#666F8D]">
+                            <div className="border-t border-white/[0.08] pt-4">
+                                <div className="mb-3 font-mono text-[10px] uppercase tracking-[0.14em] text-[#F5F5F5]/45">
                                     OR CREATE NEW REPOSITORY
                                 </div>
                                 <div className="space-y-2.5">
@@ -385,14 +385,14 @@ export default function UploadPage() {
                                         placeholder="Repository name"
                                         value={newRepoName}
                                         onChange={(event) => setNewRepoName(event.target.value)}
-                                        className="h-9 w-full rounded-lg border border-slate-400/20 bg-[#05060B] px-3 font-mono text-xs text-[#EEF1FA] placeholder:text-[#666F8D] focus:border-[#6366F1] focus:outline-none"
+                                        className="h-9 w-full rounded-lg border border-white/[0.12] bg-[#090802] px-3 font-mono text-xs text-[#F5F5F5] placeholder:text-[#F5F5F5]/30 focus:border-[#C2EAE0] focus:outline-none"
                                     />
                                     <input
                                         type="text"
                                         placeholder="Description (optional)"
                                         value={newRepoDesc}
                                         onChange={(event) => setNewRepoDesc(event.target.value)}
-                                        className="h-9 w-full rounded-lg border border-slate-400/20 bg-[#05060B] px-3 font-mono text-xs text-[#EEF1FA] placeholder:text-[#666F8D] focus:border-[#6366F1] focus:outline-none"
+                                        className="h-9 w-full rounded-lg border border-white/[0.12] bg-[#090802] px-3 font-mono text-xs text-[#F5F5F5] placeholder:text-[#F5F5F5]/30 focus:border-[#C2EAE0] focus:outline-none"
                                     />
                                     <SharpButton
                                         variant="primary"
@@ -409,9 +409,9 @@ export default function UploadPage() {
                         </ShineBorder>
 
                         {/* Dropzone with Animated BorderBeam */}
-                        <div className="rounded-xl border border-slate-400/15 bg-[#0E111A]/90 p-6 backdrop-blur-xl">
-                            <h2 className="mb-4 flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-[0.12em] text-[#EEF1FA]">
-                                <UploadIcon className="h-4 w-4 text-[#22D3EE]" />
+                        <div className="rounded-xl border border-white/[0.08] bg-[#0B0B0B] p-6">
+                            <h2 className="mb-4 flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-[0.12em] text-[#F5F5F5]">
+                                <UploadIcon className="h-4 w-4 text-[#C2EAE0]" />
                                 Upload Code &amp; Documents
                             </h2>
 
@@ -425,34 +425,34 @@ export default function UploadPage() {
                                 onClick={() => fileInputRef.current?.click()}
                                 className={`relative cursor-pointer overflow-hidden rounded-xl border border-dashed p-8 text-center transition-colors ${
                                     isDragging
-                                        ? "border-[#22D3EE] bg-[#151A28]"
-                                        : "border-slate-400/25 bg-[#05060B]/90 hover:border-[#6366F1]/70 hover:bg-[#111626]"
+                                        ? "border-[#C2EAE0] bg-[#141414]"
+                                        : "border-white/[0.16] bg-[#090802] hover:border-[#C2EAE0]/60 hover:bg-[#111111]"
                                 }`}
                             >
                                 <BorderBeam
                                     active={isDragging}
                                     durationSec={3}
-                                    colorFrom="#22D3EE"
-                                    colorTo="#34D399"
+                                    colorFrom="#C2EAE0"
+                                    colorTo="#F5F5F5"
                                 />
-                                <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl border border-slate-400/20 bg-[#0E111A]">
+                                <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl border border-white/[0.12] bg-[#141414]">
                                     <UploadIcon
                                         className={`h-5 w-5 ${
-                                            isDragging ? "text-[#34D399]" : "text-[#22D3EE]"
+                                            isDragging ? "text-[#2CE890]" : "text-[#C2EAE0]"
                                         }`}
                                     />
                                 </div>
-                                <p className="font-display text-sm font-medium text-[#EEF1FA]">
+                                <p className="font-display text-sm font-medium text-[#F5F5F5]">
                                     {isDragging ? "Release to upload files" : "Drag & drop files or archives"}
                                 </p>
-                                <p className="mt-1 font-mono text-xs text-[#9BA3BC]">
-                                    or <span className="text-[#34D399]">click to browse</span>
+                                <p className="mt-1 font-mono text-xs text-[#F5F5F5]/55">
+                                    or <span className="text-[#C2EAE0]">click to browse</span>
                                 </p>
                                 <div className="mt-4 flex flex-wrap justify-center gap-1.5">
                                     {["PY", "TS", "JS", "GO", "RUST", "PDF", "MD"].map((tag) => (
                                         <span
                                             key={tag}
-                                            className="rounded border border-slate-400/15 bg-[#0E111A] px-2 py-0.5 font-mono text-[10px] text-[#9BA3BC]"
+                                            className="rounded border border-white/[0.08] bg-[#141414] px-2 py-0.5 font-mono text-[10px] text-[#F5F5F5]/60"
                                         >
                                             {tag}
                                         </span>
@@ -473,16 +473,16 @@ export default function UploadPage() {
 
                     {/* Right Column (7 cols): GitHub Importer + 4-Stage Pipeline + Ledger */}
                     <div className="flex flex-col gap-6 lg:col-span-7">
-                        <div className="rounded-xl border border-slate-400/15 bg-[#0E111A]/90 p-6 backdrop-blur-xl">
+                        <div className="rounded-xl border border-white/[0.08] bg-[#0B0B0B] p-6">
                             <div className="mb-4 flex items-center justify-between gap-2">
-                                <h2 className="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-[0.12em] text-[#EEF1FA]">
-                                    <Github className="h-4 w-4 text-[#34D399]" />
+                                <h2 className="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-[0.12em] text-[#F5F5F5]">
+                                    <Github className="h-4 w-4 text-[#C2EAE0]" />
                                     Repository Ingestion Staging
                                 </h2>
                                 <MonoBadge variant="emerald">AST CLONE + INDEX</MonoBadge>
                             </div>
 
-                            <p className="mb-4 text-xs text-[#9BA3BC]">
+                            <p className="mb-4 text-xs text-[#F5F5F5]/60">
                                 Enter a public GitHub HTTPS URL to clone, parse syntax definitions, and generate embeddings.
                             </p>
 
@@ -495,7 +495,7 @@ export default function UploadPage() {
                                     onKeyDown={(event) => {
                                         if (event.key === "Enter") void handleGitHubImport();
                                     }}
-                                    className="h-10 flex-1 rounded-lg border border-slate-400/20 bg-[#05060B] px-3 font-mono text-xs text-[#EEF1FA] placeholder:text-[#666F8D] focus:border-[#6366F1] focus:outline-none"
+                                    className="h-10 flex-1 rounded-lg border border-white/[0.12] bg-[#090802] px-3 font-mono text-xs text-[#F5F5F5] placeholder:text-[#F5F5F5]/30 focus:border-[#C2EAE0] focus:outline-none"
                                 />
                                 <SharpButton
                                     variant="primary"
@@ -516,10 +516,10 @@ export default function UploadPage() {
                             </div>
 
                             {/* 4-Stage Pipeline Indicator + Material UI LinearProgress */}
-                            <div className="mt-5 rounded-xl border border-slate-400/15 bg-[#05060B]/90 p-4">
-                                <div className="mb-3 flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.14em] text-[#9BA3BC]">
+                            <div className="mt-5 rounded-xl border border-white/[0.08] bg-[#090802] p-4">
+                                <div className="mb-3 flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.14em] text-[#F5F5F5]/55">
                                     <span>PIPELINE STATUS</span>
-                                    <span className="text-[#22D3EE]">
+                                    <span className="text-[#C2EAE0]">
                                         {importProgress ? `${importProgress.percent}% // ACTIVE` : "READY"}
                                     </span>
                                 </div>
@@ -533,10 +533,10 @@ export default function UploadPage() {
                                                 key={stage.key}
                                                 className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 font-mono text-[11px] transition-colors ${
                                                     isCurrent
-                                                        ? "border-[#22D3EE]/60 bg-[#151A28] text-[#EEF1FA]"
+                                                        ? "border-[#C2EAE0]/60 bg-[#141414] text-[#F5F5F5]"
                                                         : isDone
-                                                          ? "border-[#34D399]/40 bg-[#0D1A18] text-[#34D399]"
-                                                          : "border-slate-400/10 bg-[#0E111A] text-[#666F8D]"
+                                                          ? "border-[#2CE890]/40 bg-[#0D1611] text-[#2CE890]"
+                                                          : "border-white/[0.06] bg-[#0E0E0F] text-[#F5F5F5]/40"
                                                 }`}
                                             >
                                                 <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-current text-[10px]">
@@ -551,10 +551,10 @@ export default function UploadPage() {
                                 {importProgress ? (
                                     <div className="mt-4 space-y-2">
                                         <div className="flex items-center justify-between font-mono text-xs">
-                                            <span className="truncate text-[#EEF1FA]">
+                                            <span className="truncate text-[#F5F5F5]">
                                                 {importProgress.message || "Indexing repository..."}
                                             </span>
-                                            <span className="shrink-0 font-bold text-[#34D399]">
+                                            <span className="shrink-0 font-bold text-[#C2EAE0]">
                                                 {importProgress.percent}%
                                             </span>
                                         </div>
@@ -570,8 +570,8 @@ export default function UploadPage() {
                                 <div
                                     className={`mt-4 flex items-center justify-between gap-3 rounded-lg border px-4 py-3 font-mono text-xs ${
                                         importStatus.startsWith("Error:")
-                                            ? "border-[#FF5543]/70 bg-[#FF5543]/15 text-[#FFB4A9]"
-                                            : "border-[#34D399]/60 bg-[#34D399]/10 text-[#34D399]"
+                                            ? "border-[#FF4D55]/60 bg-[#FF4D55]/15 text-[#FF8C91]"
+                                            : "border-[#2CE890]/50 bg-[#2CE890]/10 text-[#2CE890]"
                                     }`}
                                 >
                                     <span className="flex items-center gap-2">
@@ -583,7 +583,7 @@ export default function UploadPage() {
                                         {importStatus}
                                     </span>
                                     {!importStatus.startsWith("Error:") && !isImporting ? (
-                                        <Link href="/repository" className="underline hover:text-[#EEF1FA]">
+                                        <Link href="/repository" className="underline hover:text-[#F5F5F5]">
                                             Open Explorer -&gt;
                                         </Link>
                                     ) : null}
@@ -592,16 +592,16 @@ export default function UploadPage() {
                         </div>
 
                         {/* Animated Ingestion Ledger */}
-                        <div className="flex-1 rounded-xl border border-slate-400/15 bg-[#0E111A]/90 p-6 backdrop-blur-xl">
+                        <div className="flex-1 rounded-xl border border-white/[0.08] bg-[#0B0B0B] p-6">
                             <div className="mb-4 flex items-center justify-between">
-                                <span className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-[#EEF1FA]">
+                                <span className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-[#F5F5F5]">
                                     Ingestion Ledger ({files.length})
                                 </span>
                                 {files.length > 0 ? (
                                     <button
                                         type="button"
                                         onClick={() => setFiles([])}
-                                        className="font-mono text-[11px] uppercase tracking-wider text-[#9BA3BC] hover:text-[#FF5543]"
+                                        className="font-mono text-[11px] uppercase tracking-wider text-[#F5F5F5]/55 hover:text-[#FF4D55]"
                                     >
                                         Clear List
                                     </button>
@@ -609,16 +609,16 @@ export default function UploadPage() {
                             </div>
 
                             {files.length === 0 ? (
-                                <div className="flex min-h-[200px] flex-col items-center justify-center rounded-xl border border-slate-400/10 bg-[#05060B]/80 p-6 text-center">
-                                    <span className="font-mono text-xs uppercase tracking-[0.12em] text-[#666F8D]">
+                                <div className="flex min-h-[200px] flex-col items-center justify-center rounded-xl border border-white/[0.06] bg-[#090802] p-6 text-center">
+                                    <span className="font-mono text-xs uppercase tracking-[0.12em] text-[#F5F5F5]/40">
                                         NO UPLOADS IN CURRENT SESSION
                                     </span>
-                                    <p className="mt-1.5 text-xs text-[#9BA3BC]">
+                                    <p className="mt-1.5 text-xs text-[#F5F5F5]/55">
                                         Files uploaded above appear here with AST chunking status.
                                     </p>
                                 </div>
                             ) : (
-                                <div className="divide-y divide-slate-400/10 overflow-hidden rounded-xl border border-slate-400/15 bg-[#05060B]/80">
+                                <div className="divide-y divide-white/[0.08] overflow-hidden rounded-xl border border-white/[0.08] bg-[#090802]">
                                     <AnimatePresence initial={false}>
                                         {files.map((file) => (
                                             <motion.div
@@ -629,16 +629,16 @@ export default function UploadPage() {
                                                 className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
                                             >
                                                 <div className="min-w-0 flex-1">
-                                                    <div className="truncate font-mono text-xs font-medium text-[#EEF1FA]">
+                                                    <div className="truncate font-mono text-xs font-medium text-[#F5F5F5]">
                                                         {file.name}
                                                     </div>
-                                                    <div className="mt-0.5 flex items-center gap-2 font-mono text-[10px] text-[#666F8D]">
+                                                    <div className="mt-0.5 flex items-center gap-2 font-mono text-[10px] text-[#F5F5F5]/45">
                                                         <span>{formatSize(file.size)}</span>
                                                         {file.language ? (
-                                                            <span className="text-[#22D3EE]">· {file.language}</span>
+                                                            <span className="text-[#C2EAE0]">· {file.language}</span>
                                                         ) : null}
                                                         {file.error ? (
-                                                            <span className="text-[#FFB4A9]">· {file.error}</span>
+                                                            <span className="text-[#FF8C91]">· {file.error}</span>
                                                         ) : null}
                                                     </div>
                                                 </div>

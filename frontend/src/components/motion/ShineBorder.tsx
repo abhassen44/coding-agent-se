@@ -11,14 +11,14 @@ interface ShineBorderProps {
 }
 
 /**
- * Metallic animated shine perimeter inspired by 21st.dev/@dillionverma/shine-border.
+ * Clean monochrome hairline container with subtle warm-bone/mint perimeter shimmer.
  */
 export function ShineBorder({
     children,
     className = '',
     innerClassName = '',
-    borderRadius = '12px',
-    colors = ['#6366F1', '#22D3EE', '#34D399'],
+    borderRadius = '8px',
+    colors = ['rgba(255, 255, 255, 0.16)', '#C2EAE0', 'rgba(255, 255, 255, 0.16)'],
 }: ShineBorderProps) {
     return (
         <div
@@ -27,7 +27,7 @@ export function ShineBorder({
         >
             <div
                 aria-hidden="true"
-                className="animate-shine-sweep pointer-events-none absolute inset-0 opacity-70"
+                className="animate-shine-sweep pointer-events-none absolute inset-0 opacity-60"
                 style={{
                     borderRadius,
                     backgroundImage: `radial-gradient(transparent, transparent, ${colors[0]}, ${colors[1]}, ${colors[2]}, transparent, transparent)`,
@@ -35,7 +35,7 @@ export function ShineBorder({
                 }}
             />
             <div
-                className={`relative h-full w-full bg-[#0E111A]/95 backdrop-blur-xl ${innerClassName}`}
+                className={`relative h-full w-full bg-[#0E0E0F] ${innerClassName}`}
                 style={{ borderRadius: `calc(${borderRadius} - 1px)` }}
             >
                 {children}

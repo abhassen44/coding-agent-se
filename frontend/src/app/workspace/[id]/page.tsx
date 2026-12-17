@@ -75,11 +75,11 @@ function ResizeHandle({
                 className={`group relative z-20 -mx-1 hidden h-full w-2 shrink-0 cursor-ew-resize select-none items-center justify-center sm:flex ${className}`}
             >
                 <span
-                    className={`pointer-events-none absolute inset-y-0 left-1/2 w-[2px] -translate-x-1/2 transition-colors ${active ? 'bg-[#6366F1]' : 'bg-transparent group-hover:bg-[#6366F1]/80'
+                    className={`pointer-events-none absolute inset-y-0 left-1/2 w-[2px] -translate-x-1/2 transition-colors ${active ? 'bg-[#C2EAE0]' : 'bg-transparent group-hover:bg-[#C2EAE0]/70'
                         }`}
                 />
                 <span
-                    className={`pointer-events-none relative h-8 w-[3px] transition-colors ${active ? 'bg-[#6366F1]' : 'bg-[#323663]/70 group-hover:bg-[#6366F1]'
+                    className={`pointer-events-none relative h-8 w-[3px] transition-colors ${active ? 'bg-[#C2EAE0]' : 'bg-white/[0.15] group-hover:bg-[#C2EAE0]'
                         }`}
                 />
             </div>
@@ -97,11 +97,11 @@ function ResizeHandle({
             className={`group relative z-20 -my-1 flex h-2 w-full shrink-0 cursor-ns-resize select-none items-center justify-center ${className}`}
         >
             <span
-                className={`pointer-events-none absolute inset-x-0 top-1/2 h-[2px] -translate-y-1/2 transition-colors ${active ? 'bg-[#6366F1]' : 'bg-transparent group-hover:bg-[#6366F1]/80'
+                className={`pointer-events-none absolute inset-x-0 top-1/2 h-[2px] -translate-y-1/2 transition-colors ${active ? 'bg-[#C2EAE0]' : 'bg-transparent group-hover:bg-[#C2EAE0]/70'
                     }`}
             />
             <span
-                className={`pointer-events-none relative h-[3px] w-10 transition-colors ${active ? 'bg-[#6366F1]' : 'bg-[#323663]/70 group-hover:bg-[#6366F1]'
+                className={`pointer-events-none relative h-[3px] w-10 transition-colors ${active ? 'bg-[#C2EAE0]' : 'bg-white/[0.15] group-hover:bg-[#C2EAE0]'
                     }`}
             />
         </div>
@@ -807,14 +807,14 @@ function WorkspacePageContent() {
 
     if (error) {
         return (
-            <div className="flex h-screen flex-col items-center justify-center bg-[#07080D] p-6 text-center text-[#EEF1FA]">
-                <AlertCircle className="mb-4 h-12 w-12 text-[#FF5543]" />
+            <div className="flex h-screen flex-col items-center justify-center bg-[#090802] p-6 text-center text-[#F5F5F5]">
+                <AlertCircle className="mb-4 h-12 w-12 text-[#FF4D55]" />
                 <h2 className="mb-2 font-display text-xl font-medium">Workspace Error</h2>
-                <p className="mb-6 max-w-md font-mono text-xs text-[#FFB4A9]">{error}</p>
+                <p className="mb-6 max-w-md font-mono text-xs text-[#FF8C91]">{error}</p>
                 <button
                     type="button"
                     onClick={() => router.push('/workspace')}
-                    className="inline-flex items-center gap-2 border border-[#323663] bg-[#0E1019] px-4 py-2 font-mono text-xs text-[#EEF1FA] transition-colors hover:border-[#6366F1]"
+                    className="inline-flex items-center gap-2 rounded-lg border border-white/[0.12] bg-[#141414] px-4 py-2 font-mono text-xs text-[#F5F5F5] transition-colors hover:border-[#C2EAE0]/60"
                 >
                     <ArrowLeft className="h-4 w-4" /> Back to Workspaces
                 </button>
@@ -832,7 +832,7 @@ function WorkspacePageContent() {
                     : 'amber';
 
     return (
-        <div className="flex h-screen w-full flex-col overflow-hidden bg-[#07080D] text-[#EEF1FA]">
+        <div className="flex h-screen w-full flex-col overflow-hidden bg-[#090802] text-[#F5F5F5]">
             {/* Transparent full-viewport drag shield prevents iframes/Monaco from swallowing resize events */}
             {activeResize && (
                 <div
@@ -842,29 +842,29 @@ function WorkspacePageContent() {
             )}
 
             {/* Top 48px Non-Wrapping IDE Toolbar */}
-            <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-slate-400/15 bg-[#070910] px-3 whitespace-nowrap overflow-x-auto no-scrollbar">
+            <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-white/[0.08] bg-[#0B0B0B] px-3 whitespace-nowrap overflow-x-auto no-scrollbar">
                 <div className="flex shrink-0 items-center gap-2.5">
                     <button
                         type="button"
                         onClick={() => router.push('/workspace')}
-                        className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-slate-400/20 bg-[#0E111A] px-2.5 font-mono text-xs text-[#9BA3BC] transition-colors hover:border-[#6366F1] hover:text-[#EEF1FA]"
+                        className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-white/[0.12] bg-[#141414] px-2.5 font-mono text-xs text-[#F5F5F5]/70 transition-colors hover:border-[#C2EAE0]/60 hover:text-[#F5F5F5]"
                         title="Back to Workspaces"
                     >
                         <ArrowLeft className="h-3.5 w-3.5" />
                         <span>Workspaces</span>
                     </button>
 
-                    <div className="h-4 w-px bg-slate-400/15" />
+                    <div className="h-4 w-px bg-white/[0.1]" />
 
                     <div className="flex shrink-0 items-center gap-2">
                         <BrandMark size="sm" label="" />
-                        <h1 className="font-display text-sm font-medium tracking-tight text-[#EEF1FA] whitespace-nowrap">
+                        <h1 className="font-display text-sm font-medium tracking-tight text-[#F5F5F5] whitespace-nowrap">
                             {workspace?.name || 'Workspace'}
                         </h1>
                     </div>
 
                     {workspace?.base_image ? (
-                        <span className="hidden rounded-md border border-slate-400/15 bg-[#0E111A] px-2 py-0.5 font-mono text-[11px] text-[#9BA3BC] md:inline-block">
+                        <span className="hidden rounded-md border border-white/[0.08] bg-[#141414] px-2 py-0.5 font-mono text-[11px] text-[#F5F5F5]/60 md:inline-block">
                             {workspace.base_image}
                         </span>
                     ) : null}
@@ -897,7 +897,7 @@ function WorkspacePageContent() {
                         <button
                             type="button"
                             onClick={() => handleAction('start')}
-                            className="inline-flex h-7 items-center gap-1.5 rounded-lg bg-[#6366F1] px-3 font-mono text-xs font-medium text-[#EEF1FA] shadow-[0_0_16px_rgba(99,102,241,0.35)] transition-colors hover:bg-[#7C3AED]"
+                            className="inline-flex h-7 items-center gap-1.5 rounded-lg bg-[#C2EAE0] px-3 font-mono text-xs font-medium text-[#090802] transition-colors hover:bg-[#D4F2EA]"
                         >
                             <Play className="h-3.5 w-3.5" /> Start
                         </button>
@@ -911,14 +911,14 @@ function WorkspacePageContent() {
                                     type="button"
                                     onClick={handleSaveFile}
                                     disabled={!activeFile || activeFile.content === activeFile.originalContent}
-                                    className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-slate-400/20 bg-[#0E111A] px-2.5 font-mono text-xs text-[#EEF1FA] transition-colors hover:border-[#6366F1] disabled:cursor-not-allowed disabled:opacity-40"
+                                    className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-white/[0.12] bg-[#141414] px-2.5 font-mono text-xs text-[#F5F5F5] transition-colors hover:border-[#C2EAE0]/60 disabled:cursor-not-allowed disabled:opacity-40"
                                     title="Save (Ctrl+S)"
                                 >
                                     Save (Ctrl+S)
                                 </button>
 
                                 {showSaveToast && (
-                                    <div className="animate-fade-in-down absolute -bottom-9 left-1/2 z-50 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-md bg-[#34D399] px-3 py-1 font-mono text-xs font-bold text-[#05060B]">
+                                    <div className="animate-fade-in-down absolute -bottom-9 left-1/2 z-50 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-md bg-[#2CE890] px-3 py-1 font-mono text-xs font-bold text-[#090802]">
                                         <Check className="h-3.5 w-3.5" /> SAVED
                                     </div>
                                 )}
@@ -928,8 +928,8 @@ function WorkspacePageContent() {
                                 type="button"
                                 onClick={() => setShowExplorer((prev) => !prev)}
                                 className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2 font-mono text-xs transition-colors ${showExplorer
-                                        ? 'border-[#6366F1] bg-[#6366F1]/20 text-[#93C5FD]'
-                                        : 'border-slate-400/15 bg-[#0E111A] text-[#9BA3BC] hover:border-[#6366F1] hover:text-[#EEF1FA]'
+                                        ? 'border-[#C2EAE0]/50 bg-[#141414] text-[#C2EAE0]'
+                                        : 'border-white/[0.1] bg-[#0B0B0B] text-[#F5F5F5]/65 hover:border-[#C2EAE0]/50 hover:text-[#F5F5F5]'
                                     }`}
                                 title={showExplorer ? 'Hide Explorer' : 'Show Explorer'}
                                 aria-label={showExplorer ? 'Hide Explorer' : 'Show Explorer'}
@@ -941,7 +941,7 @@ function WorkspacePageContent() {
                             <button
                                 type="button"
                                 onClick={() => fetchFiles('.')}
-                                className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-400/15 bg-[#0E111A] text-[#9BA3BC] transition-colors hover:border-[#6366F1] hover:text-[#EEF1FA]"
+                                className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-white/[0.1] bg-[#0B0B0B] text-[#F5F5F5]/65 transition-colors hover:border-[#C2EAE0]/50 hover:text-[#F5F5F5]"
                                 title="Refresh file tree"
                                 aria-label="Refresh file tree"
                             >
@@ -952,8 +952,8 @@ function WorkspacePageContent() {
                                 type="button"
                                 onClick={() => setShowTerminal(!showTerminal)}
                                 className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 font-mono text-xs transition-colors ${showTerminal
-                                        ? 'border-[#6366F1] bg-[#6366F1]/20 text-[#93C5FD]'
-                                        : 'border-slate-400/15 bg-[#0E111A] text-[#9BA3BC] hover:border-[#6366F1] hover:text-[#EEF1FA]'
+                                        ? 'border-[#C2EAE0]/50 bg-[#141414] text-[#C2EAE0]'
+                                        : 'border-white/[0.1] bg-[#0B0B0B] text-[#F5F5F5]/65 hover:border-[#C2EAE0]/50 hover:text-[#F5F5F5]'
                                     }`}
                                 title={showTerminal ? 'Hide Terminal' : 'Show Terminal'}
                             >
@@ -966,8 +966,8 @@ function WorkspacePageContent() {
                                 type="button"
                                 onClick={() => setShowAI(!showAI)}
                                 className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 font-mono text-xs transition-colors ${showAI
-                                        ? 'border-[#6366F1] bg-[#6366F1]/20 text-[#93C5FD]'
-                                        : 'border-slate-400/15 bg-[#0E111A] text-[#9BA3BC] hover:border-[#6366F1] hover:text-[#EEF1FA]'
+                                        ? 'border-[#C2EAE0]/50 bg-[#141414] text-[#C2EAE0]'
+                                        : 'border-white/[0.1] bg-[#0B0B0B] text-[#F5F5F5]/65 hover:border-[#C2EAE0]/50 hover:text-[#F5F5F5]'
                                     }`}
                                 title={showAI ? 'Hide Agent Copilot' : 'Show Agent Copilot'}
                             >
@@ -980,8 +980,8 @@ function WorkspacePageContent() {
                                 type="button"
                                 onClick={() => setShowPreview(!showPreview)}
                                 className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 font-mono text-xs transition-colors sm:hidden ${showPreview
-                                        ? 'border-[#34D399] bg-[#34D399]/15 text-[#34D399]'
-                                        : 'border-slate-400/15 bg-[#0E111A] text-[#9BA3BC]'
+                                        ? 'border-[#2CE890] bg-[#2CE890]/15 text-[#2CE890]'
+                                        : 'border-white/[0.1] bg-[#0B0B0B] text-[#F5F5F5]/65'
                                     }`}
                                 title={showPreview ? 'Hide Preview' : 'Show Preview'}
                             >
@@ -989,12 +989,12 @@ function WorkspacePageContent() {
                                 <span>Preview</span>
                             </button>
 
-                            <div className="mx-0.5 h-4 w-px bg-slate-400/15" />
+                            <div className="mx-0.5 h-4 w-px bg-white/[0.1]" />
 
                             <button
                                 type="button"
                                 onClick={() => handleAction('stop')}
-                                className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-slate-400/15 bg-[#0E111A] px-2.5 font-mono text-xs text-[#EEF1FA] transition-colors hover:border-[#F59E0B] hover:text-[#F59E0B]"
+                                className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-white/[0.1] bg-[#141414] px-2.5 font-mono text-xs text-[#F5F5F5] transition-colors hover:border-[#E8CB2C] hover:text-[#E8CB2C]"
                             >
                                 <Square className="h-3 w-3" /> Stop
                             </button>
@@ -1004,7 +1004,7 @@ function WorkspacePageContent() {
                     <button
                         type="button"
                         onClick={() => handleAction('destroy')}
-                        className="inline-flex h-7 items-center gap-1.5 rounded-lg bg-[#FF5543] px-2.5 font-mono text-xs font-semibold text-[#EEF1FA] transition-colors hover:bg-[#E04332]"
+                        className="inline-flex h-7 items-center gap-1.5 rounded-lg bg-[#FF4D55] px-2.5 font-mono text-xs font-semibold text-[#FFFFFF] transition-colors hover:bg-[#E04332]"
                         title="Delete Workspace Completely"
                     >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -1014,15 +1014,15 @@ function WorkspacePageContent() {
             </header>
 
             {actionError && (
-                <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#FF5543]/60 bg-[#FF5543]/15 px-4 py-1.5 font-mono text-xs text-[#FFB4A9]">
+                <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#FF4D55]/60 bg-[#FF4D55]/15 px-4 py-1.5 font-mono text-xs text-[#FF8C91]">
                     <div className="flex items-center gap-2 min-w-0">
-                        <AlertCircle className="h-3.5 w-3.5 shrink-0 text-[#FF5543]" />
+                        <AlertCircle className="h-3.5 w-3.5 shrink-0 text-[#FF4D55]" />
                         <span className="truncate">{actionError}</span>
                     </div>
                     <button
                         type="button"
                         onClick={() => setActionError(null)}
-                        className="shrink-0 p-0.5 text-[#FFB4A9] transition-colors hover:text-[#EEF1FA]"
+                        className="shrink-0 p-0.5 text-[#FF8C91] transition-colors hover:text-[#F5F5F5]"
                         aria-label="Dismiss error"
                     >
                         <X className="h-3.5 w-3.5" />
@@ -1033,16 +1033,16 @@ function WorkspacePageContent() {
             {fileNotice && (
                 <div
                     role="status"
-                    className="flex shrink-0 items-center justify-between gap-3 border-b border-[#22D3EE]/50 bg-[#0E1629] px-4 py-1.5 font-mono text-xs text-[#93C5FD]"
+                    className="flex shrink-0 items-center justify-between gap-3 border-b border-[#C2EAE0]/40 bg-[#141414] px-4 py-1.5 font-mono text-xs text-[#C2EAE0]"
                 >
                     <div className="flex items-center gap-2 min-w-0">
-                        <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#22D3EE]" />
+                        <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#C2EAE0]" />
                         <span className="truncate">{fileNotice}</span>
                     </div>
                     <button
                         type="button"
                         onClick={() => setFileNotice(null)}
-                        className="shrink-0 p-0.5 text-[#93C5FD] transition-colors hover:text-[#EEF1FA]"
+                        className="shrink-0 p-0.5 text-[#C2EAE0] transition-colors hover:text-[#F5F5F5]"
                         aria-label="Dismiss file notice"
                     >
                         <X className="h-3.5 w-3.5" />
@@ -1053,13 +1053,13 @@ function WorkspacePageContent() {
             {/* Main IDE Content Area */}
             <div ref={ideBodyRef} className="flex min-h-0 flex-1 flex-col overflow-hidden">
                 {['creating', 'starting', 'loading'].includes(status) ? (
-                    <div className="flex flex-1 flex-col items-center justify-center text-[#9BA3BC]">
-                        <Loader2 className="mb-4 h-10 w-10 animate-spin text-[#6366F1]" />
-                        <h3 className="mb-2 font-display text-lg font-medium text-[#EEF1FA]">
+                    <div className="flex flex-1 flex-col items-center justify-center text-[#F5F5F5]/65">
+                        <Loader2 className="mb-4 h-10 w-10 animate-spin text-[#C2EAE0]" />
+                        <h3 className="mb-2 font-display text-lg font-medium text-[#F5F5F5]">
                             Preparing Workspace...
                         </h3>
                         <p className="text-sm">Pulling container image and mounting repository sources.</p>
-                        <p className="mt-1 font-mono text-xs text-[#666F8D]">This may take a minute on cold start.</p>
+                        <p className="mt-1 font-mono text-xs text-[#F5F5F5]/45">This may take a minute on cold start.</p>
                     </div>
                 ) : status === 'running' ? (
                     <>
@@ -1068,13 +1068,13 @@ function WorkspacePageContent() {
                             {showExplorer && (
                                 <>
                                     <div
-                                        className="flex h-full min-h-0 w-full shrink-0 flex-col overflow-hidden sm:w-[var(--explorer-w)]"
+                                        className="flex h-full min-h-0 w-full shrink-0 flex-col overflow-hidden bg-[#0E0E0F] sm:w-[var(--explorer-w)]"
                                         style={{ '--explorer-w': `${explorerWidth}px` } as React.CSSProperties}
                                     >
                                         <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
                                             {isLoadingFiles ? (
-                                                <div className="absolute inset-0 z-10 flex items-center justify-center bg-[#07080D]/80">
-                                                    <Loader2 className="h-6 w-6 animate-spin text-[#6366F1]" />
+                                                <div className="absolute inset-0 z-10 flex items-center justify-center bg-[#090802]/80">
+                                                    <Loader2 className="h-6 w-6 animate-spin text-[#C2EAE0]" />
                                                 </div>
                                             ) : null}
                                             <FileExplorer
@@ -1101,7 +1101,7 @@ function WorkspacePageContent() {
 
                             {/* Center Editor + Split Live Preview */}
                             <div
-                                className={`h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[#090B12] ${showAI ? 'hidden sm:flex' : 'flex'
+                                className={`h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[#090802] ${showAI ? 'hidden sm:flex' : 'flex'
                                     }`}
                             >
                                 <EditorTabs
@@ -1125,14 +1125,14 @@ function WorkspacePageContent() {
                                                 onSave={handleSaveFile}
                                             />
                                         ) : (
-                                            <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center text-[#9BA3BC]">
-                                                <div className="mb-4 flex h-12 w-12 items-center justify-center border border-[#323663] bg-[#0E1019]">
-                                                    <TerminalIcon className="h-6 w-6 text-[#6366F1]" />
+                                            <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center text-[#F5F5F5]/60">
+                                                <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-lg border border-white/[0.12] bg-[#141414]">
+                                                    <TerminalIcon className="h-6 w-6 text-[#C2EAE0]" />
                                                 </div>
-                                                <p className="font-display text-sm font-medium text-[#EEF1FA]">
+                                                <p className="font-display text-sm font-medium text-[#F5F5F5]">
                                                     No file open in editor
                                                 </p>
-                                                <p className="mt-1 font-mono text-xs text-[#666F8D]">
+                                                <p className="mt-1 font-mono text-xs text-[#F5F5F5]/45">
                                                     Select a file from the left explorer or toggle Terminal / AI Copilot above.
                                                 </p>
                                             </div>
@@ -1149,7 +1149,7 @@ function WorkspacePageContent() {
                                                 label="Resize live preview"
                                             />
                                             <div
-                                                className="flex h-full min-h-0 w-full shrink-0 flex-col overflow-hidden bg-[#0E1019] sm:w-[var(--preview-w)]"
+                                                className="flex h-full min-h-0 w-full shrink-0 flex-col overflow-hidden bg-[#0B0B0B] sm:w-[var(--preview-w)]"
                                                 style={{ '--preview-w': `${previewWidth}px` } as React.CSSProperties}
                                             >
                                                 <LivePreview workspace={workspace} isVisible={showPreview} />
@@ -1160,18 +1160,18 @@ function WorkspacePageContent() {
 
                                 {/* Compact 24px Status Bar */}
                                 {activeFile && (
-                                    <div className="flex h-6 shrink-0 items-center justify-between border-t border-[#1F2233] bg-[#07080D] px-3 font-mono text-[10px] text-[#9BA3BC]">
+                                    <div className="flex h-6 shrink-0 items-center justify-between border-t border-white/[0.08] bg-[#0B0B0B] px-3 font-mono text-[10px] text-[#F5F5F5]/55">
                                         <div className="flex items-center gap-3">
-                                            <span className="font-medium text-[#EEF1FA]">
+                                            <span className="font-medium text-[#F5F5F5]">
                                                 {getLanguageLabel(activeFile.path)}
                                             </span>
-                                            <span className="text-[#666F8D]">UTF-8</span>
+                                            <span className="text-[#F5F5F5]/40">UTF-8</span>
                                         </div>
                                         <div className="flex items-center gap-3">
                                             {activeFile.content !== activeFile.originalContent ? (
-                                                <span className="text-[#F59E0B]">● Modified</span>
+                                                <span className="text-[#E8CB2C]">● Modified</span>
                                             ) : (
-                                                <span className="text-[#34D399]">Clean</span>
+                                                <span className="text-[#2CE890]">Clean</span>
                                             )}
                                             <span>Lines: {activeFile.content.split('\n').length}</span>
                                         </div>
@@ -1210,7 +1210,7 @@ function WorkspacePageContent() {
                         {/* Bottom Terminal Dock */}
                         {showTerminal && (
                             <div
-                                className="flex shrink-0 flex-col overflow-hidden bg-[#07080D]"
+                                className="flex shrink-0 flex-col overflow-hidden bg-[#090802]"
                                 style={{ height: `${terminalHeight}px` }}
                             >
                                 <SpectralDivider />
@@ -1221,17 +1221,17 @@ function WorkspacePageContent() {
                                     onDoubleClick={() => setTerminalHeight(DEFAULT_TERMINAL_HEIGHT)}
                                     label="Resize terminal"
                                 />
-                                <div className="flex h-8 shrink-0 items-center justify-between border-b border-[#1F2233] bg-[#0E1019] px-3">
-                                    <div className="flex h-full items-center gap-2 border-b-2 border-[#34D399]">
-                                        <TerminalIcon className="h-3.5 w-3.5 text-[#34D399]" />
-                                        <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#EEF1FA]">
+                                <div className="flex h-8 shrink-0 items-center justify-between border-b border-white/[0.08] bg-[#0B0B0B] px-3">
+                                    <div className="flex h-full items-center gap-2 border-b-2 border-[#C2EAE0]">
+                                        <TerminalIcon className="h-3.5 w-3.5 text-[#C2EAE0]" />
+                                        <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#F5F5F5]">
                                             TERMINAL // DOCKER SANDBOX
                                         </span>
                                     </div>
                                     <button
                                         type="button"
                                         onClick={() => setShowTerminal(false)}
-                                        className="p-1 text-[#666F8D] transition-colors hover:text-[#EEF1FA]"
+                                        className="p-1 text-[#F5F5F5]/45 transition-colors hover:text-[#F5F5F5]"
                                         title="Collapse Terminal"
                                     >
                                         <PanelBottomClose className="h-3.5 w-3.5" />
@@ -1244,12 +1244,12 @@ function WorkspacePageContent() {
                         )}
                     </>
                 ) : (
-                    <div className="flex flex-1 flex-col items-center justify-center text-[#9BA3BC]">
-                        <Square className="mb-4 h-10 w-10 text-[#666F8D]" />
-                        <h3 className="mb-2 font-display text-lg font-medium text-[#EEF1FA]">
+                    <div className="flex flex-1 flex-col items-center justify-center text-[#F5F5F5]/60">
+                        <Square className="mb-4 h-10 w-10 text-[#F5F5F5]/35" />
+                        <h3 className="mb-2 font-display text-lg font-medium text-[#F5F5F5]">
                             Workspace Stopped
                         </h3>
-                        <p className="font-mono text-xs text-[#666F8D]">
+                        <p className="font-mono text-xs text-[#F5F5F5]/45">
                             Click Start in the top right toolbar to boot the container and access files.
                         </p>
                     </div>
@@ -1263,8 +1263,8 @@ export default function WorkspacePage() {
     return (
         <Suspense
             fallback={
-                <div className="flex h-screen items-center justify-center bg-[#07080D] text-[#9BA3BC]">
-                    <Loader2 className="h-7 w-7 animate-spin text-[#6366F1]" />
+                <div className="flex h-screen items-center justify-center bg-[#090802] text-[#F5F5F5]/60">
+                    <Loader2 className="h-7 w-7 animate-spin text-[#C2EAE0]" />
                 </div>
             }
         >

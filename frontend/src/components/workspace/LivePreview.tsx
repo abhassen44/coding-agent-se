@@ -162,44 +162,44 @@ export function LivePreview({ workspace, isVisible, allowDirect }: LivePreviewPr
     if (!isVisible) return null;
 
     return (
-        <div className="flex h-full min-h-0 flex-1 flex-col border-l border-[#323663] bg-[#0E1019] text-[#EEF1FA]">
+        <div className="flex h-full min-h-0 flex-1 flex-col border-l border-white/[0.08] bg-[#0B0B0B] text-[#F5F5F5]">
             {/* Toolbar (36px aligned with FileExplorer, EditorTabs, and Copilot headers) */}
-            <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-[#323663] bg-[#0E1019] px-2.5">
+            <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-white/[0.08] bg-[#0B0B0B] px-2.5">
                 {/* Port Selector */}
-                <div className="flex h-6 shrink-0 items-center gap-1.5 border border-[#323663] bg-[#07080D] px-2">
-                    <span className="inline-block h-1.5 w-1.5 bg-[#34D399]" aria-hidden="true" />
-                    <Server className="h-3 w-3 text-[#34D399]" />
+                <div className="flex h-6 shrink-0 items-center gap-1.5 rounded border border-white/[0.12] bg-[#141414] px-2">
+                    <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#2CE890]" aria-hidden="true" />
+                    <Server className="h-3 w-3 text-[#2CE890]" />
                     {availablePorts.length > 0 ? (
                         <div className="relative flex items-center">
                             <select
                                 value={effectivePort}
                                 onChange={handlePortChange}
-                                className="cursor-pointer appearance-none border-0 bg-transparent pr-4 font-mono text-[11px] font-semibold text-[#EEF1FA] outline-none"
+                                className="cursor-pointer appearance-none border-0 bg-transparent pr-4 font-mono text-[11px] font-semibold text-[#F5F5F5] outline-none"
                             >
                                 {availablePorts.map((port) => (
-                                    <option key={port} value={port} className="bg-[#0E1019] text-[#EEF1FA]">
+                                    <option key={port} value={port} className="bg-[#141414] text-[#F5F5F5]">
                                         Port {port}
                                     </option>
                                 ))}
                             </select>
-                            <ChevronDown className="pointer-events-none absolute right-0 h-3 w-3 text-[#9BA3BC]" />
+                            <ChevronDown className="pointer-events-none absolute right-0 h-3 w-3 text-[#F5F5F5]/60" />
                         </div>
                     ) : (
-                        <span className="font-mono text-[11px] font-semibold text-[#666F8D]">No ports</span>
+                        <span className="font-mono text-[11px] font-semibold text-[#F5F5F5]/45">No ports</span>
                     )}
                 </div>
 
                 {/* Address Bar */}
-                <div className="flex h-6 min-w-0 flex-1 items-center gap-1.5 border border-[#323663] bg-[#07080D] px-2 text-xs text-[#9BA3BC] transition-colors focus-within:border-[#6366F1]">
-                    <Lock className="h-3 w-3 shrink-0 text-[#34D399]" />
-                    <span className="shrink-0 select-none font-mono text-[11px] text-[#666F8D]">sandbox:</span>
+                <div className="flex h-6 min-w-0 flex-1 items-center gap-1.5 rounded border border-white/[0.12] bg-[#090802] px-2 text-xs text-[#F5F5F5]/60 transition-colors focus-within:border-[#C2EAE0]">
+                    <Lock className="h-3 w-3 shrink-0 text-[#2CE890]" />
+                    <span className="shrink-0 select-none font-mono text-[11px] text-[#F5F5F5]/45">sandbox:</span>
                     <input
                         type="text"
                         value={pathInput}
                         onChange={(event) => setPathInput(event.target.value)}
                         onKeyDown={handlePathKeyDown}
                         disabled={availablePorts.length === 0}
-                        className="min-w-0 flex-1 border-0 bg-transparent font-mono text-[11px] text-[#EEF1FA] outline-none"
+                        className="min-w-0 flex-1 border-0 bg-transparent font-mono text-[11px] text-[#F5F5F5] outline-none"
                         placeholder="/"
                     />
                 </div>
@@ -211,10 +211,10 @@ export function LivePreview({ workspace, isVisible, allowDirect }: LivePreviewPr
                             type="button"
                             aria-label={mode === 'direct' ? 'Use proxy mode' : 'Use direct mode'}
                             onClick={() => setMode((value) => (value === 'direct' ? 'proxy' : 'direct'))}
-                            className={`inline-flex h-6 items-center border px-2 font-mono text-[10px] font-semibold uppercase tracking-wider transition-colors ${
+                            className={`inline-flex h-6 items-center rounded border px-2 font-mono text-[10px] font-semibold uppercase tracking-wider transition-colors ${
                                 mode === 'direct'
-                                    ? 'border-[#6366F1] bg-[#6366F1] text-[#FFFFFF]'
-                                    : 'border-[#323663] bg-[#07080D] text-[#9BA3BC] hover:border-[#6366F1] hover:text-[#EEF1FA]'
+                                    ? 'border-[#C2EAE0] bg-[#C2EAE0] text-[#090802]'
+                                    : 'border-white/[0.12] bg-[#141414] text-[#F5F5F5]/65 hover:border-[#C2EAE0]/60 hover:text-[#F5F5F5]'
                             }`}
                             title={mode === 'direct' ? 'Switch to proxy mode' : 'Switch to direct mode (local HMR)'}
                         >
@@ -225,16 +225,16 @@ export function LivePreview({ workspace, isVisible, allowDirect }: LivePreviewPr
                         type="button"
                         onClick={handleRefresh}
                         disabled={availablePorts.length === 0}
-                        className="inline-flex h-6 w-6 items-center justify-center border border-[#323663] bg-[#07080D] text-[#9BA3BC] transition-colors hover:border-[#6366F1] hover:text-[#EEF1FA] disabled:pointer-events-none disabled:opacity-30"
+                        className="inline-flex h-6 w-6 items-center justify-center rounded border border-white/[0.12] bg-[#141414] text-[#F5F5F5]/65 transition-colors hover:border-[#C2EAE0]/60 hover:text-[#F5F5F5] disabled:pointer-events-none disabled:opacity-30"
                         title="Refresh"
                     >
-                        <RefreshCw className={`h-3 w-3 ${isLoading ? 'animate-spin text-[#34D399]' : ''}`} />
+                        <RefreshCw className={`h-3 w-3 ${isLoading ? 'animate-spin text-[#C2EAE0]' : ''}`} />
                     </button>
                     <button
                         type="button"
                         onClick={handleOpenExternal}
                         disabled={!displayUrl}
-                        className="inline-flex h-6 w-6 items-center justify-center border border-[#323663] bg-[#07080D] text-[#9BA3BC] transition-colors hover:border-[#6366F1] hover:text-[#EEF1FA] disabled:pointer-events-none disabled:opacity-30"
+                        className="inline-flex h-6 w-6 items-center justify-center rounded border border-white/[0.12] bg-[#141414] text-[#F5F5F5]/65 transition-colors hover:border-[#C2EAE0]/60 hover:text-[#F5F5F5] disabled:pointer-events-none disabled:opacity-30"
                         title="Open in new window"
                     >
                         <ExternalLink className="h-3 w-3" />
@@ -242,22 +242,22 @@ export function LivePreview({ workspace, isVisible, allowDirect }: LivePreviewPr
                 </div>
             </div>
 
-            {/* Iframe Viewport (Zero-White Dark Slate Container) */}
-            <div className="relative min-h-0 flex-1 bg-[#181C32]">
+            {/* Iframe Viewport */}
+            <div className="relative min-h-0 flex-1 bg-[#090802]">
                 {availablePorts.length === 0 ? (
-                    <div className="absolute inset-0 flex select-none flex-col items-center justify-center bg-[#181C32] p-6 text-center text-[#9BA3BC]">
-                        <div className="mb-4 flex h-12 w-12 items-center justify-center border border-[#323862] bg-[#212645]">
-                            <Globe className="h-6 w-6 text-[#93C5FD]" />
+                    <div className="absolute inset-0 flex select-none flex-col items-center justify-center bg-[#090802] p-6 text-center text-[#F5F5F5]/65">
+                        <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl border border-white/[0.12] bg-[#141414]">
+                            <Globe className="h-6 w-6 text-[#C2EAE0]" />
                         </div>
-                        <h3 className="mb-1 font-display text-sm font-semibold text-[#EEF1FA]">Live Preview Idle</h3>
-                        <p className="max-w-xs text-xs leading-relaxed text-[#9BA3BC]">
+                        <h3 className="mb-1 font-display text-sm font-semibold text-[#F5F5F5]">Live Preview Idle</h3>
+                        <p className="max-w-xs text-xs leading-relaxed text-[#F5F5F5]/60">
                             No web servers detected. Run your app inside the sandbox terminal:
                         </p>
-                        <div className="mt-3 border border-[#323862] bg-[#090B12] px-3 py-2 text-left font-mono text-[11px] text-[#34D399]">
+                        <div className="mt-3 rounded-lg border border-white/[0.08] bg-[#141414] px-3 py-2 text-left font-mono text-[11px] text-[#2CE890]">
                             npm run dev<br />
                             # or python -m http.server 8000
                         </div>
-                        <div className="mt-6 flex items-center gap-1.5 font-mono text-[10px] text-[#666F8D]">
+                        <div className="mt-6 flex items-center gap-1.5 font-mono text-[10px] text-[#F5F5F5]/45">
                             <Info className="h-3 w-3" />
                             <span>Preview supports ports 3000, 5000, 5173, 8000, 8080</span>
                         </div>
@@ -278,28 +278,28 @@ export function LivePreview({ workspace, isVisible, allowDirect }: LivePreviewPr
                             />
                         )}
                         {isLoading && (
-                            <div className="absolute inset-0 flex items-center justify-center bg-[#07080D]/70">
-                                <RefreshCw className="h-8 w-8 animate-spin text-[#6366F1]" />
+                            <div className="absolute inset-0 flex items-center justify-center bg-[#090802]/70">
+                                <RefreshCw className="h-8 w-8 animate-spin text-[#C2EAE0]" />
                             </div>
                         )}
                         {loadError && (
-                            <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#181C32] p-6 text-center">
-                                <AlertCircle className="mb-3 h-10 w-10 text-[#FF5543]" />
-                                <h3 className="mb-1 font-display text-sm font-semibold text-[#EEF1FA]">
+                            <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090802] p-6 text-center">
+                                <AlertCircle className="mb-3 h-10 w-10 text-[#FF4D55]" />
+                                <h3 className="mb-1 font-display text-sm font-semibold text-[#F5F5F5]">
                                     Failed to Connect
                                 </h3>
-                                <p className="max-w-xs text-xs leading-relaxed text-[#9BA3BC]">
+                                <p className="max-w-xs text-xs leading-relaxed text-[#F5F5F5]/60">
                                     {loadError}
                                 </p>
-                                <p className="mt-2 max-w-xs text-xs leading-relaxed text-[#9BA3BC]">
+                                <p className="mt-2 max-w-xs text-xs leading-relaxed text-[#F5F5F5]/60">
                                     Make sure your dev server is running on port{' '}
-                                    <span className="font-mono font-semibold text-[#EEF1FA]">{effectivePort}</span>{' '}
+                                    <span className="font-mono font-semibold text-[#F5F5F5]">{effectivePort}</span>{' '}
                                     inside the terminal.
                                 </p>
                                 <button
                                     type="button"
                                     onClick={handleRefresh}
-                                    className="mt-4 bg-[#6366F1] px-3 py-1.5 font-mono text-xs font-semibold text-[#FFFFFF] transition-colors hover:bg-[#7C3AED]"
+                                    className="mt-4 rounded-lg bg-[#C2EAE0] px-3 py-1.5 font-mono text-xs font-semibold text-[#090802] transition-colors hover:bg-[#D4F2EA]"
                                 >
                                     Retry Connection
                                 </button>

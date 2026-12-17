@@ -19,25 +19,25 @@ const DEFAULT_ORBIT_TILES: OrbitTile[] = [
     {
         title: 'AST Graph Engine',
         metric: '99.2% Recall',
-        accent: 'border-[#6366F1]/50 text-[#93C5FD]',
+        accent: 'border-[#C2EAE0]/40 text-[#C2EAE0]',
         positionClass: 'top-2 left-2',
     },
     {
         title: '13 Free Inference Models',
         metric: 'Gemini · Groq · Qwen',
-        accent: 'border-[#22D3EE]/50 text-[#67E8F9]',
+        accent: 'border-white/[0.14] text-[#F5F5F5]',
         positionClass: 'top-4 right-2',
     },
     {
         title: 'Seccomp Docker Sandboxes',
         metric: 'Isolated FS + Proxy',
-        accent: 'border-[#34D399]/50 text-[#34D399]',
+        accent: 'border-[#2CE890]/40 text-[#2CE890]',
         positionClass: 'bottom-6 left-4',
     },
     {
         title: 'Live Copilot Patches',
         metric: '38ms Handoff',
-        accent: 'border-[#818CF8]/50 text-[#C7D2FE]',
+        accent: 'border-white/[0.14] text-[#F2F0EA]',
         positionClass: 'bottom-4 right-4',
     },
 ];
@@ -89,11 +89,11 @@ export function OrbitCardsHero({
                     initial={{ opacity: 0, filter: 'blur(10px)', y: 18 }}
                     animate={{ opacity: 1, filter: 'blur(0px)', y: 0 }}
                     transition={{ duration: 0.55, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
-                    className="mt-6 font-display text-5xl font-medium leading-[1.03] tracking-tight text-[#EEF1FA] sm:text-6xl lg:text-7xl"
+                    className="mt-6 font-display text-5xl font-normal leading-[0.98] tracking-[-0.02em] text-[#F5F5F5] sm:text-6xl lg:text-7xl"
                 >
                     Code in Motion.
                     <br />
-                    <span className="bg-gradient-to-r from-[#818CF8] via-[#22D3EE] to-[#34D399] bg-clip-text text-transparent">
+                    <span className="text-[#C2EAE0]">
                         Think in 3D.
                     </span>
                 </motion.h1>
@@ -102,7 +102,7 @@ export function OrbitCardsHero({
                     initial={{ opacity: 0, filter: 'blur(6px)', y: 12 }}
                     animate={{ opacity: 1, filter: 'blur(0px)', y: 0 }}
                     transition={{ duration: 0.5, delay: 0.16 }}
-                    className="mt-4 font-mono text-xs uppercase tracking-[0.16em] text-[#93C5FD]"
+                    className="mt-4 font-mono text-xs uppercase tracking-[0.16em] text-[#C2EAE0]"
                 >
                     <Letter3DSwap text="HOVER TO INSPECT // AUTONOMOUS RAG ENGINE" />
                 </motion.div>
@@ -111,7 +111,7 @@ export function OrbitCardsHero({
                     initial={{ opacity: 0, filter: 'blur(8px)', y: 14 }}
                     animate={{ opacity: 1, filter: 'blur(0px)', y: 0 }}
                     transition={{ duration: 0.55, delay: 0.22 }}
-                    className="mt-5 max-w-xl text-base leading-relaxed text-[#9BA3BC]"
+                    className="mt-5 max-w-xl text-base leading-relaxed text-[#F5F5F5]/60"
                 >
                     An autonomous engineering runtime combining local AST vector retrieval,
                     multi-model free inference routing, and ephemeral Docker workspaces with
@@ -126,15 +126,15 @@ export function OrbitCardsHero({
                 >
                     <a
                         href={primaryHref}
-                        className="relative inline-flex h-11 items-center gap-2 overflow-hidden rounded-lg bg-[#6366F1] px-6 font-mono text-xs font-semibold uppercase tracking-wider text-[#EEF1FA] shadow-[0_0_28px_rgba(99,102,241,0.45)] transition-transform hover:scale-[1.02] hover:bg-[#7C3AED]"
+                        className="relative inline-flex h-11 items-center gap-2 overflow-hidden rounded-lg bg-[#C2EAE0] px-6 font-mono text-xs font-semibold uppercase tracking-wider text-[#090802] transition-colors hover:bg-[#D4F2EA]"
                     >
-                        <BorderBeam durationSec={4} colorFrom="#22D3EE" colorTo="#EEF1FA" />
+                        <BorderBeam durationSec={4} colorFrom="#090802" colorTo="#C2EAE0" />
                         <span>{primaryLabel}</span>
                     </a>
 
                     <a
                         href={secondaryHref}
-                        className="inline-flex h-11 items-center rounded-lg border border-slate-400/20 bg-[#0E111A]/85 px-6 font-mono text-xs font-medium text-[#EEF1FA] backdrop-blur-md transition-colors hover:border-[#22D3EE]/60 hover:text-[#67E8F9]"
+                        className="inline-flex h-11 items-center rounded-lg border border-white/[0.12] bg-[#0B0B0B] px-6 font-mono text-xs font-medium text-[#F5F5F5] transition-colors hover:border-[#C2EAE0]/60 hover:text-[#C2EAE0]"
                     >
                         {secondaryLabel}
                     </a>
@@ -146,27 +146,27 @@ export function OrbitCardsHero({
                     transition={{ duration: 0.5, delay: 0.38 }}
                     className="mt-8 grid max-w-lg grid-cols-3 gap-3"
                 >
-                    <div className="rounded-lg border border-slate-400/15 bg-[#0E111A]/85 px-3.5 py-2.5">
-                        <div className="font-mono text-[10px] uppercase tracking-wider text-[#666F8D]">
+                    <div className="rounded-lg border border-white/[0.08] bg-[#0B0B0B] px-3.5 py-2.5">
+                        <div className="font-mono text-[10px] uppercase tracking-wider text-[#F5F5F5]/45">
                             AST LATENCY
                         </div>
-                        <div className="mt-1 font-mono text-base font-semibold text-[#22D3EE]">
+                        <div className="mt-1 font-mono text-base font-semibold text-[#C2EAE0]">
                             14ms
                         </div>
                     </div>
-                    <div className="rounded-lg border border-slate-400/15 bg-[#0E111A]/85 px-3.5 py-2.5">
-                        <div className="font-mono text-[10px] uppercase tracking-wider text-[#666F8D]">
+                    <div className="rounded-lg border border-white/[0.08] bg-[#0B0B0B] px-3.5 py-2.5">
+                        <div className="font-mono text-[10px] uppercase tracking-wider text-[#F5F5F5]/45">
                             SANDBOX
                         </div>
-                        <div className="mt-1 font-mono text-base font-semibold text-[#34D399]">
+                        <div className="mt-1 font-mono text-base font-semibold text-[#2CE890]">
                             Docker
                         </div>
                     </div>
-                    <div className="rounded-lg border border-slate-400/15 bg-[#0E111A]/85 px-3.5 py-2.5">
-                        <div className="font-mono text-[10px] uppercase tracking-wider text-[#666F8D]">
+                    <div className="rounded-lg border border-white/[0.08] bg-[#0B0B0B] px-3.5 py-2.5">
+                        <div className="font-mono text-[10px] uppercase tracking-wider text-[#F5F5F5]/45">
                             PRIVACY
                         </div>
-                        <div className="mt-1 font-mono text-base font-semibold text-[#93C5FD]">
+                        <div className="mt-1 font-mono text-base font-semibold text-[#F5F5F5]">
                             100% Local
                         </div>
                     </div>
@@ -187,7 +187,7 @@ export function OrbitCardsHero({
                             cy="190"
                             r="152"
                             fill="none"
-                            stroke="rgba(99, 102, 241, 0.25)"
+                            stroke="rgba(255, 255, 255, 0.14)"
                             strokeDasharray="4 6"
                             initial={{ pathLength: 0 }}
                             animate={{ pathLength: 1 }}
@@ -196,7 +196,7 @@ export function OrbitCardsHero({
                         <motion.path
                             d="M 85 75 Q 170 130 250 190 M 415 80 Q 330 130 250 190 M 95 305 Q 170 250 250 190 M 405 300 Q 330 250 250 190"
                             fill="none"
-                            stroke="rgba(34, 211, 238, 0.28)"
+                            stroke="rgba(194, 234, 224, 0.25)"
                             strokeWidth="1.2"
                             initial={{ pathLength: 0 }}
                             animate={{ pathLength: 1 }}
@@ -209,18 +209,18 @@ export function OrbitCardsHero({
                         aria-hidden="true"
                         animate={{ rotate: 360 }}
                         transition={{ duration: 28, repeat: Infinity, ease: 'linear' }}
-                        className="pointer-events-none absolute h-[310px] w-[310px] rounded-full border border-slate-400/10"
+                        className="pointer-events-none absolute h-[310px] w-[310px] rounded-full border border-white/[0.1]"
                     >
-                        <span className="absolute -top-1.5 left-1/2 h-3 w-3 -translate-x-1/2 rounded-full bg-[#22D3EE] shadow-[0_0_12px_#22D3EE]" />
-                        <span className="absolute -bottom-1.5 left-1/2 h-2.5 w-2.5 -translate-x-1/2 rounded-full bg-[#34D399] shadow-[0_0_10px_#34D399]" />
+                        <span className="absolute -top-1.5 left-1/2 h-3 w-3 -translate-x-1/2 rounded-full bg-[#C2EAE0]" />
+                        <span className="absolute -bottom-1.5 left-1/2 h-2.5 w-2.5 -translate-x-1/2 rounded-full bg-[#2CE890]" />
                     </motion.div>
 
-                    {/* Live 3D Physical Iridescent Topology Mesh */}
+                    {/* Live 3D Monochrome Topology Mesh */}
                     <div className="relative z-10 h-[270px] w-[270px] sm:h-[310px] sm:w-[310px]">
                         <TopologyCore3D />
                     </div>
 
-                    {/* Floating curved glass orbital cards */}
+                    {/* Floating curved orbital cards */}
                     {orbitTiles.map((tile, i) => (
                         <motion.div
                             key={tile.title}
@@ -236,7 +236,7 @@ export function OrbitCardsHero({
                                 scale: { duration: 0.45, delay: 0.25 + i * 0.1 },
                                 y: { duration: 4.5 + i * 0.6, repeat: Infinity, ease: 'easeInOut' },
                             }}
-                            className={`absolute z-20 hidden rounded-xl border bg-[#0E111A]/85 px-3.5 py-2.5 backdrop-blur-xl sm:block ${tile.accent} ${tile.positionClass}`}
+                            className={`absolute z-20 hidden rounded-xl border bg-[#141414] px-3.5 py-2.5 sm:block ${tile.accent} ${tile.positionClass}`}
                             style={{
                                 boxShadow: '0 14px 36px rgba(0,0,0,0.6)',
                             }}
@@ -244,7 +244,7 @@ export function OrbitCardsHero({
                             <div className="font-mono text-[10px] font-semibold uppercase tracking-wider">
                                 {tile.title}
                             </div>
-                            <div className="mt-0.5 font-mono text-xs text-[#EEF1FA]">
+                            <div className="mt-0.5 font-mono text-xs text-[#F5F5F5]">
                                 {tile.metric}
                             </div>
                         </motion.div>

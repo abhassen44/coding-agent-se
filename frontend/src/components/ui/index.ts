@@ -11,3 +11,4 @@ export { CommandTerminal } from "./CommandTerminal";
 export { TabFeatureSwitcher } from "./TabFeatureSwitcher";
 export { ToolExecutionCard } from "./ToolExecutionCard";
 export type { ToolCallCardData } from "./ToolExecutionCard";
+export { default as AsteroidBeltPlanet } from "./asteroid-belt-planet";

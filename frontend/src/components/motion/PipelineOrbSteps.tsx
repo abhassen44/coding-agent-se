@@ -46,8 +46,7 @@ const DEFAULT_STEPS: PipelineStepItem[] = [
 const STEP_ICONS = [FolderGit2, Database, Cpu, ShieldCheck];
 
 /**
- * Scroll-driven pipeline stepper inspired by 21st.dev/@systra-tools/components/taxiing-jet-steps,
- * adapted to ICA's domain using an autonomous glowing AST Agent Core gliding along an execution rail.
+ * Monochrome scroll-driven verification stepper aligned with Akai dark obsidian (#0F0F0F + #C2EAE0).
  */
 export function PipelineOrbSteps({
     steps = DEFAULT_STEPS,
@@ -82,87 +81,49 @@ export function PipelineOrbSteps({
     return (
         <div
             ref={sectionRef}
-            className={`mx-auto max-w-6xl rounded-2xl border border-slate-400/15 bg-[#0E111A]/85 p-6 backdrop-blur-xl sm:p-8 ${className}`}
+            className={`relative mx-auto max-w-6xl rounded-[8px] border border-white/[0.08] bg-[#0F0F0F] p-6 sm:p-8 ${className}`}
         >
-            {/* Header */}
             <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
                 <div>
-                    <div className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#22D3EE]">
+                    <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#F5F5F5]/40">
                         AUTONOMOUS EXECUTION RAIL
                     </div>
-                    <h2 className="mt-2 font-display text-2xl font-medium tracking-tight text-[#EEF1FA] sm:text-4xl">
-                        Four-Stage Kinetic Verification
+                    <h2 className="mt-2 font-display text-2xl font-normal tracking-[-0.01em] text-[#F5F5F5] sm:text-4xl">
+                        Four-Stage Deterministic Verification
                     </h2>
                 </div>
-                <div className="flex items-center gap-2 font-mono text-xs text-[#9BA3BC]">
-                    <span className="h-2 w-2 rounded-full bg-[#34D399] shadow-[0_0_8px_#34D399]" />
+                <div className="flex items-center gap-2 font-mono text-xs text-[#F5F5F5]/60">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#2CE890]" />
                     <span>
-                        Active Packet: Stage {steps[activeStep]?.step} / {steps[steps.length - 1]?.step}
+                        Stage {steps[activeStep]?.step} / {steps[steps.length - 1]?.step}
                     </span>
                 </div>
             </div>
 
-            {/* Execution Rail + Autonomous Glowing AST Agent Packet (replaces aeroplane) */}
-            <div className="relative mb-10 hidden px-8 py-6 md:block">
-                {/* Base Execution Track */}
-                <div className="relative h-1 w-full rounded-full bg-slate-800">
+            <div className="relative mb-10 hidden px-8 py-5 md:block">
+                <div className="relative h-px w-full bg-white/15">
                     <motion.div
                         animate={{ width: `${progressPct}%` }}
                         transition={{ type: 'spring', stiffness: 180, damping: 26 }}
-                        className="h-full rounded-full bg-gradient-to-r from-[#6366F1] via-[#22D3EE] to-[#34D399]"
+                        className="h-full bg-[#C2EAE0]"
                     />
 
-                    {/* Gliding AST Code Packet Drone */}
                     <motion.div
                         aria-hidden="true"
                         animate={{
                             left: `${progressPct}%`,
-                            y: isLaunchReady ? -10 : 0,
                             scale: isLaunchReady ? 1.15 : 1,
                         }}
-                        transition={{ type: 'spring', stiffness: 160, damping: 20 }}
+                        transition={{ type: 'spring', stiffness: 160, damping: 22 }}
                         className="pointer-events-none absolute top-1/2 z-20 -translate-x-1/2 -translate-y-1/2"
                     >
-                        <div className="relative flex h-11 w-11 items-center justify-center">
-                            {/* Outer spinning energy halo */}
-                            <motion.span
-                                animate={{ rotate: 360 }}
-                                transition={{ duration: 5, repeat: Infinity, ease: 'linear' }}
-                                className="absolute inset-0 rounded-full border border-dashed border-[#22D3EE]/70"
-                            />
-                            {/* Trailing spectral plasma beam */}
-                            <span className="absolute right-full mr-1 h-0.5 w-10 bg-gradient-to-r from-transparent to-[#22D3EE]" />
-                            {/* Faceted Diamond Agent Core */}
-                            <svg
-                                viewBox="0 0 36 36"
-                                className="h-8 w-8 drop-shadow-[0_0_14px_rgba(34,211,238,0.85)]"
-                            >
-                                <defs>
-                                    <linearGradient id="ica-packet-grad" x1="0" y1="0" x2="1" y2="1">
-                                        <stop offset="0%" stopColor="#6366F1" />
-                                        <stop offset="55%" stopColor="#22D3EE" />
-                                        <stop offset="100%" stopColor="#34D399" />
-                                    </linearGradient>
-                                </defs>
-                                <polygon
-                                    points="18,3 31,18 18,33 5,18"
-                                    fill="#090B12"
-                                    stroke="url(#ica-packet-grad)"
-                                    strokeWidth="2.2"
-                                />
-                                <polygon
-                                    points="18,9 25,18 18,27 11,18"
-                                    fill="url(#ica-packet-grad)"
-                                    opacity="0.9"
-                                />
-                                <circle cx="18" cy="18" r="2.5" fill="#EEF1FA" />
-                            </svg>
+                        <div className="flex h-6 w-6 items-center justify-center rounded-full border border-[#C2EAE0] bg-[#090802]">
+                            <span className="h-2 w-2 rounded-full bg-[#C2EAE0]" />
                         </div>
                     </motion.div>
                 </div>
             </div>
 
-            {/* Interactive Step Waypoint Cards */}
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
                 {steps.map((item, idx) => {
                     const isActive = idx === activeStep;
@@ -174,45 +135,45 @@ export function PipelineOrbSteps({
                             key={item.step}
                             type="button"
                             onClick={() => handleSelectStep(idx)}
-                            className={`group relative flex flex-col justify-between rounded-xl border p-4 text-left transition-all ${
+                            className={`group relative flex flex-col justify-between rounded-[8px] border p-4 text-left transition-colors ${
                                 isActive
-                                    ? 'border-[#22D3EE]/70 bg-[#151A28] shadow-[0_0_30px_rgba(34,211,238,0.14)]'
+                                    ? 'border-[#C2EAE0]/45 bg-[#141414]'
                                     : isPassed
-                                      ? 'border-[#34D399]/35 bg-[#0B0F1A]'
-                                      : 'border-slate-400/15 bg-[#090B12] hover:border-[#6366F1]/50'
+                                      ? 'border-white/15 bg-[#0B0B0B]'
+                                      : 'border-white/[0.06] bg-[#090802] hover:border-white/20'
                             }`}
                         >
                             <div>
                                 <div className="flex items-center justify-between">
                                     <span
-                                        className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border font-mono text-xs font-semibold ${
+                                        className={`inline-flex h-8 w-8 items-center justify-center rounded-[6px] border font-mono text-xs ${
                                             isActive
-                                                ? 'border-[#22D3EE] bg-[#22D3EE]/15 text-[#22D3EE]'
+                                                ? 'border-[#C2EAE0]/50 bg-[#C2EAE0]/12 text-[#C2EAE0]'
                                                 : isPassed
-                                                  ? 'border-[#34D399]/50 bg-[#34D399]/10 text-[#34D399]'
-                                                  : 'border-slate-400/15 bg-[#0E111A] text-[#9BA3BC]'
+                                                  ? 'border-[#2CE890]/40 bg-[#2CE890]/10 text-[#2CE890]'
+                                                  : 'border-white/10 bg-[#141414] text-[#F5F5F5]/60'
                                         }`}
                                     >
                                         <Icon className="h-4 w-4" />
                                     </span>
-                                    <span className="font-mono text-xs font-bold text-[#666F8D]">
+                                    <span className="font-mono text-xs text-[#F5F5F5]/40">
                                         {item.step}
                                     </span>
                                 </div>
 
-                                <h3 className="mt-4 font-display text-base font-medium text-[#EEF1FA]">
+                                <h3 className="mt-4 font-display text-base font-normal text-[#F5F5F5]">
                                     {item.title}
                                 </h3>
-                                <p className="mt-1.5 text-xs leading-relaxed text-[#9BA3BC]">
+                                <p className="mt-1.5 text-xs leading-relaxed text-[#F5F5F5]/55">
                                     {item.subtitle}
                                 </p>
                             </div>
 
-                            <div className="mt-4 space-y-2 border-t border-slate-400/10 pt-3">
-                                <div className="truncate rounded bg-[#05060B] px-2 py-1 font-mono text-[10px] text-[#22D3EE]">
+                            <div className="mt-4 space-y-2 border-t border-white/[0.06] pt-3">
+                                <div className="truncate rounded-[4px] bg-[#090802] px-2 py-1 font-mono text-[10px] text-[#C2EAE0]">
                                     $ {item.command}
                                 </div>
-                                <div className="font-mono text-[10px] uppercase tracking-wider text-[#34D399]">
+                                <div className="font-mono text-[10px] uppercase tracking-wider text-[#F5F5F5]/45">
                                     {item.telemetry}
                                 </div>
                             </div>

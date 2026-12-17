@@ -77,7 +77,7 @@ export default function RegisterPage() {
                 <div>
                     <label
                         htmlFor="full_name"
-                        className="mb-1.5 block font-mono text-[11px] uppercase tracking-[0.1em] text-[#9BA3BC]"
+                        className="mb-1.5 block font-mono text-[11px] uppercase tracking-[0.1em] text-[#F5F5F5]/60"
                     >
                         Full Name
                     </label>
@@ -90,14 +90,14 @@ export default function RegisterPage() {
                         required
                         autoComplete="name"
                         placeholder="Ada Lovelace"
-                        className="h-10 w-full rounded-[2px] border border-[#353D6E] bg-[#0E1120] px-3 text-sm text-[#EEF1FA] placeholder:text-[#666F8D] transition-colors focus:border-[#6366F1] focus:outline-none"
+                        className="h-10 w-full rounded-md border border-white/[0.12] bg-[#090802] px-3 text-sm text-[#F5F5F5] placeholder:text-[#F5F5F5]/30 transition-colors focus:border-[#C2EAE0] focus:outline-none"
                     />
                 </div>
 
                 <div>
                     <label
                         htmlFor="email"
-                        className="mb-1.5 block font-mono text-[11px] uppercase tracking-[0.1em] text-[#9BA3BC]"
+                        className="mb-1.5 block font-mono text-[11px] uppercase tracking-[0.1em] text-[#F5F5F5]/60"
                     >
                         Work Email
                     </label>
@@ -110,14 +110,14 @@ export default function RegisterPage() {
                         required
                         autoComplete="email"
                         placeholder="engineer@company.dev"
-                        className="h-10 w-full rounded-[2px] border border-[#353D6E] bg-[#0E1120] px-3 text-sm text-[#EEF1FA] placeholder:text-[#666F8D] transition-colors focus:border-[#6366F1] focus:outline-none"
+                        className="h-10 w-full rounded-md border border-white/[0.12] bg-[#090802] px-3 text-sm text-[#F5F5F5] placeholder:text-[#F5F5F5]/30 transition-colors focus:border-[#C2EAE0] focus:outline-none"
                     />
                 </div>
 
                 <div>
                     <label
                         htmlFor="password"
-                        className="mb-1.5 block font-mono text-[11px] uppercase tracking-[0.1em] text-[#9BA3BC]"
+                        className="mb-1.5 block font-mono text-[11px] uppercase tracking-[0.1em] text-[#F5F5F5]/60"
                     >
                         Password
                     </label>
@@ -130,14 +130,14 @@ export default function RegisterPage() {
                         required
                         autoComplete="new-password"
                         placeholder="Minimum 8 characters"
-                        className="h-10 w-full rounded-[2px] border border-[#353D6E] bg-[#0E1120] px-3 text-sm text-[#EEF1FA] placeholder:text-[#666F8D] transition-colors focus:border-[#6366F1] focus:outline-none"
+                        className="h-10 w-full rounded-md border border-white/[0.12] bg-[#090802] px-3 text-sm text-[#F5F5F5] placeholder:text-[#F5F5F5]/30 transition-colors focus:border-[#C2EAE0] focus:outline-none"
                     />
                 </div>
 
                 <div>
                     <label
                         htmlFor="confirmPassword"
-                        className="mb-1.5 block font-mono text-[11px] uppercase tracking-[0.1em] text-[#9BA3BC]"
+                        className="mb-1.5 block font-mono text-[11px] uppercase tracking-[0.1em] text-[#F5F5F5]/60"
                     >
                         Confirm Password
                     </label>
@@ -150,7 +150,7 @@ export default function RegisterPage() {
                         required
                         autoComplete="new-password"
                         placeholder="Repeat password"
-                        className="h-10 w-full rounded-[2px] border border-[#353D6E] bg-[#0E1120] px-3 text-sm text-[#EEF1FA] placeholder:text-[#666F8D] transition-colors focus:border-[#6366F1] focus:outline-none"
+                        className="h-10 w-full rounded-md border border-white/[0.12] bg-[#090802] px-3 text-sm text-[#F5F5F5] placeholder:text-[#F5F5F5]/30 transition-colors focus:border-[#C2EAE0] focus:outline-none"
                     />
                 </div>
 
@@ -158,7 +158,7 @@ export default function RegisterPage() {
                     <button
                         type="submit"
                         disabled={isLoading}
-                        className="relative flex h-11 w-full items-center justify-center gap-2 overflow-hidden rounded-lg bg-[#6366F1] font-mono text-xs font-medium uppercase tracking-[0.1em] text-[#FFFFFF] shadow-[0_0_22px_rgba(99,102,241,0.35)] transition-colors hover:bg-[#7C3AED] disabled:cursor-not-allowed disabled:opacity-50"
+                        className="relative flex h-11 w-full items-center justify-center gap-2 overflow-hidden rounded-lg bg-[#C2EAE0] font-mono text-xs font-medium uppercase tracking-[0.1em] text-[#090802] transition-colors hover:bg-[#D4F2EA] disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         {isLoading ? (
                             <>

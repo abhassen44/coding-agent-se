@@ -12,24 +12,24 @@ interface CometCardProps {
 }
 
 /**
- * Interactive 3D tilt + spotlight card inspired by 21st.dev/manuarora700/comet-card.
+ * Interactive dark card with subtle tilt + monochrome pale-mint hairline sheen.
  */
 export function CometCard({
     children,
     className = '',
-    spotlightColor = 'rgba(99, 102, 241, 0.22)',
+    spotlightColor = 'rgba(194, 234, 224, 0.08)',
     onClick,
-    tiltIntensity = 7,
+    tiltIntensity = 3,
 }: CometCardProps) {
     const cardRef = useRef<HTMLDivElement>(null);
     const [hovered, setHovered] = useState(false);
 
     const mouseX = useMotionValue(0);
     const mouseY = useMotionValue(0);
-    const rotateX = useSpring(0, { stiffness: 260, damping: 24 });
-    const rotateY = useSpring(0, { stiffness: 260, damping: 24 });
+    const rotateX = useSpring(0, { stiffness: 280, damping: 28 });
+    const rotateY = useSpring(0, { stiffness: 280, damping: 28 });
 
-    const background = useMotionTemplate`radial-gradient(360px circle at ${mouseX}px ${mouseY}px, ${spotlightColor}, transparent 75%)`;
+    const background = useMotionTemplate`radial-gradient(320px circle at ${mouseX}px ${mouseY}px, ${spotlightColor}, transparent 75%)`;
 
     const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
         const el = cardRef.current;
@@ -52,7 +52,7 @@ export function CometCard({
     };
 
     return (
-        <div style={{ perspective: '1000px' }}>
+        <div style={{ perspective: '1200px' }}>
             <motion.div
                 ref={cardRef}
                 onMouseMove={handleMouseMove}
@@ -64,7 +64,7 @@ export function CometCard({
                     rotateY,
                     transformStyle: 'preserve-3d',
                 }}
-                className={`relative overflow-hidden rounded-xl border border-slate-400/15 bg-[#0E111A]/90 backdrop-blur-md transition-colors hover:border-[#6366F1]/50 ${
+                className={`relative overflow-hidden rounded-[8px] border border-white/[0.08] bg-[#141414] transition-colors hover:border-white/[0.22] ${
                     onClick ? 'cursor-pointer' : ''
                 } ${className}`}
             >

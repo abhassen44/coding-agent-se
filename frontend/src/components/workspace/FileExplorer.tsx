@@ -90,8 +90,8 @@ const FileTreeItem: React.FC<{
             <div
                 className={`group flex cursor-pointer items-center border-l-2 py-1 px-2 transition-colors ${
                     isSelected
-                        ? 'border-l-[#6366F1] bg-[#181C32] text-[#EEF1FA]'
-                        : 'border-l-transparent text-[#9BA3BC] hover:bg-[#141538]/60 hover:text-[#EEF1FA]'
+                        ? 'border-l-[#C2EAE0] bg-[#141414] text-[#F5F5F5]'
+                        : 'border-l-transparent text-[#F5F5F5]/65 hover:bg-[#141414]/60 hover:text-[#F5F5F5]'
                 }`}
                 style={{ paddingLeft: `${level * 14 + 8}px` }}
                 onClick={handleClick}
@@ -99,9 +99,9 @@ const FileTreeItem: React.FC<{
                 onMouseLeave={() => { setIsHovered(false); setShowMenu(false); }}
             >
                 {node.type === 'dir' ? (
-                    <span className="mr-1 flex h-4 w-4 shrink-0 items-center justify-center text-[#666F8D]">
+                    <span className="mr-1 flex h-4 w-4 shrink-0 items-center justify-center text-[#F5F5F5]/45">
                         {isLoading ? (
-                            <span className="h-3 w-3 animate-spin rounded-full border border-[#6366F1] border-t-transparent" />
+                            <span className="h-3 w-3 animate-spin rounded-full border border-[#C2EAE0] border-t-transparent" />
                         ) : isExpanded ? (
                             <ChevronDown className="h-3.5 w-3.5" />
                         ) : (
@@ -114,7 +114,7 @@ const FileTreeItem: React.FC<{
 
                 <span className="mr-2 flex h-4 w-4 shrink-0 items-center justify-center">
                     {node.type === 'dir' ? (
-                        <FolderIcon className={`h-3.5 w-3.5 ${isExpanded ? 'text-[#34D399]' : 'text-[#93C5FD]'}`} strokeWidth={1.5} />
+                        <FolderIcon className={`h-3.5 w-3.5 ${isExpanded ? 'text-[#2CE890]' : 'text-[#C2EAE0]'}`} strokeWidth={1.5} />
                     ) : (
                         getWorkspaceFileIcon(node.name, 'h-3.5 w-3.5 shrink-0')
                     )}
@@ -123,7 +123,7 @@ const FileTreeItem: React.FC<{
                 <span className="flex-1 truncate font-mono text-xs">{node.name}</span>
 
                 {node.size !== undefined && node.size !== null && node.type !== 'dir' && (
-                    <span className="mr-2 hidden shrink-0 font-mono text-[10px] text-[#666F8D] group-hover:inline">
+                    <span className="mr-2 hidden shrink-0 font-mono text-[10px] text-[#F5F5F5]/40 group-hover:inline">
                         {node.size < 1024 ? `${node.size}B` : `${(node.size / 1024).toFixed(1)}K`}
                     </span>
                 )}
@@ -132,36 +132,36 @@ const FileTreeItem: React.FC<{
                     <div className="relative flex items-center space-x-1 pr-1" onClick={e => e.stopPropagation()}>
                         <button
                             type="button"
-                            className="p-1 text-[#9BA3BC] hover:bg-[#090B12] hover:text-[#EEF1FA]"
+                            className="p-1 text-[#F5F5F5]/60 hover:bg-[#090802] hover:text-[#F5F5F5]"
                             onClick={(e) => { e.stopPropagation(); setShowMenu(!showMenu); }}
                         >
                             <MoreVertical className="h-3.5 w-3.5" />
                         </button>
 
                         {showMenu && (
-                            <div className="absolute right-0 top-6 z-50 w-36 overflow-hidden border border-[#323663] bg-[#0E1019] py-1 shadow-xl">
+                            <div className="absolute right-0 top-6 z-50 w-36 overflow-hidden rounded-lg border border-white/[0.12] bg-[#141414] py-1 shadow-xl">
                                 {node.type === 'dir' && (
                                     <>
                                         <button
                                             type="button"
-                                            className="flex w-full items-center gap-2 px-3 py-1.5 text-left font-mono text-xs text-[#EEF1FA] hover:bg-[#181C32]"
+                                            className="flex w-full items-center gap-2 px-3 py-1.5 text-left font-mono text-xs text-[#F5F5F5] hover:bg-[#1E1E1E]"
                                             onClick={() => { setShowMenu(false); onCreateClick(node.path, false); }}
                                         >
-                                            <FilePlus className="h-3.5 w-3.5 text-[#93C5FD]" /> New File
+                                            <FilePlus className="h-3.5 w-3.5 text-[#C2EAE0]" /> New File
                                         </button>
                                         <button
                                             type="button"
-                                            className="flex w-full items-center gap-2 px-3 py-1.5 text-left font-mono text-xs text-[#EEF1FA] hover:bg-[#181C32]"
+                                            className="flex w-full items-center gap-2 px-3 py-1.5 text-left font-mono text-xs text-[#F5F5F5] hover:bg-[#1E1E1E]"
                                             onClick={() => { setShowMenu(false); onCreateClick(node.path, true); }}
                                         >
-                                            <FolderPlus className="h-3.5 w-3.5 text-[#34D399]" /> New Folder
+                                            <FolderPlus className="h-3.5 w-3.5 text-[#2CE890]" /> New Folder
                                         </button>
-                                        <div className="my-1 border-t border-[#1F2233]"></div>
+                                        <div className="my-1 border-t border-white/[0.08]"></div>
                                     </>
                                 )}
                                 <button
                                     type="button"
-                                    className="flex w-full items-center gap-2 px-3 py-1.5 text-left font-mono text-xs text-[#FF5543] hover:bg-[#FF5543]/15"
+                                    className="flex w-full items-center gap-2 px-3 py-1.5 text-left font-mono text-xs text-[#FF4D55] hover:bg-[#FF4D55]/15"
                                     onClick={() => { setShowMenu(false); onDeleteClick(node.path); }}
                                 >
                                     <Trash2 className="h-3.5 w-3.5" /> Delete
@@ -192,7 +192,7 @@ const FileTreeItem: React.FC<{
             )}
             
             {isExpanded && children && sortedChildren.length === 0 && (
-                <div className="font-mono text-[10px] italic text-[#666F8D]" style={{ paddingLeft: `${(level + 1) * 14 + 14}px` }}>
+                <div className="font-mono text-[10px] italic text-[#F5F5F5]/40" style={{ paddingLeft: `${(level + 1) * 14 + 14}px` }}>
                     Empty
                 </div>
             )}
@@ -227,15 +227,15 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
         });
 
     return (
-        <div className="flex h-full select-none flex-col overflow-hidden border-r border-[#323663] bg-[#0E1019]">
-            <div className="flex h-9 shrink-0 items-center justify-between border-b border-[#323663] px-3">
-                <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#9BA3BC]">
+        <div className="flex h-full select-none flex-col overflow-hidden border-r border-white/[0.08] bg-[#0E0E0F]">
+            <div className="flex h-9 shrink-0 items-center justify-between border-b border-white/[0.08] px-3">
+                <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#F5F5F5]/60">
                     FILES
                 </span>
                 <div className="flex space-x-1">
                     <button
                         type="button"
-                        className="p-1 text-[#9BA3BC] transition-colors hover:bg-[#181C32] hover:text-[#34D399]"
+                        className="p-1 text-[#F5F5F5]/55 transition-colors hover:bg-[#141414] hover:text-[#C2EAE0]"
                         title="New File"
                         onClick={() => handleCreateClick(currentPath, false)}
                     >
@@ -243,7 +243,7 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
                     </button>
                     <button
                         type="button"
-                        className="p-1 text-[#9BA3BC] transition-colors hover:bg-[#181C32] hover:text-[#34D399]"
+                        className="p-1 text-[#F5F5F5]/55 transition-colors hover:bg-[#141414] hover:text-[#C2EAE0]"
                         title="New Folder"
                         onClick={() => handleCreateClick(currentPath, true)}
                     >

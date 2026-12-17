@@ -22,7 +22,7 @@ import {
 import { apiClient } from "@/lib/api";
 import { getJwtPayload, useAuthToken } from "@/lib/auth";
 import { BrandMark, MonoBadge, SharpButton } from "@/components/ui";
-import { BorderBeam, StatusBarPill } from "@/components/motion";
+import { StatusBarPill } from "@/components/motion";
 
 interface Suggestion {
     type: "recent" | "page" | "repo";
@@ -331,14 +331,14 @@ export default function TopNav() {
         showSuggestions && suggestions.length > 0 ? (
             <div
                 ref={dropdownRef}
-                className="absolute inset-x-0 top-full z-50 mt-1 border border-[#323663] bg-[#0E1019]"
+                className="absolute inset-x-0 top-full z-50 mt-1 overflow-hidden rounded-[8px] border border-white/12 bg-[#0E0E0F] shadow-2xl"
             >
                 {groupedSuggestions.map((group) => {
                     if (group.items.length === 0) return null;
 
                     return (
                         <div key={group.type}>
-                            <div className="border-b border-[#1F2233] bg-[#07080D] px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-[#666F8D]">
+                            <div className="border-b border-white/[0.06] bg-[#090802] px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#F5F5F5]/40">
                                 {group.title}
                             </div>
                             {group.items.map((item) => {
@@ -350,25 +350,25 @@ export default function TopNav() {
                                         key={`${item.type}-${item.label}`}
                                         onMouseDown={() => executeSuggestion(item)}
                                         onMouseEnter={() => setSelectedIdx(index)}
-                                        className={`group flex cursor-pointer items-center gap-3 border-b border-[#1F2233]/60 px-3 py-2.5 transition-colors ${
-                                            isSelected ? "bg-[#181C32] border-l-2 border-l-[#6366F1]" : "hover:bg-[#181C32]/60"
+                                        className={`group flex cursor-pointer items-center gap-3 border-b border-white/[0.05] px-3 py-2.5 transition-colors ${
+                                            isSelected ? "border-l-2 border-l-[#C2EAE0] bg-white/[0.06]" : "hover:bg-white/[0.04]"
                                         }`}
                                     >
                                         <span
-                                            className={`flex h-7 w-7 items-center justify-center border ${
+                                            className={`flex h-7 w-7 items-center justify-center rounded-[4px] border ${
                                                 isSelected
-                                                    ? "border-[#6366F1] text-[#6366F1]"
-                                                    : "border-[#1F2233] text-[#9BA3BC]"
+                                                    ? "border-[#C2EAE0]/50 text-[#C2EAE0]"
+                                                    : "border-white/10 text-[#F5F5F5]/55"
                                             }`}
                                         >
                                             {item.icon}
                                         </span>
                                         <div className="min-w-0 flex-1">
-                                            <div className={`truncate text-xs font-medium ${isSelected ? "text-[#EEF1FA]" : "text-[#9BA3BC]"}`}>
+                                            <div className={`truncate text-xs font-medium ${isSelected ? "text-[#F5F5F5]" : "text-[#F5F5F5]/75"}`}>
                                                 {item.label}
                                             </div>
                                             {item.sublabel ? (
-                                                <div className="truncate font-mono text-[10px] text-[#666F8D]">{item.sublabel}</div>
+                                                <div className="truncate font-mono text-[10px] text-[#F5F5F5]/40">{item.sublabel}</div>
                                             ) : null}
                                         </div>
                                         {item.type === "recent" && item.query ? (
@@ -378,13 +378,13 @@ export default function TopNav() {
                                                     event.stopPropagation();
                                                     clearSearch(item.query as string);
                                                 }}
-                                                className="p-1 text-[#666F8D] opacity-0 transition-opacity hover:text-[#FF5543] group-hover:opacity-100"
+                                                className="p-1 text-[#F5F5F5]/40 opacity-0 transition-opacity hover:text-[#FF4D55] group-hover:opacity-100"
                                                 aria-label="Remove recent search"
                                             >
                                                 <X className="h-3.5 w-3.5" />
                                             </button>
                                         ) : (
-                                            <ChevronRight className={`h-3.5 w-3.5 ${isSelected ? "text-[#6366F1]" : "text-[#666F8D]"}`} />
+                                            <ChevronRight className={`h-3.5 w-3.5 ${isSelected ? "text-[#C2EAE0]" : "text-[#F5F5F5]/35"}`} />
                                         )}
                                     </div>
                                 );
@@ -392,7 +392,7 @@ export default function TopNav() {
                         </div>
                     );
                 })}
-                <div className="flex items-center justify-between bg-[#07080D] px-3 py-1.5 font-mono text-[10px] uppercase tracking-wider text-[#666F8D]">
+                <div className="flex items-center justify-between bg-[#090802] px-3 py-1.5 font-mono text-[10px] uppercase tracking-wider text-[#F5F5F5]/40">
                     <span>↑↓ Navigate</span>
                     <span>Enter Open</span>
                 </div>
@@ -401,53 +401,52 @@ export default function TopNav() {
 
     if (isLanding) {
         return (
-            <div className="sticky top-0 z-50 w-full bg-[#05060B]/75 backdrop-blur-xl">
-                {/* 32px Top Announcement Strip */}
+            <div className="sticky top-0 z-50 w-full bg-[#090802]/85 backdrop-blur-xl">
+                {/* 36px Warm Charcoal Announcement Strip */}
                 <Link
                     href="/execute"
-                    className="flex h-8 w-full items-center justify-center border-b border-[#6366F1]/25 bg-[#0B1024]/90 px-4 text-center font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[#93C5FD] transition-colors hover:bg-[#111936] hover:text-[#EEF1FA]"
+                    className="flex h-9 w-full items-center justify-center border-b border-white/[0.06] bg-[#1C1B16] px-4 text-center font-sans text-xs font-medium tracking-[-0.01em] text-[#F5F5F5]/80 transition-colors hover:text-[#C2EAE0]"
                 >
                     <span className="truncate">
-                        FRONTEND 2 // 3D MOTION FLOWS, DOCKER SANDBOX &amp; AST VECTOR RAG LIVE -&gt;
+                        AST RAG + 13 free inference models + isolated Docker sandboxes live on ICA →
                     </span>
                 </Link>
 
-                {/* 56px Translucent Dark Navbar */}
-                <header className="w-full border-b border-slate-400/15">
-                    <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6">
-                        <div className="flex items-center gap-6">
-                            <Link href="/" aria-label="ICA Home">
-                                <BrandMark label="ICA" />
-                            </Link>
+                {/* 68px Akai 3-Column Editorial Navbar */}
+                <header className="w-full border-b border-white/[0.08]">
+                    <div className="mx-auto grid h-[68px] max-w-[1440px] grid-cols-[1fr_auto_1fr] items-center px-5 sm:px-10">
+                        <nav className="hidden items-center gap-6 md:flex" aria-label="Primary navigation">
+                            {LANDING_LINKS.map((item) => {
+                                const active = pathname === item.href;
+                                return (
+                                    <Link
+                                        key={item.label}
+                                        href={item.href}
+                                        className={`text-sm font-medium tracking-[-0.01em] transition-colors ${
+                                            active
+                                                ? "text-[#F5F5F5]"
+                                                : "text-[#F5F5F5]/65 hover:text-[#C2EAE0]"
+                                        }`}
+                                    >
+                                        {item.label}
+                                    </Link>
+                                );
+                            })}
+                        </nav>
 
-                            <StatusBarPill
-                                label="Workspace: Active"
-                                detail="Local RAG"
-                                status="online"
-                                className="hidden lg:inline-flex"
-                            />
-
-                            <nav className="hidden items-center gap-6 md:flex" aria-label="Primary navigation">
-                                {LANDING_LINKS.map((item) => {
-                                    const active = pathname === item.href;
-                                    return (
-                                        <Link
-                                            key={item.label}
-                                            href={item.href}
-                                            className={`relative py-4 text-sm font-medium transition-colors ${
-                                                active
-                                                    ? "text-[#EEF1FA] after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-gradient-to-r after:from-[#6366F1] after:to-[#22D3EE]"
-                                                    : "text-[#9BA3BC] hover:text-[#EEF1FA]"
-                                            }`}
-                                        >
-                                            {item.label}
-                                        </Link>
-                                    );
-                                })}
-                            </nav>
+                        <div className="md:hidden">
+                            <StatusBarPill label="ICA" status="online" className="py-0.5 text-[10px]" />
                         </div>
 
-                        <div className="flex items-center gap-2.5">
+                        <Link
+                            href="/"
+                            aria-label="ICA Home"
+                            className="flex items-center justify-center font-display text-lg font-medium tracking-[-0.03em] text-[#F5F5F5]"
+                        >
+                            ica
+                        </Link>
+
+                        <div className="flex items-center justify-end gap-4">
                             <button
                                 type="button"
                                 onClick={() => {
@@ -457,38 +456,34 @@ export default function TopNav() {
                                         setShowSuggestions(true);
                                     }, 20);
                                 }}
-                                className="hidden sm:inline-flex items-center gap-2 rounded-lg border border-slate-400/15 bg-[#0E111A]/90 px-2.5 py-1.5 font-mono text-[11px] text-[#9BA3BC] transition-colors hover:border-[#6366F1]/60 hover:text-[#EEF1FA]"
+                                className="hidden sm:inline-flex items-center gap-1.5 rounded-[4px] border border-white/10 bg-[#141414] px-2.5 py-1 font-mono text-[11px] text-[#F5F5F5]/65 transition-colors hover:border-white/25 hover:text-[#F5F5F5]"
                                 aria-label="Open command search"
                             >
-                                <Search className="h-3.5 w-3.5" />
+                                <Search className="h-3 w-3" />
                                 <span>⌘K</span>
                             </button>
 
-                            {isLoggedIn ? (
-                                <SharpButton href="/dashboard" variant="ghost" radius="cta" size="sm">
-                                    Command Hub
-                                </SharpButton>
-                            ) : (
-                                <SharpButton href="/login" variant="ghost" radius="cta" size="sm">
-                                    Log In
-                                </SharpButton>
-                            )}
+                            <Link
+                                href={isLoggedIn ? "/dashboard" : "/login"}
+                                className="text-sm font-medium tracking-[-0.01em] text-[#F5F5F5]/75 transition-colors hover:text-[#F5F5F5]"
+                            >
+                                {isLoggedIn ? "Command Hub" : "Log in"}
+                            </Link>
 
                             <Link
                                 href="/workspace"
-                                className="relative inline-flex h-8 items-center overflow-hidden rounded-lg bg-[#6366F1] px-3.5 font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-[#EEF1FA] shadow-[0_0_20px_rgba(99,102,241,0.38)] transition-colors hover:bg-[#7C3AED]"
+                                className="inline-flex h-8 items-center rounded-[3px] border border-white/15 bg-white/10 px-3.5 text-xs font-medium tracking-[-0.01em] text-[#F5F5F5] backdrop-blur-md transition-colors hover:border-[#C2EAE0] hover:bg-[#C2EAE0] hover:text-[#090802]"
                             >
-                                <BorderBeam durationSec={4.5} colorFrom="#22D3EE" colorTo="#EEF1FA" />
-                                <span>Launch Studio</span>
+                                Launch Studio
                             </Link>
                         </div>
                     </div>
 
                     {showLandingSearch ? (
-                        <div className="mx-auto max-w-7xl border-t border-slate-400/15 bg-[#0E111A]/95 px-6 py-3 backdrop-blur-xl">
+                        <div className="mx-auto max-w-7xl border-t border-white/[0.08] bg-[#0B0B0B]/95 px-6 py-3 backdrop-blur-xl">
                             <div className="relative mx-auto max-w-2xl">
-                                <form onSubmit={handleSearch} className="relative flex items-center rounded-lg border border-[#6366F1]/40 bg-[#05060B] px-3 py-2">
-                                    <Search className="mr-2.5 h-4 w-4 shrink-0 text-[#666F8D]" />
+                                <form onSubmit={handleSearch} className="relative flex items-center rounded-[6px] border border-white/15 bg-[#090802] px-3 py-2 focus-within:border-[#C2EAE0]">
+                                    <Search className="mr-2.5 h-4 w-4 shrink-0 text-[#F5F5F5]/40" />
                                     <input
                                         ref={searchRef}
                                         type="text"
@@ -501,9 +496,9 @@ export default function TopNav() {
                                         }}
                                         onFocus={() => setShowSuggestions(true)}
                                         onKeyDown={handleInputKeyDown}
-                                        className="w-full border-0 bg-transparent p-0 text-xs text-[#EEF1FA] placeholder:text-[#666F8D] focus:outline-none"
+                                        className="w-full border-0 bg-transparent p-0 text-xs text-[#F5F5F5] placeholder:text-[#F5F5F5]/35 focus:outline-none"
                                     />
-                                    <kbd className="ml-2 rounded border border-slate-400/20 bg-[#151A28] px-1.5 py-0.5 font-mono text-[10px] text-[#9BA3BC]">
+                                    <kbd className="ml-2 rounded-[4px] border border-white/10 bg-[#141414] px-1.5 py-0.5 font-mono text-[10px] text-[#F5F5F5]/60">
                                         ESC
                                     </kbd>
                                 </form>
@@ -517,19 +512,19 @@ export default function TopNav() {
     }
 
     return (
-        <header className="fixed inset-x-0 top-0 z-50 flex h-14 items-center border-b border-slate-400/15 bg-[#05060B]/85 backdrop-blur-xl">
-            {/* Left 224px Brand Cell Aligned Pixel-for-Pixel with AppSidebar Rail */}
-            <div className="flex h-full w-auto shrink-0 items-center px-5 pl-14 md:w-56 md:border-r md:border-[#1F2233] md:pl-5">
+        <header className="fixed inset-x-0 top-0 z-50 flex h-14 items-center border-b border-white/[0.08] bg-[#090802]/95 backdrop-blur-xl">
+            {/* Left 224px Brand Cell */}
+            <div className="flex h-full w-auto shrink-0 items-center px-5 pl-14 md:w-56 md:border-r md:border-white/[0.08] md:pl-5">
                 <Link href="/" aria-label="ICA Platform">
-                    <BrandMark label="ICA // CONTROL" />
+                    <BrandMark label="ICA // OS" />
                 </Link>
             </div>
 
             {/* Center Global Command Search */}
             <div className="relative mx-4 hidden flex-1 max-w-2xl md:block">
                 <form onSubmit={handleSearch}>
-                    <div className="relative flex items-center border border-[#1F2233] bg-[#0E1019] px-3 py-1.5 focus-within:border-[#6366F1] transition-colors">
-                        <Search className="pointer-events-none mr-2.5 h-3.5 w-3.5 shrink-0 text-[#666F8D]" />
+                    <div className="relative flex items-center rounded-[6px] border border-white/10 bg-[#0B0B0B] px-3 py-1.5 transition-colors focus-within:border-[#C2EAE0]">
+                        <Search className="pointer-events-none mr-2.5 h-3.5 w-3.5 shrink-0 text-[#F5F5F5]/40" />
                         <input
                             ref={searchRef}
                             type="text"
@@ -542,9 +537,9 @@ export default function TopNav() {
                             }}
                             onFocus={() => setShowSuggestions(true)}
                             onKeyDown={handleInputKeyDown}
-                            className="w-full border-0 bg-transparent p-0 text-xs text-[#EEF1FA] placeholder:text-[#666F8D] focus:outline-none"
+                            className="w-full border-0 bg-transparent p-0 text-xs text-[#F5F5F5] placeholder:text-[#F5F5F5]/35 focus:outline-none"
                         />
-                        <div className="ml-2 flex items-center gap-1.5 shrink-0">
+                        <div className="ml-2 flex shrink-0 items-center gap-1.5">
                             {searchQuery ? (
                                 <button
                                     type="button"
@@ -552,13 +547,13 @@ export default function TopNav() {
                                         setSearchQuery("");
                                         searchRef.current?.focus();
                                     }}
-                                    className="p-0.5 text-[#666F8D] hover:text-[#EEF1FA]"
+                                    className="p-0.5 text-[#F5F5F5]/40 hover:text-[#F5F5F5]"
                                     aria-label="Clear search"
                                 >
                                     <X className="h-3.5 w-3.5" />
                                 </button>
                             ) : (
-                                <kbd className="border border-[#1F2233] bg-[#181C32] px-1.5 py-0.5 font-mono text-[10px] text-[#9BA3BC]">
+                                <kbd className="rounded-[4px] border border-white/10 bg-[#141414] px-1.5 py-0.5 font-mono text-[10px] text-[#F5F5F5]/60">
                                     ⌘K
                                 </kbd>
                             )}
@@ -570,13 +565,13 @@ export default function TopNav() {
 
             {/* Right Status & Identity Cluster */}
             <div className="ml-auto flex shrink-0 items-center gap-2.5 pr-4 sm:pr-5">
-                <MonoBadge variant="outline" pulseDot className="hidden lg:inline-flex py-1">
+                <MonoBadge variant="outline" pulseDot className="hidden py-1 lg:inline-flex">
                     SANDBOX READY
                 </MonoBadge>
 
                 <Link
                     href="/execute"
-                    className="hidden sm:flex h-8 w-8 items-center justify-center border border-[#1F2233] bg-[#0E1019] text-[#9BA3BC] transition-colors hover:border-[#6366F1] hover:text-[#EEF1FA]"
+                    className="hidden h-8 w-8 items-center justify-center rounded-[6px] border border-white/10 bg-[#0E0E0F] text-[#F5F5F5]/60 transition-colors hover:border-white/25 hover:text-[#F5F5F5] sm:flex"
                     aria-label="Execution logs"
                     title="Sandbox Execution"
                 >
@@ -588,32 +583,32 @@ export default function TopNav() {
                         <button
                             type="button"
                             onClick={() => setShowUserMenu((open) => !open)}
-                            className="flex h-8 items-center gap-2 border border-[#1F2233] bg-[#0E1019] px-2.5 font-mono text-[11px] text-[#EEF1FA] transition-colors hover:border-[#6366F1]"
+                            className="flex h-8 items-center gap-2 rounded-[6px] border border-white/10 bg-[#0E0E0F] px-2.5 font-mono text-[11px] text-[#F5F5F5] transition-colors hover:border-white/25"
                             aria-label="Account menu"
                         >
-                            <span className="max-w-[130px] truncate text-[#9BA3BC] hidden sm:inline">
+                            <span className="hidden max-w-[130px] truncate text-[#F5F5F5]/60 sm:inline">
                                 {effectiveEmail}
                             </span>
-                            <span className="text-[#666F8D] hidden sm:inline">·</span>
-                            <span className="text-[#34D399] font-semibold">{effectiveRole}</span>
-                            <ChevronDown className="h-3 w-3 text-[#666F8D]" />
+                            <span className="hidden text-[#F5F5F5]/25 sm:inline">·</span>
+                            <span className="font-semibold text-[#C2EAE0]">{effectiveRole}</span>
+                            <ChevronDown className="h-3 w-3 text-[#F5F5F5]/45" />
                         </button>
 
                         {showUserMenu ? (
-                            <div className="absolute right-0 top-full z-50 mt-1 w-52 border border-[#323663] bg-[#0E1019]">
+                            <div className="absolute right-0 top-full z-50 mt-1 w-52 overflow-hidden rounded-[8px] border border-white/12 bg-[#0E0E0F] shadow-2xl">
                                 <Link
                                     href="/dashboard"
                                     onClick={() => setShowUserMenu(false)}
-                                    className="flex items-center gap-2.5 border-b border-[#1F2233] px-3.5 py-2.5 text-xs text-[#9BA3BC] transition-colors hover:bg-[#181C32] hover:text-[#EEF1FA]"
+                                    className="flex items-center gap-2.5 border-b border-white/[0.06] px-3.5 py-2.5 text-xs text-[#F5F5F5]/75 transition-colors hover:bg-white/[0.05] hover:text-[#F5F5F5]"
                                 >
-                                    <LayoutDashboard className="h-3.5 w-3.5 text-[#6366F1]" />
+                                    <LayoutDashboard className="h-3.5 w-3.5 text-[#C2EAE0]" />
                                     Command Hub
                                 </Link>
                                 {effectiveRole === "ADMIN" ? (
                                     <Link
                                         href="/admin"
                                         onClick={() => setShowUserMenu(false)}
-                                        className="flex items-center gap-2.5 border-b border-[#1F2233] px-3.5 py-2.5 text-xs text-[#34D399] transition-colors hover:bg-[#181C32]"
+                                        className="flex items-center gap-2.5 border-b border-white/[0.06] px-3.5 py-2.5 text-xs text-[#2CE890] transition-colors hover:bg-white/[0.05]"
                                     >
                                         <Shield className="h-3.5 w-3.5" />
                                         Admin Console
@@ -622,7 +617,7 @@ export default function TopNav() {
                                 <button
                                     type="button"
                                     onClick={handleLogout}
-                                    className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs text-[#FF5543] transition-colors hover:bg-[#FF5543]/10"
+                                    className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs text-[#FF6A52] transition-colors hover:bg-[#FF4D55]/10"
                                 >
                                     <LogOut className="h-3.5 w-3.5" />
                                     Sign out

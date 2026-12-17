@@ -523,18 +523,18 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
     return (
         <div
             data-lenis-prevent
-            className={`flex h-full min-h-0 flex-1 flex-col overflow-hidden border-l border-slate-400/15 bg-[#0E111A] text-[#EEF1FA] ${isVisible ? '' : 'hidden'}`}
+            className={`flex h-full min-h-0 flex-1 flex-col overflow-hidden border-l border-white/[0.08] bg-[#0B0B0B] text-[#F5F5F5] ${isVisible ? '' : 'hidden'}`}
         >
 
             {/* ── Header (36px) ── */}
-            <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-slate-400/15 bg-[#0E111A] px-3">
+            <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-white/[0.08] bg-[#0B0B0B] px-3">
                 <div className="flex min-w-0 items-center gap-2">
-                    <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#93C5FD]" />
-                    <span className="whitespace-nowrap font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[#EEF1FA]">
+                    <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#C2EAE0]" />
+                    <span className="whitespace-nowrap font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[#F5F5F5]">
                         AGENT COPILOT
                     </span>
                     {streamingModel && (
-                        <span className="truncate rounded-md border border-[#34D399]/50 bg-[#34D399]/10 px-1.5 py-0.5 font-mono text-[10px] text-[#34D399]">
+                        <span className="truncate rounded-md border border-[#2CE890]/40 bg-[#2CE890]/10 px-1.5 py-0.5 font-mono text-[10px] text-[#2CE890]">
                             {streamingModel}
                         </span>
                     )}
@@ -544,7 +544,7 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
                     <button
                         type="button"
                         onClick={handleNewConversation}
-                        className="flex h-6 items-center gap-1 rounded-md border border-slate-400/20 bg-[#090B12] px-2 font-mono text-[10px] text-[#9BA3BC] transition-colors hover:border-[#6366F1] hover:text-[#EEF1FA]"
+                        className="flex h-6 items-center gap-1 rounded-md border border-white/[0.12] bg-[#141414] px-2 font-mono text-[10px] text-[#F5F5F5]/70 transition-colors hover:border-[#C2EAE0]/60 hover:text-[#F5F5F5]"
                         title="New conversation"
                         aria-label="Start a new conversation"
                     >
@@ -558,8 +558,8 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
                         onClick={handleToggleHistory}
                         className={`flex h-6 w-6 items-center justify-center rounded-md border transition-colors ${
                             showHistory
-                                ? 'border-[#6366F1] bg-[#181C32] text-[#EEF1FA]'
-                                : 'border-slate-400/20 bg-[#090B12] text-[#9BA3BC] hover:border-[#6366F1] hover:text-[#EEF1FA]'
+                                ? 'border-[#C2EAE0]/60 bg-[#141414] text-[#C2EAE0]'
+                                : 'border-white/[0.12] bg-[#141414] text-[#F5F5F5]/70 hover:border-[#C2EAE0]/60 hover:text-[#F5F5F5]'
                         }`}
                         title="Chat history"
                         aria-label="View chat history"
@@ -571,7 +571,7 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
                         <button
                             type="button"
                             onClick={handleClearHistory}
-                            className="flex h-6 w-6 items-center justify-center rounded-md border border-slate-400/20 bg-[#090B12] text-[#666F8D] transition-colors hover:border-[#FF5543] hover:bg-[#FF5543]/15 hover:text-[#FF5543]"
+                            className="flex h-6 w-6 items-center justify-center rounded-md border border-white/[0.12] bg-[#141414] text-[#F5F5F5]/45 transition-colors hover:border-[#FF4D55] hover:bg-[#FF4D55]/15 hover:text-[#FF4D55]"
                             title="Clear chat history"
                             aria-label="Clear chat history"
                         >
@@ -583,12 +583,12 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
 
             {/* Context files pills */}
             {contextFilePaths && contextFilePaths.length > 0 && (
-                <div className="shrink-0 border-b border-[#1F2233] bg-[#090B12] px-3 py-1.5">
+                <div className="shrink-0 border-b border-white/[0.08] bg-[#090802] px-3 py-1.5">
                     <div className="flex flex-wrap items-center gap-1.5">
                         {contextFilePaths.map((path) => (
                             <span
                                 key={path}
-                                className="max-w-[160px] truncate border border-[#323663] bg-[#181C32] px-2 py-0.5 font-mono text-[10px] text-[#93C5FD]"
+                                className="max-w-[160px] truncate rounded border border-white/[0.1] bg-[#141414] px-2 py-0.5 font-mono text-[10px] text-[#C2EAE0]"
                                 title={path}
                             >
                                 Context: {path.split('/').pop() || path}
@@ -599,40 +599,40 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
             )}
 
             {/* Messages area wrapper */}
-            <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-[#090B12]">
+            <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-[#090802]">
                 {showHistory && (
                     <div
                         ref={historyPanelRef}
-                        className="absolute top-2 right-2 z-20 w-[300px] max-w-[calc(100%-1rem)] overflow-hidden border border-[#323663] bg-[#0E1019] shadow-2xl"
+                        className="absolute top-2 right-2 z-20 w-[300px] max-w-[calc(100%-1rem)] overflow-hidden rounded-xl border border-white/[0.12] bg-[#141414] shadow-2xl"
                     >
-                        <div className="flex items-center justify-between border-b border-[#323663] px-3 py-2.5">
+                        <div className="flex items-center justify-between border-b border-white/[0.08] px-3 py-2.5">
                             <div>
-                                <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#9BA3BC]">
+                                <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#F5F5F5]/65">
                                     Chat History
                                 </div>
-                                <div className="font-mono text-[10px] text-[#666F8D]">
+                                <div className="font-mono text-[10px] text-[#F5F5F5]/40">
                                     {conversations.length} conversation{conversations.length === 1 ? '' : 's'}
                                 </div>
                             </div>
                             <button
                                 type="button"
                                 onClick={() => setShowHistory(false)}
-                                className="p-1 text-[#666F8D] transition-colors hover:text-[#EEF1FA]"
+                                className="p-1 text-[#F5F5F5]/45 transition-colors hover:text-[#F5F5F5]"
                                 aria-label="Close history"
                             >
                                 <XCircle className="h-4 w-4" />
                             </button>
                         </div>
-                        <div className="max-h-[340px] divide-y divide-[#1F2233] overflow-y-auto p-1.5">
+                        <div className="max-h-[340px] divide-y divide-white/[0.06] overflow-y-auto p-1.5">
                             {isHistoryLoading ? (
-                                <div className="flex items-center gap-2 px-2 py-4 font-mono text-xs text-[#9BA3BC]">
-                                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#6366F1]" />
+                                <div className="flex items-center gap-2 px-2 py-4 font-mono text-xs text-[#F5F5F5]/65">
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#C2EAE0]" />
                                     Loading conversations...
                                 </div>
                             ) : historyError ? (
-                                <div className="px-2 py-4 font-mono text-xs text-[#FFB4A9]">{historyError}</div>
+                                <div className="px-2 py-4 font-mono text-xs text-[#FF8C91]">{historyError}</div>
                             ) : conversations.length === 0 ? (
-                                <div className="px-2 py-4 font-mono text-xs text-[#666F8D]">
+                                <div className="px-2 py-4 font-mono text-xs text-[#F5F5F5]/45">
                                     No previous conversations for this workspace.
                                 </div>
                             ) : (
@@ -643,8 +643,8 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
                                             key={conversation.id}
                                             className={`group flex items-start gap-2 border-l-2 px-2.5 py-2 transition-colors ${
                                                 isActiveConversation
-                                                    ? 'border-l-[#6366F1] bg-[#181C32]'
-                                                    : 'border-l-transparent hover:bg-[#141538]/60'
+                                                    ? 'border-l-[#C2EAE0] bg-[#1A1A1A]'
+                                                    : 'border-l-transparent hover:bg-[#1E1E1E]'
                                             }`}
                                         >
                                             <button
@@ -654,19 +654,19 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
                                             >
                                                 <div
                                                     className={`truncate font-mono text-xs font-medium ${
-                                                        isActiveConversation ? 'text-[#EEF1FA]' : 'text-[#9BA3BC]'
+                                                        isActiveConversation ? 'text-[#F5F5F5]' : 'text-[#F5F5F5]/65'
                                                     }`}
                                                 >
                                                     {conversation.title || 'Untitled conversation'}
                                                 </div>
-                                                <div className="mt-1 font-mono text-[10px] text-[#666F8D]">
+                                                <div className="mt-1 font-mono text-[10px] text-[#F5F5F5]/40">
                                                     {formatConversationDate(conversation.updated_at || conversation.created_at)}
                                                 </div>
                                             </button>
                                             <button
                                                 type="button"
                                                 onClick={() => void handleDeleteConversation(conversation)}
-                                                className="mt-0.5 p-1 text-[#666F8D] opacity-0 transition-opacity hover:text-[#FF5543] group-hover:opacity-100"
+                                                className="mt-0.5 p-1 text-[#F5F5F5]/40 opacity-0 transition-opacity hover:text-[#FF4D55] group-hover:opacity-100"
                                                 title="Delete conversation"
                                                 aria-label={`Delete ${conversation.title || 'conversation'}`}
                                             >
@@ -684,13 +684,13 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
                 <div data-lenis-prevent className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
                     {messages.length === 0 && (
                         <div className="flex min-h-full flex-col items-center justify-center p-4 text-center">
-                            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl border border-slate-400/20 bg-[#151A28] text-[#34D399]">
+                            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl border border-white/[0.12] bg-[#141414] text-[#C2EAE0]">
                                 <Sparkles className="h-5 w-5" />
                             </div>
-                            <h2 className="mb-1.5 font-display text-lg font-medium text-[#EEF1FA]">
+                            <h2 className="mb-1.5 font-display text-lg font-normal text-[#F5F5F5]">
                                 Workspace Copilot Ready
                             </h2>
-                            <p className="mb-5 max-w-xs text-xs leading-relaxed text-[#9BA3BC]">
+                            <p className="mb-5 max-w-xs text-xs leading-relaxed text-[#F5F5F5]/60">
                                 Inspect repository files, synthesize diffs, and verify fixes directly inside this container.
                             </p>
                             <div className="grid w-full grid-cols-1 gap-2">
@@ -704,7 +704,7 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
                                         key={idx}
                                         type="button"
                                         onClick={() => setInput(chip)}
-                                        className="rounded-lg border border-slate-400/15 bg-[#090B12] px-3 py-2 text-left font-mono text-[11px] text-[#9BA3BC] transition-colors hover:border-[#6366F1] hover:bg-[#151A28] hover:text-[#EEF1FA]"
+                                        className="rounded-lg border border-white/[0.08] bg-[#0B0B0B] px-3 py-2 text-left font-mono text-[11px] text-[#F5F5F5]/65 transition-colors hover:border-[#C2EAE0]/50 hover:bg-[#141414] hover:text-[#F5F5F5]"
                                     >
                                         &gt; {chip}
                                     </button>
@@ -718,13 +718,13 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
                         return (
                             <div
                                 key={index}
-                                className={`border p-3 text-xs ${
+                                className={`rounded-xl border p-3 text-xs ${
                                     isUser
-                                        ? 'border-[#323663] bg-[#141538] text-[#EEF1FA]'
-                                        : 'border-[#1F2233] bg-[#0E1019] text-[#EEF1FA]'
+                                        ? 'border-[#C2EAE0]/30 bg-[#141414] text-[#F5F5F5]'
+                                        : 'border-white/[0.08] bg-[#0B0B0B] text-[#F5F5F5]'
                                 }`}
                             >
-                                <div className="mb-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#9BA3BC]">
+                                <div className="mb-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#F5F5F5]/55">
                                     {isUser ? 'YOU' : 'ICA COPILOT'}
                                 </div>
 
@@ -749,9 +749,9 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
                                                 const lang = match ? match[1] : '';
                                                 if (match) {
                                                     return (
-                                                        <div className="my-2 overflow-hidden border border-[#323663] bg-[#07080D]">
-                                                            <div className="flex items-center justify-between border-b border-[#323663] bg-[#181C32] px-3 py-1">
-                                                                <span className="font-mono text-[10px] uppercase text-[#9BA3BC]">
+                                                        <div className="my-2 overflow-hidden rounded-lg border border-white/[0.08] bg-[#090802]">
+                                                            <div className="flex items-center justify-between border-b border-white/[0.08] bg-[#141414] px-3 py-1">
+                                                                <span className="font-mono text-[10px] uppercase text-[#F5F5F5]/60">
                                                                     {lang}
                                                                 </span>
                                                             </div>
@@ -773,14 +773,14 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
                                                 }
                                                 if (codeString.includes('\n')) {
                                                     return (
-                                                        <pre className="my-2 overflow-x-auto border border-[#323663] bg-[#07080D] p-2.5 font-mono text-[11px] text-[#EEF1FA]">
+                                                        <pre className="my-2 overflow-x-auto rounded-lg border border-white/[0.08] bg-[#090802] p-2.5 font-mono text-[11px] text-[#F5F5F5]">
                                                             <code {...props}>{codeString}</code>
                                                         </pre>
                                                     );
                                                 }
                                                 return (
                                                     <code
-                                                        className="border border-[#323663] bg-[#181C32] px-1 py-0.5 font-mono text-[11px] text-[#93C5FD]"
+                                                        className="rounded border border-white/[0.1] bg-[#141414] px-1 py-0.5 font-mono text-[11px] text-[#C2EAE0]"
                                                         {...props}
                                                     >
                                                         {children}
@@ -788,46 +788,46 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
                                                 );
                                             },
                                             p({ children }) {
-                                                return <p className="mb-2 text-xs leading-relaxed text-[#EEF1FA] last:mb-0">{children}</p>;
+                                                return <p className="mb-2 text-xs leading-relaxed text-[#F5F5F5] last:mb-0">{children}</p>;
                                             },
                                             ul({ children }) {
-                                                return <ul className="mb-2 list-inside list-disc space-y-1 text-xs text-[#9BA3BC]">{children}</ul>;
+                                                return <ul className="mb-2 list-inside list-disc space-y-1 text-xs text-[#F5F5F5]/75">{children}</ul>;
                                             },
                                             ol({ children }) {
-                                                return <ol className="mb-2 list-inside list-decimal space-y-1 text-xs text-[#9BA3BC]">{children}</ol>;
+                                                return <ol className="mb-2 list-inside list-decimal space-y-1 text-xs text-[#F5F5F5]/75">{children}</ol>;
                                             },
                                             h1({ children }) {
                                                 return <h1 className="mb-1.5 font-display text-sm font-semibold">{children}</h1>;
                                             },
                                             h2({ children }) {
-                                                return <h2 className="mb-1.5 font-display text-xs font-semibold text-[#93C5FD]">{children}</h2>;
+                                                return <h2 className="mb-1.5 font-display text-xs font-semibold text-[#C2EAE0]">{children}</h2>;
                                             },
                                             h3({ children }) {
-                                                return <h3 className="mb-1 font-display text-xs font-semibold text-[#34D399]">{children}</h3>;
+                                                return <h3 className="mb-1 font-display text-xs font-semibold text-[#2CE890]">{children}</h3>;
                                             },
                                             blockquote({ children }) {
                                                 return (
-                                                    <blockquote className="my-2 border-l-2 border-[#6366F1] pl-3 text-xs text-[#9BA3BC]">
+                                                    <blockquote className="my-2 border-l-2 border-[#C2EAE0] pl-3 text-xs text-[#F5F5F5]/70">
                                                         {children}
                                                     </blockquote>
                                                 );
                                             },
                                             table({ children }) {
                                                 return (
-                                                    <div className="my-2 overflow-x-auto border border-[#323663]">
+                                                    <div className="my-2 overflow-x-auto rounded border border-white/[0.08]">
                                                         <table className="min-w-full">{children}</table>
                                                     </div>
                                                 );
                                             },
                                             th({ children }) {
                                                 return (
-                                                    <th className="border-b border-[#323663] bg-[#181C32] px-2.5 py-1.5 text-left font-mono text-[10px] font-semibold text-[#EEF1FA]">
+                                                    <th className="border-b border-white/[0.08] bg-[#141414] px-2.5 py-1.5 text-left font-mono text-[10px] font-semibold text-[#F5F5F5]">
                                                         {children}
                                                     </th>
                                                 );
                                             },
                                             td({ children }) {
-                                                return <td className="border-b border-[#1F2233] px-2.5 py-1.5 text-[11px] text-[#9BA3BC]">{children}</td>;
+                                                return <td className="border-b border-white/[0.06] px-2.5 py-1.5 text-[11px] text-[#F5F5F5]/75">{children}</td>;
                                             },
                                         }}
                                     >
@@ -836,8 +836,8 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
                                 </div>
 
                                 {message.modelUsed && (
-                                    <div className="mt-2 flex items-center gap-1.5 border-t border-[#1F2233] pt-1.5 font-mono text-[10px] text-[#666F8D]">
-                                        <Cpu className="h-3 w-3 text-[#6366F1]" />
+                                    <div className="mt-2 flex items-center gap-1.5 border-t border-white/[0.08] pt-1.5 font-mono text-[10px] text-[#F5F5F5]/45">
+                                        <Cpu className="h-3 w-3 text-[#C2EAE0]" />
                                         <span>{message.modelUsed}</span>
                                         <span>·</span>
                                         <span>~{message.tokensApprox} tokens</span>
@@ -849,8 +849,8 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
 
                     {/* Streaming message */}
                     {isStreaming && (
-                        <div className="border border-[#323663] bg-[#0E1019] p-3 text-xs">
-                            <div className="mb-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#93C5FD]">
+                        <div className="rounded-xl border border-white/[0.12] bg-[#0B0B0B] p-3 text-xs">
+                            <div className="mb-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#C2EAE0]">
                                 ICA COPILOT · STREAMING
                             </div>
                             {streamingTools.length > 0 && (
@@ -867,8 +867,8 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
                                     </ReactMarkdown>
                                 </div>
                             ) : (
-                                <div className="flex items-center gap-2 font-mono text-xs text-[#9BA3BC]">
-                                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#6366F1]" />
+                                <div className="flex items-center gap-2 font-mono text-xs text-[#F5F5F5]/65">
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#C2EAE0]" />
                                     {streamingTools.length > 0 ? 'Executing tools...' : 'Thinking...'}
                                 </div>
                             )}
@@ -880,8 +880,8 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
             </div>
 
             {/* Bottom Prompt Composer */}
-            <div className="relative shrink-0 overflow-hidden border-t border-slate-400/15 bg-[#0E111A] p-3">
-                <BorderBeam active={isStreaming} durationSec={3} />
+            <div className="relative shrink-0 overflow-hidden border-t border-white/[0.08] bg-[#0B0B0B] p-3">
+                <BorderBeam active={isStreaming} durationSec={3} colorFrom="#C2EAE0" colorTo="#F5F5F5" />
                 <div className="relative z-10 space-y-2">
                 <input
                     ref={fileInputRef}
@@ -906,10 +906,10 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
                                 }
                                 className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[10px] ${
                                     file.status === 'ready'
-                                        ? 'border-[#34D399]/60 bg-[#34D399]/10 text-[#34D399]'
+                                        ? 'border-[#2CE890]/50 bg-[#2CE890]/10 text-[#2CE890]'
                                         : file.status === 'error'
-                                          ? 'border-[#FF5543]/70 bg-[#FF5543]/15 text-[#FFB4A9]'
-                                          : 'animate-pulse border-slate-400/20 bg-[#151A28] text-[#93C5FD]'
+                                          ? 'border-[#FF4D55]/60 bg-[#FF4D55]/15 text-[#FF8C91]'
+                                          : 'animate-pulse border-white/[0.12] bg-[#141414] text-[#C2EAE0]'
                                 }`}
                             >
                                 <span>
@@ -924,7 +924,7 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
                                     <button
                                         type="button"
                                         onClick={() => removeAttachedFile(file.name)}
-                                        className="ml-1 text-[#9BA3BC] hover:text-[#EEF1FA]"
+                                        className="ml-1 text-[#F5F5F5]/60 hover:text-[#F5F5F5]"
                                         aria-label={`Remove ${file.name}`}
                                     >
                                         x
@@ -937,13 +937,13 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
 
                 <div className="flex items-center justify-between gap-2">
                     <div className="flex shrink-0 items-center gap-1.5">
-                        <span className="rounded-md border border-slate-400/20 bg-[#090B12] px-2 py-0.5 font-mono text-[10px] text-[#93C5FD]">
+                        <span className="rounded-md border border-white/[0.12] bg-[#090802] px-2 py-0.5 font-mono text-[10px] text-[#C2EAE0]">
                             @workspace
                         </span>
                         <button
                             type="button"
                             onClick={() => fileInputRef.current?.click()}
-                            className="rounded-md border border-slate-400/20 bg-[#090B12] px-2 py-0.5 font-mono text-[10px] text-[#9BA3BC] transition-colors hover:border-[#6366F1] hover:text-[#EEF1FA]"
+                            className="rounded-md border border-white/[0.12] bg-[#090802] px-2 py-0.5 font-mono text-[10px] text-[#F5F5F5]/65 transition-colors hover:border-[#C2EAE0]/60 hover:text-[#F5F5F5]"
                             aria-label="Add attachment"
                             title="Attach code or docs"
                         >
@@ -955,20 +955,20 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
                         <select
                             value={provider}
                             onChange={(event) => setProvider(event.target.value as AgentProvider)}
-                            className="h-6 w-full truncate cursor-pointer appearance-none rounded-md border border-slate-400/20 bg-[#090B12] py-0.5 pl-2 pr-5 font-mono text-[10px] text-[#34D399] focus:border-[#6366F1] focus:outline-none"
+                            className="h-6 w-full truncate cursor-pointer appearance-none rounded-md border border-white/[0.12] bg-[#090802] py-0.5 pl-2 pr-5 font-mono text-[10px] text-[#C2EAE0] focus:border-[#C2EAE0] focus:outline-none"
                             aria-label="Agent provider"
                         >
                             {PROVIDER_OPTIONS.map((option) => (
                                 <option
                                     key={option.value}
                                     value={option.value}
-                                    style={{ backgroundColor: '#0E111A', color: '#EEF1FA' }}
+                                    style={{ backgroundColor: '#141414', color: '#F5F5F5' }}
                                 >
                                     {option.label}
                                 </option>
                             ))}
                         </select>
-                        <ChevronDown className="pointer-events-none absolute right-1 top-1/2 h-3 w-3 -translate-y-1/2 text-[#9BA3BC]" />
+                        <ChevronDown className="pointer-events-none absolute right-1 top-1/2 h-3 w-3 -translate-y-1/2 text-[#F5F5F5]/60" />
                     </div>
                 </div>
 
@@ -993,19 +993,19 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
                     placeholder="Ask anything ..."
                     aria-label="Agent prompt"
                     rows={3}
-                    className="block min-h-[72px] w-full resize-none overflow-y-auto rounded-lg border border-slate-400/20 bg-[#07080D] p-2.5 text-xs leading-relaxed text-[#EEF1FA] placeholder:text-[#8E96B0] hover:border-[#4F5494] focus:border-[#6366F1] focus:outline-none"
+                    className="block min-h-[72px] w-full resize-none overflow-y-auto rounded-lg border border-white/[0.12] bg-[#090802] p-2.5 text-xs leading-relaxed text-[#F5F5F5] placeholder:text-[#F5F5F5]/35 hover:border-white/[0.22] focus:border-[#C2EAE0] focus:outline-none"
                     style={{ maxHeight: '160px' }}
                 />
 
                 <div className="flex items-center justify-between gap-2">
-                    <span className="truncate font-mono text-[10px] text-[#666F8D]">
+                    <span className="truncate font-mono text-[10px] text-[#F5F5F5]/40">
                         Enter to run · Shift+Enter newline
                     </span>
                     {isStreaming ? (
                         <button
                             type="button"
                             onClick={handleStop}
-                            className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-[#FF5543] bg-[#FF5543]/15 px-3 font-mono text-[11px] font-medium text-[#FF5543] transition-colors hover:bg-[#FF5543] hover:text-[#EEF1FA]"
+                            className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-[#FF4D55] bg-[#FF4D55]/15 px-3 font-mono text-[11px] font-medium text-[#FF4D55] transition-colors hover:bg-[#FF4D55] hover:text-[#FFFFFF]"
                             aria-label="Stop generation"
                         >
                             <Square className="h-3 w-3 fill-current" />
@@ -1016,7 +1016,7 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
                             type="button"
                             onClick={handleSend}
                             disabled={!input.trim() || attachedFiles.some((file) => file.status === 'extracting')}
-                            className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-transparent bg-[#6366F1] px-3 font-mono text-[11px] font-medium text-[#EEF1FA] shadow-[0_0_16px_rgba(99,102,241,0.3)] transition-colors hover:bg-[#7C3AED] disabled:cursor-not-allowed disabled:border-slate-400/15 disabled:bg-[#151A28] disabled:text-[#666F8D] disabled:shadow-none"
+                            className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-transparent bg-[#C2EAE0] px-3 font-mono text-[11px] font-medium text-[#090802] transition-colors hover:bg-[#D4F2EA] disabled:cursor-not-allowed disabled:border-white/[0.08] disabled:bg-[#141414] disabled:text-[#F5F5F5]/30"
                             aria-label="Send message"
                         >
                             <span>Run Agent -&gt;</span>

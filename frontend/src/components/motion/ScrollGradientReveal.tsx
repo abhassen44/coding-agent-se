@@ -59,22 +59,22 @@ function RevealBeatItem({
     const y = useTransform(
         progress,
         [Math.max(0, start), Math.min(1, peakStart), Math.min(1, end)],
-        index === 0 ? [0, 0, -24] : [28, 0, index === total - 1 ? 0 : -24]
+        index === 0 ? [0, 0, -20] : [24, 0, index === total - 1 ? 0 : -20]
     );
 
     return (
         <motion.div
             style={{ opacity, y }}
-            className="absolute inset-0 flex flex-col items-center justify-center px-6 text-center"
+            className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-6 pt-14 text-center"
         >
-            <span className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#22D3EE]/30 bg-[#0E111A]/85 px-3.5 py-1 font-mono text-[11px] uppercase tracking-[0.16em] text-[#22D3EE] backdrop-blur-md">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#34D399]" />
+            <span className="mb-4 inline-flex items-center gap-2 rounded-[6px] border border-white/10 bg-[#141414] px-3 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-[#F5F5F5]/65">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#C2EAE0]" />
                 {beat.eyebrow}
             </span>
-            <h2 className="max-w-4xl font-display text-3xl font-medium tracking-tight text-[#EEF1FA] sm:text-5xl lg:text-6xl">
+            <h2 className="max-w-4xl font-display text-3xl font-normal leading-[0.98] tracking-[-0.015em] text-[#F5F5F5] sm:text-5xl lg:text-[54px]">
                 {beat.headline}
             </h2>
-            <p className="mt-5 max-w-2xl text-sm leading-relaxed text-[#9BA3BC] sm:text-base">
+            <p className="mt-5 max-w-2xl text-sm leading-relaxed text-[#F5F5F5]/55 sm:text-base">
                 {beat.caption}
             </p>
         </motion.div>
@@ -82,8 +82,7 @@ function RevealBeatItem({
 }
 
 /**
- * Pinned scroll hill-gradient & film-grain reveal inspired by
- * 21st.dev/@cycloto/components/scroll-gradient-reveal.
+ * Monochrome Akai-aligned pinned scroll reveal with subtle pale-mint horizon glow & grain.
  */
 export function ScrollGradientReveal({ beats = DEFAULT_BEATS }: ScrollGradientRevealProps) {
     const containerRef = useRef<HTMLDivElement>(null);
@@ -92,42 +91,29 @@ export function ScrollGradientReveal({ beats = DEFAULT_BEATS }: ScrollGradientRe
         offset: ['start start', 'end end'],
     });
 
-    // Soft rising gradient hill & color bloom tied directly to scroll
-    const hillY = useTransform(scrollYProgress, [0, 0.55, 1], ['72%', '24%', '-6%']);
-    const hillScale = useTransform(scrollYProgress, [0, 1], [0.95, 1.25]);
-    const glowOpacity = useTransform(scrollYProgress, [0, 0.4, 1], [0.35, 0.8, 0.95]);
-    const afterBgOpacity = useTransform(scrollYProgress, [0.45, 0.95], [0, 1]);
+    const hillY = useTransform(scrollYProgress, [0, 0.55, 1], ['70%', '28%', '0%']);
+    const glowOpacity = useTransform(scrollYProgress, [0, 0.4, 1], [0.35, 0.7, 0.9]);
 
     return (
         <section
             ref={containerRef}
             aria-label="Scroll architecture reveal"
-            className="relative h-[220vh] w-full bg-[#05060B]"
+            className="relative h-[195vh] w-full bg-transparent"
         >
-            <div className="sticky top-0 flex h-screen w-full items-center justify-center overflow-hidden border-y border-slate-400/10 bg-[#05060B]">
-                {/* Rising luminous dark Indigo-Cyan gradient backdrop */}
+            <div className="sticky top-0 flex h-screen w-full items-center justify-center overflow-hidden border-y border-white/[0.06] bg-[#090802]">
                 <motion.div
                     aria-hidden="true"
-                    style={{ opacity: afterBgOpacity }}
-                    className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,#05060B_0%,#0B1024_52%,#111936_100%)]"
-                />
-
-                {/* Soft hill of blurred indigo/cyan light rising from below */}
-                <motion.div
-                    aria-hidden="true"
-                    style={{ y: hillY, scale: hillScale, opacity: glowOpacity }}
-                    className="pointer-events-none absolute inset-x-[-20%] -bottom-[35%] h-[85vh] rounded-[100%] blur-3xl"
+                    style={{ y: hillY, opacity: glowOpacity }}
+                    className="pointer-events-none absolute inset-x-[-20%] -bottom-[38%] h-[82vh] rounded-[100%] blur-3xl"
                 >
-                    <div className="h-full w-full rounded-[100%] bg-[radial-gradient(ellipse_at_50%_20%,rgba(34,211,238,0.34)_0%,rgba(99,102,241,0.38)_36%,rgba(52,211,153,0.12)_65%,transparent_80%)]" />
+                    <div className="h-full w-full rounded-[100%] bg-[radial-gradient(ellipse_at_50%_20%,rgba(194,234,224,0.12)_0%,rgba(245,245,245,0.05)_42%,transparent_76%)]" />
                 </motion.div>
 
-                {/* Subtle film-grain texture */}
                 <div
                     aria-hidden="true"
                     className="film-grain-overlay pointer-events-none absolute inset-0 opacity-60"
                 />
 
-                {/* Scroll-synced architectural statements */}
                 <div className="relative z-10 h-full w-full max-w-5xl">
                     {beats.map((beat, idx) => (
                         <RevealBeatItem
@@ -140,12 +126,11 @@ export function ScrollGradientReveal({ beats = DEFAULT_BEATS }: ScrollGradientRe
                     ))}
                 </div>
 
-                {/* Scroll progress hairline */}
-                <div className="pointer-events-none absolute right-6 bottom-6 left-6 z-20 mx-auto max-w-md">
-                    <div className="h-1 w-full overflow-hidden rounded-full bg-slate-800/70">
+                <div className="pointer-events-none absolute right-6 bottom-8 left-6 z-20 mx-auto max-w-sm">
+                    <div className="h-px w-full overflow-hidden bg-white/10">
                         <motion.div
                             style={{ scaleX: scrollYProgress, transformOrigin: '0% 50%' }}
-                            className="h-full w-full bg-gradient-to-r from-[#6366F1] via-[#22D3EE] to-[#34D399]"
+                            className="h-full w-full bg-[#C2EAE0]"
                         />
                     </div>
                 </div>

@@ -17,18 +17,18 @@ interface AnimatedTerminalProps {
 }
 
 const TONE_COLORS: Record<'command' | 'info' | 'success' | 'accent', string> = {
-    command: 'text-[#EEF1FA]',
-    info: 'text-[#9BA3BC]',
-    success: 'text-[#34D399]',
-    accent: 'text-[#22D3EE]',
+    command: 'text-[#F5F5F5]',
+    info: 'text-[#F5F5F5]/55',
+    success: 'text-[#2CE890]',
+    accent: 'text-[#C2EAE0]',
 };
 
 /**
- * Animated CLI playback window inspired by 21st.dev/dillionverma/terminal.
+ * Monochrome CLI playback window inspired by Akai's dark product windows (#0B0B0B).
  */
 export function AnimatedTerminal({
-    title = 'ica-runtime — zsh',
-    badge = 'SANDBOX READY',
+    title = 'ica-engine — zsh',
+    badge = 'LIVE',
     lines,
     className = '',
 }: AnimatedTerminalProps) {
@@ -45,16 +45,16 @@ export function AnimatedTerminal({
 
     return (
         <div
-            className={`overflow-hidden rounded-xl border border-slate-400/15 bg-[#090B12]/95 shadow-2xl backdrop-blur-xl ${className}`}
+            className={`overflow-hidden rounded-[8px] border border-white/[0.08] bg-[#0B0B0B] shadow-[0_12px_28px_rgba(0,0,0,0.65)] ${className}`}
         >
-            <div className="flex items-center justify-between border-b border-slate-400/15 bg-[#0E111A] px-3.5 py-2">
+            <div className="flex items-center justify-between border-b border-white/[0.06] bg-[#0E0E0F] px-3.5 py-2">
                 <div className="flex items-center gap-2">
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#FF5543]/80" />
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#F59E0B]/80" />
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#34D399]/80" />
-                    <span className="ml-2 font-mono text-[11px] text-[#9BA3BC]">{title}</span>
+                    <span className="h-2 w-2 rounded-full bg-white/20" />
+                    <span className="h-2 w-2 rounded-full bg-white/20" />
+                    <span className="h-2 w-2 rounded-full bg-white/20" />
+                    <span className="ml-2 font-mono text-[11px] text-[#F5F5F5]/50">{title}</span>
                 </div>
-                <span className="rounded bg-[#34D399]/10 px-2 py-0.5 font-mono text-[10px] font-semibold tracking-wider text-[#34D399]">
+                <span className="rounded-[4px] border border-white/10 bg-white/[0.05] px-2 py-0.5 font-mono text-[10px] font-medium tracking-wider text-[#C2EAE0]">
                     {badge}
                 </span>
             </div>
@@ -70,7 +70,7 @@ export function AnimatedTerminal({
                     >
                         {line.text}
                         {i === visibleCount - 1 && (
-                            <span className="ml-1 inline-block h-3.5 w-1.5 animate-pulse bg-[#22D3EE] align-middle" />
+                            <span className="ml-1 inline-block h-3.5 w-1.5 animate-pulse bg-[#C2EAE0] align-middle" />
                         )}
                     </motion.div>
                 ))}

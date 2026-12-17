@@ -44,7 +44,7 @@ export function Letter3DSwap({ text, className = '' }: Letter3DSwapProps) {
                     </motion.span>
                     <motion.span
                         aria-hidden="true"
-                        className="absolute inset-0 inline-block text-[#22D3EE]"
+                        className="absolute inset-0 inline-block text-[#C2EAE0]"
                         initial={{ rotateX: -90, y: '50%', opacity: 0 }}
                         animate={{
                             rotateX: hovered ? 0 : -90,

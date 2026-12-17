@@ -16,9 +16,9 @@ function FibonacciVectorPoints({ pulse = false }: VectorCloudProps) {
         const pos = new Float32Array(count * 3);
         const col = new Float32Array(count * 3);
         const palette = [
-            new THREE.Color('#6366F1'),
-            new THREE.Color('#22D3EE'),
-            new THREE.Color('#34D399'),
+            new THREE.Color('#F2F0EA'),
+            new THREE.Color('#C2EAE0'),
+            new THREE.Color('#8A8985'),
         ];
 
         const goldenAngle = Math.PI * (3 - Math.sqrt(5));

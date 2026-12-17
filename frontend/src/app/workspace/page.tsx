@@ -72,8 +72,8 @@ export default function WorkspaceListPage() {
     const stoppedCount = workspaces.filter((w) => w.status === 'stopped').length;
 
     return (
-        <div className="min-h-[calc(100vh-3.5rem)] bg-[#05060B] text-[#EEF1FA]">
-            <DarkGradientBg className="border-b border-slate-400/15">
+        <div className="min-h-[calc(100vh-3.5rem)] bg-[#090802] text-[#F5F5F5]">
+            <DarkGradientBg className="border-b border-white/[0.08]">
                 <div className="mx-auto max-w-[1360px] px-6 pb-8 pt-9">
                     <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
                         <div>
@@ -82,10 +82,10 @@ export default function WorkspaceListPage() {
                                 detail={`${runningCount} active container${runningCount === 1 ? '' : 's'}`}
                                 status={runningCount > 0 ? 'online' : 'idle'}
                             />
-                            <h1 className="mt-4 font-display text-3xl font-medium tracking-tight text-[#EEF1FA] lg:text-4xl">
+                            <h1 className="mt-4 font-display text-3xl font-normal tracking-[-0.02em] text-[#F5F5F5] lg:text-4xl">
                                 Workspaces
                             </h1>
-                            <p className="mt-1.5 max-w-2xl text-sm text-[#9BA3BC]">
+                            <p className="mt-1.5 max-w-2xl text-sm text-[#F5F5F5]/60">
                                 Isolated containerized IDE environments with split preview, XTerm, and coding agent.
                             </p>
                         </div>
@@ -93,7 +93,7 @@ export default function WorkspaceListPage() {
                         <div className="flex shrink-0 items-center gap-3">
                             <Link
                                 href="/repository"
-                                className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#6366F1] px-4 font-mono text-xs font-semibold text-[#EEF1FA] shadow-[0_0_24px_rgba(99,102,241,0.35)] transition-colors hover:bg-[#7C3AED]"
+                                className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#C2EAE0] px-4 font-mono text-xs font-semibold text-[#090802] transition-colors hover:bg-[#D4F2EA]"
                             >
                                 + New from Repository
                             </Link>
@@ -101,12 +101,12 @@ export default function WorkspaceListPage() {
                     </div>
 
                     <div className="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                        <div className="flex items-end justify-between rounded-xl border border-slate-400/15 bg-[#0E111A]/85 p-4 backdrop-blur-md">
+                        <div className="flex items-end justify-between rounded-xl border border-white/[0.08] bg-[#0B0B0B] p-4">
                             <div>
-                                <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#9BA3BC]">
+                                <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#F5F5F5]/55">
                                     PROVISIONED SANDBOXES
                                 </div>
-                                <div className="mt-2 font-mono text-2xl font-semibold text-[#EEF1FA]">
+                                <div className="mt-2 font-mono text-2xl font-semibold text-[#F5F5F5]">
                                     {workspaces.length}
                                 </div>
                                 <MonoBadge variant="indigo" className="mt-2">
@@ -116,12 +116,12 @@ export default function WorkspaceListPage() {
                             <GlyphMatrix accent="indigo" bars={[36, 54, 48, 72, 62, 85, 68]} />
                         </div>
 
-                        <div className="flex items-end justify-between rounded-xl border border-slate-400/15 bg-[#0E111A]/85 p-4 backdrop-blur-md">
+                        <div className="flex items-end justify-between rounded-xl border border-white/[0.08] bg-[#0B0B0B] p-4">
                             <div>
-                                <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#9BA3BC]">
+                                <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#F5F5F5]/55">
                                     RUNNING CONTAINERS
                                 </div>
-                                <div className="mt-2 font-mono text-2xl font-semibold text-[#34D399]">
+                                <div className="mt-2 font-mono text-2xl font-semibold text-[#2CE890]">
                                     {runningCount}
                                 </div>
                                 <MonoBadge variant="emerald" pulseDot={runningCount > 0} className="mt-2">
@@ -131,12 +131,12 @@ export default function WorkspaceListPage() {
                             <GlyphMatrix accent="emerald" bars={[48, 78, 64, 92, 82, 95, 76]} />
                         </div>
 
-                        <div className="flex items-end justify-between rounded-xl border border-slate-400/15 bg-[#0E111A]/85 p-4 backdrop-blur-md">
+                        <div className="flex items-end justify-between rounded-xl border border-white/[0.08] bg-[#0B0B0B] p-4">
                             <div>
-                                <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#9BA3BC]">
+                                <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#F5F5F5]/55">
                                     STOPPED CONTAINERS
                                 </div>
-                                <div className="mt-2 font-mono text-2xl font-semibold text-[#93C5FD]">
+                                <div className="mt-2 font-mono text-2xl font-semibold text-[#F5F5F5]/80">
                                     {stoppedCount}
                                 </div>
                                 <MonoBadge variant="periwinkle" className="mt-2">
@@ -146,12 +146,12 @@ export default function WorkspaceListPage() {
                             <GlyphMatrix accent="cyan" bars={[28, 44, 34, 58, 40, 62, 46]} />
                         </div>
 
-                        <div className="flex items-end justify-between rounded-xl border border-slate-400/15 bg-[#0E111A]/85 p-4 backdrop-blur-md">
+                        <div className="flex items-end justify-between rounded-xl border border-white/[0.08] bg-[#0B0B0B] p-4">
                             <div>
-                                <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#9BA3BC]">
+                                <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#F5F5F5]/55">
                                     CONTAINER RUNTIME
                                 </div>
-                                <div className="mt-2 font-mono text-2xl font-semibold text-[#EEF1FA]">
+                                <div className="mt-2 font-mono text-2xl font-semibold text-[#F5F5F5]">
                                     DOCKER
                                 </div>
                                 <MonoBadge variant="emerald" className="mt-2">
@@ -166,13 +166,13 @@ export default function WorkspaceListPage() {
 
             <div className="mx-auto max-w-[1360px] px-6 py-10">
                 <div className="mb-5 flex items-center justify-between">
-                    <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#9BA3BC]">
+                    <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#F5F5F5]/55">
                         01 // SANDBOX ENVIRONMENTS ({workspaces.length})
                     </span>
                     <button
                         type="button"
                         onClick={() => void loadWorkspaces()}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-400/15 bg-[#0E111A] px-3 py-1.5 font-mono text-[11px] text-[#93C5FD] transition-colors hover:border-[#22D3EE]/50 hover:text-[#22D3EE]"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-[#0B0B0B] px-3 py-1.5 font-mono text-[11px] text-[#C2EAE0] transition-colors hover:border-[#C2EAE0]/50 hover:text-[#F5F5F5]"
                     >
                         <RefreshCw className="h-3 w-3" />
                         Refresh Fleet
@@ -180,23 +180,23 @@ export default function WorkspaceListPage() {
                 </div>
 
                 {loading ? (
-                    <div className="flex items-center justify-center rounded-xl border border-slate-400/15 bg-[#0E111A]/90 py-20">
-                        <Loader2 className="h-7 w-7 animate-spin text-[#6366F1]" />
+                    <div className="flex items-center justify-center rounded-xl border border-white/[0.08] bg-[#0B0B0B] py-20">
+                        <Loader2 className="h-7 w-7 animate-spin text-[#C2EAE0]" />
                     </div>
                 ) : workspaces.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-400/15 bg-[#0E111A]/90 px-6 py-20 text-center">
-                        <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl border border-slate-400/20 bg-[#151A28] text-[#93C5FD]">
+                    <div className="flex flex-col items-center justify-center rounded-2xl border border-white/[0.08] bg-[#0B0B0B] px-6 py-20 text-center">
+                        <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl border border-white/[0.12] bg-[#141414] text-[#C2EAE0]">
                             <FolderGit2 className="h-6 w-6" />
                         </div>
-                        <h3 className="font-display text-lg font-medium text-[#EEF1FA]">
+                        <h3 className="font-display text-lg font-normal text-[#F5F5F5]">
                             No Workspaces Provisioned
                         </h3>
-                        <p className="mt-1.5 max-w-md text-sm text-[#9BA3BC]">
+                        <p className="mt-1.5 max-w-md text-sm text-[#F5F5F5]/60">
                             Open any indexed repository and click &ldquo;Open Workspace&rdquo; to spin up an isolated Docker IDE.
                         </p>
                         <Link
                             href="/repository"
-                            className="mt-6 inline-flex h-10 items-center gap-2 rounded-lg bg-[#6366F1] px-4 font-mono text-xs font-semibold text-[#EEF1FA] shadow-[0_0_24px_rgba(99,102,241,0.35)] transition-colors hover:bg-[#7C3AED]"
+                            className="mt-6 inline-flex h-10 items-center gap-2 rounded-lg bg-[#C2EAE0] px-4 font-mono text-xs font-semibold text-[#090802] transition-colors hover:bg-[#D4F2EA]"
                         >
                             Browse Repositories -&gt;
                         </Link>
@@ -217,23 +217,23 @@ export default function WorkspaceListPage() {
                                 >
                                     <div className="flex h-full flex-col justify-between">
                                         <div>
-                                            <div className="flex items-center justify-between border-b border-slate-400/15 bg-[#151A28]/75 px-4 py-3">
+                                            <div className="flex items-center justify-between border-b border-white/[0.08] bg-[#141414] px-4 py-3">
                                                 <div className="flex items-center gap-2.5">
                                                     <RuntimeOrb3D status={ws.status} size="sm" />
                                                     <MonoBadge variant={badge.variant} pulseDot={badge.pulse}>
                                                         {badge.label}
                                                     </MonoBadge>
                                                 </div>
-                                                <span className="font-mono text-[10px] text-[#9BA3BC]">
+                                                <span className="font-mono text-[10px] text-[#F5F5F5]/50">
                                                     WS #{ws.id}
                                                 </span>
                                             </div>
 
                                             <div className="p-4">
-                                                <h2 className="truncate font-display text-lg font-medium tracking-tight text-[#EEF1FA] group-hover:text-[#22D3EE]">
+                                                <h2 className="truncate font-display text-lg font-normal tracking-tight text-[#F5F5F5] group-hover:text-[#C2EAE0]">
                                                     {ws.name}
                                                 </h2>
-                                                <div className="mt-2 space-y-1 font-mono text-[11px] text-[#9BA3BC]">
+                                                <div className="mt-2 space-y-1 font-mono text-[11px] text-[#F5F5F5]/55">
                                                     <div className="truncate">IMAGE: {ws.base_image}</div>
                                                     <div>
                                                         CREATED: {new Date(ws.created_at).toLocaleDateString()}
@@ -241,7 +241,7 @@ export default function WorkspaceListPage() {
                                                 </div>
 
                                                 {ws.error_message ? (
-                                                    <div className="mt-3 rounded-lg border border-[#FF5543]/60 bg-[#FF5543]/15 px-3 py-2 font-mono text-[11px] text-[#FFB4A9]">
+                                                    <div className="mt-3 rounded-lg border border-[#FF4D55]/60 bg-[#FF4D55]/15 px-3 py-2 font-mono text-[11px] text-[#FF8C91]">
                                                         {ws.error_message}
                                                     </div>
                                                 ) : null}
@@ -249,27 +249,27 @@ export default function WorkspaceListPage() {
                                         </div>
 
                                         <div
-                                            className="flex items-center justify-between gap-2 border-t border-slate-400/15 bg-[#090B12]/90 px-4 py-3"
+                                            className="flex items-center justify-between gap-2 border-t border-white/[0.08] bg-[#090802] px-4 py-3"
                                             onClick={(e) => e.stopPropagation()}
                                         >
                                             {confirmDeleteId === ws.id ? (
                                                 <div className="flex w-full items-center justify-between gap-2">
-                                                    <span className="flex items-center gap-1 font-mono text-[11px] text-[#FFB4A9]">
-                                                        <AlertCircle className="h-3.5 w-3.5 text-[#FF5543]" />
+                                                    <span className="flex items-center gap-1 font-mono text-[11px] text-[#FF8C91]">
+                                                        <AlertCircle className="h-3.5 w-3.5 text-[#FF4D55]" />
                                                         Confirm destroy?
                                                     </span>
                                                     <div className="flex items-center gap-1.5">
                                                         <button
                                                             type="button"
                                                             onClick={(e) => void handleDelete(e, ws.id)}
-                                                            className="rounded-md bg-[#FF5543] px-2.5 py-1 font-mono text-[10px] font-bold uppercase text-[#EEF1FA] hover:bg-[#E04332]"
+                                                            className="rounded-md bg-[#FF4D55] px-2.5 py-1 font-mono text-[10px] font-bold uppercase text-[#FFFFFF] hover:bg-[#E04332]"
                                                         >
                                                             Delete
                                                         </button>
                                                         <button
                                                             type="button"
                                                             onClick={cancelConfirm}
-                                                            className="rounded-md border border-slate-400/20 bg-[#151A28] px-2.5 py-1 font-mono text-[10px] uppercase text-[#9BA3BC] hover:text-[#EEF1FA]"
+                                                            className="rounded-md border border-white/[0.12] bg-[#141414] px-2.5 py-1 font-mono text-[10px] uppercase text-[#F5F5F5]/65 hover:text-[#F5F5F5]"
                                                         >
                                                             Cancel
                                                         </button>
@@ -277,7 +277,7 @@ export default function WorkspaceListPage() {
                                                 </div>
                                             ) : deletingId === ws.id ? (
                                                 <div className="flex w-full items-center justify-center py-0.5">
-                                                    <Loader2 className="h-4 w-4 animate-spin text-[#FF5543]" />
+                                                    <Loader2 className="h-4 w-4 animate-spin text-[#FF4D55]" />
                                                 </div>
                                             ) : (
                                                 <>
@@ -286,14 +286,14 @@ export default function WorkspaceListPage() {
                                                         onClick={(e) => void handleDelete(e, ws.id)}
                                                         title="Delete workspace"
                                                         aria-label={`Delete ${ws.name}`}
-                                                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-400/20 text-[#9BA3BC] transition-colors hover:border-[#FF5543] hover:text-[#FF5543]"
+                                                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/[0.12] text-[#F5F5F5]/55 transition-colors hover:border-[#FF4D55] hover:text-[#FF4D55]"
                                                     >
                                                         <Trash2 className="h-3.5 w-3.5" />
                                                     </button>
                                                     <button
                                                         type="button"
                                                         onClick={() => router.push(`/workspace/${ws.id}`)}
-                                                        className="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#6366F1] px-3 font-mono text-[11px] font-medium uppercase tracking-wider text-[#EEF1FA] shadow-[0_0_16px_rgba(99,102,241,0.3)] transition-colors hover:bg-[#7C3AED]"
+                                                        className="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#C2EAE0] px-3 font-mono text-[11px] font-medium uppercase tracking-wider text-[#090802] transition-colors hover:bg-[#D4F2EA]"
                                                     >
                                                         <span>Open IDE</span>
                                                         <ArrowUpRight className="h-3.5 w-3.5" />

@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import { Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";
+import { Geist, Geist_Mono, Inter } from "next/font/google";
 import "./globals.css";
 import { AppShell } from "@/components/layout";
 import { Frontend2Providers } from "@/components/providers/Frontend2Providers";
 
-const spaceGrotesk = Space_Grotesk({
+const geistSans = Geist({
   subsets: ["latin"],
   weight: ["300", "400", "500", "600"],
   variable: "--font-display",
@@ -12,19 +12,20 @@ const spaceGrotesk = Space_Grotesk({
 
 const inter = Inter({
   subsets: ["latin"],
-  weight: ["400", "500", "600"],
+  weight: ["300", "400", "500", "600"],
   variable: "--font-sans",
 });
 
-const jetbrainsMono = JetBrains_Mono({
+const geistMono = Geist_Mono({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["400", "500", "600"],
   variable: "--font-mono",
 });
 
 export const metadata: Metadata = {
   title: "ICA — Intelligent Coding Agent",
-  description: "Repo-grounded AI coding assistant with RAG repository exploration, isolated sandbox execution, and live workspace editing.",
+  description:
+    "Repo-grounded AI engineering platform with AST RAG indexing, multi-provider free routing, and isolated Docker sandboxes.",
 };
 
 export default function RootLayout({
@@ -35,10 +36,10 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`dark ${spaceGrotesk.variable} ${inter.variable} ${jetbrainsMono.variable}`}
+      className={`dark ${geistSans.variable} ${inter.variable} ${geistMono.variable}`}
       suppressHydrationWarning
     >
-      <body className="min-h-screen bg-[var(--bg-canvas)] font-sans text-[var(--text-primary)] antialiased overflow-x-hidden">
+      <body className="min-h-screen bg-[#090802] font-sans text-[#f5f5f5] antialiased overflow-x-clip">
         <Frontend2Providers>
           <AppShell>{children}</AppShell>
         </Frontend2Providers>

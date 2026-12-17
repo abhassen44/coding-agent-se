@@ -9,13 +9,13 @@ interface GlyphMatrixProps {
 }
 
 const ACCENT_CLASSES: Record<'indigo' | 'cyan' | 'emerald', string> = {
-    indigo: 'bg-[#6366F1]',
-    cyan: 'bg-[#22D3EE]',
-    emerald: 'bg-[#34D399]',
+    indigo: 'bg-[#F5F5F5]',
+    cyan: 'bg-[#C2EAE0]',
+    emerald: 'bg-[#C2EAE0]',
 };
 
 /**
- * Animated matrix telemetry sparkline inspired by 21st.dev/dillionverma/glyph-matrix.
+ * Minimal monochrome telemetry sparkline using bone paper (#F5F5F5) and pale mint (#C2EAE0).
  */
 export function GlyphMatrix({
     bars = [38, 62, 48, 86, 70, 94, 65, 82],
@@ -41,8 +41,8 @@ export function GlyphMatrix({
                 return (
                     <span
                         key={index}
-                        className={`w-1.5 rounded-sm transition-all duration-500 ${
-                            isHighlighted ? ACCENT_CLASSES[accent] : 'bg-slate-600/35'
+                        className={`w-1.5 rounded-[1px] transition-all duration-500 ${
+                            isHighlighted ? ACCENT_CLASSES[accent] : 'bg-white/15'
                         }`}
                         style={{ height: `${Math.max(20, Math.min(100, heightPct))}%` }}
                     />

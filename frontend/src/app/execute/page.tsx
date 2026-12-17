@@ -126,10 +126,10 @@ export default function ExecutePage() {
     };
 
     return (
-        <div className="flex h-[calc(100vh-3.5rem)] bg-[#07080D] text-[#EEF1FA]">
+        <div className="flex h-[calc(100vh-3.5rem)] bg-[#090802] text-[#F5F5F5]">
             <div className="flex min-w-0 flex-1 flex-col">
-                {/* Top 48px Dark Glass Control Bar with MotionSwitch */}
-                <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-slate-400/15 bg-[#0E111A]/95 px-4 backdrop-blur-xl">
+                {/* Top 48px Dark Control Bar with MotionSwitch */}
+                <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-white/[0.08] bg-[#0B0B0B] px-4">
                     <div className="flex items-center gap-3">
                         <MotionSwitch
                             value={language}
@@ -154,12 +154,12 @@ export default function ExecutePage() {
                             onClick={() => setShowHistory((current) => !current)}
                             className={`flex h-8 items-center gap-1.5 rounded-lg border px-2.5 font-mono text-xs transition-colors ${
                                 showHistory
-                                    ? "border-[#6366F1] bg-[#151A28] text-[#EEF1FA]"
-                                    : "border-slate-400/20 bg-[#05060B] text-[#9BA3BC] hover:border-[#6366F1] hover:text-[#EEF1FA]"
+                                    ? "border-[#C2EAE0]/60 bg-[#141414] text-[#F5F5F5]"
+                                    : "border-white/[0.12] bg-[#090802] text-[#F5F5F5]/65 hover:border-[#C2EAE0]/60 hover:text-[#F5F5F5]"
                             }`}
                             title="Toggle history"
                         >
-                            <History className="h-3.5 w-3.5 text-[#22D3EE]" />
+                            <History className="h-3.5 w-3.5 text-[#C2EAE0]" />
                             <span className="hidden sm:inline">History ({history.length})</span>
                         </button>
                         <button
@@ -168,12 +168,12 @@ export default function ExecutePage() {
                             disabled={isRunning || !code.trim()}
                             className={`relative flex h-8 items-center gap-2 overflow-hidden rounded-lg px-4 font-mono text-xs font-medium uppercase tracking-wider transition-colors ${
                                 isRunning
-                                    ? "cursor-wait border border-[#22D3EE]/50 bg-[#151A28] text-[#22D3EE]"
-                                    : "bg-[#6366F1] text-[#FFFFFF] shadow-[0_0_18px_rgba(99,102,241,0.35)] hover:bg-[#7C3AED]"
+                                    ? "cursor-wait border border-[#C2EAE0]/50 bg-[#141414] text-[#C2EAE0]"
+                                    : "bg-[#C2EAE0] text-[#090802] hover:bg-[#D4F2EA]"
                             } disabled:cursor-not-allowed disabled:opacity-45`}
                             title="Run code (Ctrl+Enter)"
                         >
-                            <BorderBeam active={isRunning} durationSec={2.5} colorFrom="#22D3EE" colorTo="#34D399" />
+                            <BorderBeam active={isRunning} durationSec={2.5} colorFrom="#C2EAE0" colorTo="#2CE890" />
                             {isRunning ? (
                                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
                             ) : (
@@ -185,7 +185,7 @@ export default function ExecutePage() {
                 </div>
 
                 <div className="flex min-h-0 flex-1 flex-col">
-                    <div className="flex-1 overflow-hidden bg-[#090B12]">
+                    <div className="flex-1 overflow-hidden bg-[#090802]">
                         <Editor
                             height="100%"
                             language={LANG_MONACO_MAP[language] || "plaintext"}
@@ -196,19 +196,19 @@ export default function ExecutePage() {
                                     base: "vs-dark",
                                     inherit: true,
                                     rules: [
-                                        { token: "comment", foreground: "666F8D", fontStyle: "italic" },
-                                        { token: "keyword", foreground: "93C5FD" },
-                                        { token: "string", foreground: "34D399" },
-                                        { token: "number", foreground: "F59E0B" },
+                                        { token: "comment", foreground: "6D6D69", fontStyle: "italic" },
+                                        { token: "keyword", foreground: "C2EAE0" },
+                                        { token: "string", foreground: "F2F0EA" },
+                                        { token: "number", foreground: "2CE890" },
                                     ],
                                     colors: {
-                                        "editor.background": "#090B12",
-                                        "editor.foreground": "#EEF1FA",
-                                        "editor.lineHighlightBackground": "#141538",
-                                        "editor.selectionBackground": "#6366F138",
-                                        "editorCursor.foreground": "#34D399",
-                                        "editorLineNumber.foreground": "#4B5270",
-                                        "editorLineNumber.activeForeground": "#93C5FD",
+                                        "editor.background": "#090802",
+                                        "editor.foreground": "#F5F5F5",
+                                        "editor.lineHighlightBackground": "#141414",
+                                        "editor.selectionBackground": "#C2EAE026",
+                                        "editorCursor.foreground": "#C2EAE0",
+                                        "editorLineNumber.foreground": "#4D4D4A",
+                                        "editorLineNumber.activeForeground": "#C2EAE0",
                                     },
                                 });
                             }}
@@ -217,7 +217,7 @@ export default function ExecutePage() {
                             options={{
                                 minimap: { enabled: false },
                                 fontSize: 14,
-                                fontFamily: "'JetBrains Mono', 'Fira Code', 'Consolas', monospace",
+                                fontFamily: "'Geist Mono', 'JetBrains Mono', 'Fira Code', 'Consolas', monospace",
                                 fontLigatures: true,
                                 wordWrap: "on",
                                 padding: { top: 16, bottom: 16 },
@@ -230,16 +230,16 @@ export default function ExecutePage() {
                                 guides: { bracketPairs: true, indentation: true },
                             }}
                             loading={
-                                <div className="flex h-full w-full items-center justify-center bg-[#090B12] font-mono text-xs text-[#666F8D]">
+                                <div className="flex h-full w-full items-center justify-center bg-[#090802] font-mono text-xs text-[#F5F5F5]/45">
                                     LOADING MONACO SANDBOX...
                                 </div>
                             }
                         />
                     </div>
 
-                    <div className="border-t border-[#1F2233] bg-[#0E1019] px-4 py-2">
+                    <div className="border-t border-white/[0.08] bg-[#0B0B0B] px-4 py-2">
                         <div className="flex items-center gap-2">
-                            <span className="font-mono text-[11px] uppercase tracking-wider text-[#666F8D]">
+                            <span className="font-mono text-[11px] uppercase tracking-wider text-[#F5F5F5]/45">
                                 stdin:
                             </span>
                             <input
@@ -247,15 +247,15 @@ export default function ExecutePage() {
                                 value={stdin}
                                 onChange={(event) => setStdin(event.target.value)}
                                 placeholder="Optional input..."
-                                className="flex-1 bg-transparent font-mono text-xs text-[#EEF1FA] placeholder:text-[#666F8D] focus:outline-none"
+                                className="flex-1 bg-transparent font-mono text-xs text-[#F5F5F5] placeholder:text-[#F5F5F5]/30 focus:outline-none"
                             />
                         </div>
                     </div>
 
                     <SpectralDivider />
 
-                    <div className="flex max-h-[350px] min-h-[200px] flex-col bg-[#090B12]">
-                        <div className="flex h-10 shrink-0 items-center justify-between border-b border-slate-400/15 bg-[#0E111A] px-4">
+                    <div className="flex max-h-[350px] min-h-[200px] flex-col bg-[#090802]">
+                        <div className="flex h-10 shrink-0 items-center justify-between border-b border-white/[0.08] bg-[#0B0B0B] px-4">
                             <MotionSwitch
                                 value={activeTab}
                                 onChange={(val) => setActiveTab(val)}
@@ -285,14 +285,14 @@ export default function ExecutePage() {
                                         {statusStyle?.label || result.status.toUpperCase()}
                                     </MonoBadge>
                                     {result.exit_code !== undefined && result.exit_code !== null ? (
-                                        <span className="text-[#9BA3BC]">
-                                            EXIT <span className="text-[#EEF1FA]">{result.exit_code}</span>
+                                        <span className="text-[#F5F5F5]/60">
+                                            EXIT <span className="text-[#F5F5F5]">{result.exit_code}</span>
                                         </span>
                                     ) : null}
                                     {result.execution_time_ms !== undefined ? (
-                                        <span className="flex items-center gap-1 text-[#9BA3BC]">
-                                            <Clock3 className="h-3 w-3 text-[#666F8D]" />
-                                            <span className="text-[#EEF1FA]">{result.execution_time_ms}ms</span>
+                                        <span className="flex items-center gap-1 text-[#F5F5F5]/60">
+                                            <Clock3 className="h-3 w-3 text-[#F5F5F5]/45" />
+                                            <span className="text-[#F5F5F5]">{result.execution_time_ms}ms</span>
                                         </span>
                                     ) : null}
                                 </div>
@@ -301,16 +301,16 @@ export default function ExecutePage() {
 
                         <div className="flex-1 overflow-auto p-4" data-lenis-prevent>
                             {isRunning ? (
-                                <div className="flex items-center gap-2 font-mono text-xs text-[#93C5FD]">
-                                    <Loader2 className="h-4 w-4 animate-spin text-[#6366F1]" />
+                                <div className="flex items-center gap-2 font-mono text-xs text-[#C2EAE0]">
+                                    <Loader2 className="h-4 w-4 animate-spin text-[#C2EAE0]" />
                                     EXECUTING IN ROOTLESS SANDBOX...
                                 </div>
                             ) : result ? (
                                 <pre
                                     className={`whitespace-pre-wrap break-words font-mono text-xs leading-relaxed ${
                                         activeTab === "stderr" && result.stderr
-                                            ? "text-[#FFB4A9]"
-                                            : "text-[#EEF1FA]"
+                                            ? "text-[#FF8C91]"
+                                            : "text-[#F5F5F5]"
                                     }`}
                                 >
                                     {activeTab === "stdout"
@@ -318,39 +318,39 @@ export default function ExecutePage() {
                                         : result.stderr || "(no errors)"}
                                 </pre>
                             ) : (
-                                <p className="font-mono text-xs text-[#666F8D]">
+                                <p className="font-mono text-xs text-[#F5F5F5]/45">
                                     Press Ctrl+Enter or click Run Code to execute your script.
                                 </p>
                             )}
                         </div>
 
                         {result && (result.status === "error" || result.status === "timeout") ? (
-                            <div className="border-t border-[#323663] bg-[#0E1019] p-3">
+                            <div className="border-t border-white/[0.08] bg-[#0B0B0B] p-3">
                                 {diagnostic ? (
-                                    <div className="border border-[#353C6B] bg-[#1E223D] p-3.5 text-[#EEF1FA]">
-                                        <div className="mb-2 flex items-center justify-between border-b border-[#323663] pb-2">
+                                    <div className="rounded-lg border border-white/[0.12] bg-[#141414] p-3.5 text-[#F5F5F5]">
+                                        <div className="mb-2 flex items-center justify-between border-b border-white/[0.08] pb-2">
                                             <div className="flex items-center gap-2">
-                                                <Bot className="h-4 w-4 text-[#6366F1]" />
-                                                <span className="font-display text-xs font-semibold tracking-tight text-[#EEF1FA]">
+                                                <Bot className="h-4 w-4 text-[#C2EAE0]" />
+                                                <span className="font-display text-xs font-semibold tracking-tight text-[#F5F5F5]">
                                                     AI Execution Diagnosis
                                                 </span>
                                             </div>
                                             <MonoBadge variant="emerald">FIX READY</MonoBadge>
                                         </div>
-                                        <pre className="whitespace-pre-wrap font-mono text-xs leading-relaxed text-[#EEF1FA]">
+                                        <pre className="whitespace-pre-wrap font-mono text-xs leading-relaxed text-[#F5F5F5]">
                                             {diagnostic}
                                         </pre>
                                     </div>
                                 ) : (
                                     <div className="flex items-center justify-between gap-3">
-                                        <span className="font-mono text-[11px] text-[#FFB4A9]">
+                                        <span className="font-mono text-[11px] text-[#FF8C91]">
                                             Execution exited with {result.status}. Inspect trace with AI:
                                         </span>
                                         <button
                                             type="button"
                                             onClick={() => void handleDiagnose()}
                                             disabled={isDiagnosing}
-                                            className="flex items-center gap-2 bg-[#6366F1] px-3 py-1.5 font-mono text-xs font-medium text-[#FFFFFF] transition-colors hover:bg-[#7C3AED] disabled:opacity-50"
+                                            className="flex items-center gap-2 rounded-lg bg-[#C2EAE0] px-3 py-1.5 font-mono text-xs font-medium text-[#090802] transition-colors hover:bg-[#D4F2EA] disabled:opacity-50"
                                         >
                                             {isDiagnosing ? (
                                                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -368,16 +368,16 @@ export default function ExecutePage() {
             </div>
 
             {showHistory ? (
-                <div className="flex w-72 shrink-0 flex-col border-l border-[#323663] bg-[#0E1019]">
-                    <div className="flex h-11 items-center justify-between border-b border-[#323663] px-4">
-                        <h3 className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#EEF1FA]">
+                <div className="flex w-72 shrink-0 flex-col border-l border-white/[0.08] bg-[#0E0E0F]">
+                    <div className="flex h-11 items-center justify-between border-b border-white/[0.08] px-4">
+                        <h3 className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#F5F5F5]">
                             Execution History
                         </h3>
                         <MonoBadge variant="outline">{history.length}</MonoBadge>
                     </div>
-                    <div className="flex-1 divide-y divide-[#1F2233] overflow-y-auto">
+                    <div className="flex-1 divide-y divide-white/[0.06] overflow-y-auto">
                         {history.length === 0 ? (
-                            <p className="p-4 font-mono text-xs text-[#666F8D]">No executions yet</p>
+                            <p className="p-4 font-mono text-xs text-[#F5F5F5]/45">No executions yet</p>
                         ) : (
                             history.map((execution) => {
                                 const languageEntry = LANGUAGES.find((entry) => entry.id === execution.language);
@@ -391,18 +391,18 @@ export default function ExecutePage() {
                                         key={execution.id}
                                         type="button"
                                         onClick={() => loadExecution(execution)}
-                                        className={`w-full border-l-2 px-4 py-3 text-left transition-colors hover:bg-[#181C32] ${
+                                        className={`w-full border-l-2 px-4 py-3 text-left transition-colors hover:bg-[#141414] ${
                                             result?.id === execution.id
-                                                ? "border-l-[#6366F1] bg-[#181C32]"
+                                                ? "border-l-[#C2EAE0] bg-[#141414]"
                                                 : "border-l-transparent"
                                         }`}
                                     >
                                         <div className="mb-1.5 flex items-center justify-between">
                                             <div className="flex items-center gap-2">
-                                                <span className="inline-flex h-6 w-7 items-center justify-center border border-[#323663] bg-[#090B12] font-mono text-[10px] font-semibold text-[#34D399]">
+                                                <span className="inline-flex h-6 w-7 items-center justify-center rounded border border-white/[0.1] bg-[#090802] font-mono text-[10px] font-semibold text-[#C2EAE0]">
                                                     {languageEntry?.shortLabel || "FILE"}
                                                 </span>
-                                                <span className="font-mono text-xs font-medium text-[#EEF1FA]">
+                                                <span className="font-mono text-xs font-medium text-[#F5F5F5]">
                                                     {languageEntry?.label || execution.language}
                                                 </span>
                                             </div>
@@ -420,12 +420,12 @@ export default function ExecutePage() {
                                                 {execution.status.toUpperCase()}
                                             </MonoBadge>
                                         </div>
-                                        <p className="truncate font-mono text-[11px] text-[#9BA3BC]">
+                                        <p className="truncate font-mono text-[11px] text-[#F5F5F5]/65">
                                             {execution.stdout?.substring(0, 40) ||
                                                 execution.stderr?.substring(0, 40) ||
                                                 "(no output)"}
                                         </p>
-                                        <div className="mt-1 flex items-center gap-2 font-mono text-[10px] text-[#666F8D]">
+                                        <div className="mt-1 flex items-center gap-2 font-mono text-[10px] text-[#F5F5F5]/45">
                                             <span>{time}</span>
                                             {execution.execution_time_ms !== undefined ? (
                                                 <span>· {execution.execution_time_ms}ms</span>
@@ -436,11 +436,11 @@ export default function ExecutePage() {
                             })
                         )}
                     </div>
-                    <div className="border-t border-[#323663] p-3">
+                    <div className="border-t border-white/[0.08] p-3">
                         <button
                             type="button"
                             onClick={() => void loadHistory()}
-                            className="inline-flex items-center gap-2 font-mono text-xs text-[#9BA3BC] transition-colors hover:text-[#34D399]"
+                            className="inline-flex items-center gap-2 font-mono text-xs text-[#F5F5F5]/60 transition-colors hover:text-[#C2EAE0]"
                         >
                             <RefreshCw className="h-3.5 w-3.5" />
                             Refresh history

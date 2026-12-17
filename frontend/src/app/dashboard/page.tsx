@@ -53,7 +53,7 @@ const HUB_MODULES = [
         description: "Multi-provider streaming synthesis grounded in repository context and file uploads.",
         href: "/chat",
         badge: "STREAMING SSE",
-        spotlight: "rgba(99, 102, 241, 0.25)",
+        spotlight: "rgba(194, 234, 224, 0.14)",
         icon: MessageSquare,
     },
     {
@@ -62,7 +62,7 @@ const HUB_MODULES = [
         description: "Browse AST-parsed source trees, run pgvector chunk queries, and open split IDEs.",
         href: "/repository",
         badge: "PGVECTOR",
-        spotlight: "rgba(34, 211, 238, 0.22)",
+        spotlight: "rgba(255, 255, 255, 0.08)",
         icon: FolderGit2,
     },
     {
@@ -71,7 +71,7 @@ const HUB_MODULES = [
         description: "Index local files or clone remote Git repositories into your searchable vector index.",
         href: "/upload",
         badge: "AST CHUNKER",
-        spotlight: "rgba(52, 211, 153, 0.22)",
+        spotlight: "rgba(194, 234, 224, 0.14)",
         icon: Upload,
     },
     {
@@ -80,7 +80,7 @@ const HUB_MODULES = [
         description: "Launch isolated Docker development workspaces with Monaco, terminal, and AI agent.",
         href: "/workspace",
         badge: "DOCKER IDE",
-        spotlight: "rgba(99, 102, 241, 0.25)",
+        spotlight: "rgba(255, 255, 255, 0.08)",
         icon: Code2,
     },
     {
@@ -89,7 +89,7 @@ const HUB_MODULES = [
         description: "Run Python, JS, C++, and Java scripts cleanly with AI failure diagnostics.",
         href: "/execute",
         badge: "SECCOMP",
-        spotlight: "rgba(34, 211, 238, 0.22)",
+        spotlight: "rgba(194, 234, 224, 0.14)",
         icon: TerminalSquare,
     },
 ];
@@ -171,8 +171,8 @@ export default function DashboardPage() {
         return (
             <DarkGradientBg className="min-h-[calc(100vh-3.5rem)] px-6 py-24">
                 <div className="flex flex-col items-center justify-center gap-4 text-center">
-                    <div className="h-9 w-9 animate-spin rounded-full border-2 border-[#323663] border-t-[#22D3EE]" />
-                    <span className="font-mono text-xs uppercase tracking-[0.14em] text-[#9BA3BC]">
+                    <div className="h-9 w-9 animate-spin rounded-full border-2 border-white/[0.12] border-t-[#C2EAE0]" />
+                    <span className="font-mono text-xs uppercase tracking-[0.14em] text-[#F5F5F5]/55">
                         LOADING COMMAND TELEMETRY...
                     </span>
                 </div>
@@ -212,7 +212,7 @@ export default function DashboardPage() {
     ];
 
     return (
-        <DarkGradientBg className="min-h-[calc(100vh-3.5rem)] text-[#EEF1FA]">
+        <DarkGradientBg className="min-h-[calc(100vh-3.5rem)] text-[#F5F5F5]">
             <div className="mx-auto max-w-7xl px-6 pt-8 pb-12">
                 {/* Header & Primary CTAs */}
                 <motion.div
@@ -227,8 +227,8 @@ export default function DashboardPage() {
                             detail="WORKSPACE COMMAND"
                             status="online"
                         />
-                        <h1 className="mt-3 font-display text-3xl font-medium tracking-tight text-[#EEF1FA] lg:text-4xl">
-                            Kinetic Command Hub
+                        <h1 className="mt-3 font-display text-3xl font-normal tracking-[-0.02em] text-[#F5F5F5] lg:text-4xl">
+                            Command Hub
                         </h1>
                     </div>
 
@@ -238,9 +238,9 @@ export default function DashboardPage() {
                         </SharpButton>
                         <Link
                             href="/chat"
-                            className="relative inline-flex h-9 items-center gap-2 overflow-hidden rounded-lg bg-[#6366F1] px-4 font-mono text-xs font-medium uppercase tracking-[0.08em] text-[#EEF1FA] shadow-[0_0_24px_rgba(99,102,241,0.4)] transition-colors hover:bg-[#7C3AED]"
+                            className="relative inline-flex h-9 items-center gap-2 overflow-hidden rounded-lg bg-[#C2EAE0] px-4 font-mono text-xs font-medium uppercase tracking-[0.08em] text-[#090802] transition-colors hover:bg-[#D4F2EA]"
                         >
-                            <BorderBeam durationSec={4.5} colorFrom="#22D3EE" colorTo="#EEF1FA" />
+                            <BorderBeam durationSec={4.5} colorFrom="#090802" colorTo="#C2EAE0" />
                             <span>+ Launch Chat</span>
                         </Link>
                     </div>
@@ -250,12 +250,12 @@ export default function DashboardPage() {
                 <LiquidGlassCard className="mt-6 px-5 py-4">
                     <div className="flex flex-wrap items-center justify-between gap-4">
                         <div className="flex min-w-0 items-center gap-4">
-                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#6366F1]/50 bg-[#141936] font-mono text-base font-bold text-[#22D3EE] shadow-[0_0_16px_rgba(99,102,241,0.3)]">
+                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/[0.12] bg-[#141414] font-mono text-base font-medium text-[#C2EAE0]">
                                 {userInitial}
                             </div>
                             <div className="min-w-0">
                                 <div className="flex flex-wrap items-center gap-2.5">
-                                    <span className="truncate font-display text-base font-medium text-[#EEF1FA]">
+                                    <span className="truncate font-display text-base font-medium text-[#F5F5F5]">
                                         {user?.full_name || "ICA Engineer"}
                                     </span>
                                     <MonoBadge variant={user?.role === "admin" ? "indigo" : "outline"}>
@@ -267,9 +267,9 @@ export default function DashboardPage() {
                                         </MonoBadge>
                                     ) : null}
                                 </div>
-                                <p className="mt-0.5 truncate font-mono text-xs text-[#9BA3BC]">
+                                <p className="mt-0.5 truncate font-mono text-xs text-[#F5F5F5]/55">
                                     {user?.email || "Authenticated session"} · MEMBER SINCE{" "}
-                                    <span className="text-[#EEF1FA]">{formatDate(user?.created_at)}</span>
+                                    <span className="text-[#F5F5F5]">{formatDate(user?.created_at)}</span>
                                 </p>
                             </div>
                         </div>
@@ -277,7 +277,7 @@ export default function DashboardPage() {
                         <div className="flex items-center gap-3">
                             {user?.role === "admin" ? (
                                 <SharpButton href="/admin/users" variant="secondary" size="sm" radius="cta">
-                                    <Shield className="h-3.5 w-3.5 text-[#34D399]" />
+                                    <Shield className="h-3.5 w-3.5 text-[#2CE890]" />
                                     Admin Panel
                                 </SharpButton>
                             ) : null}
@@ -302,10 +302,10 @@ export default function DashboardPage() {
                             initial={{ opacity: 0, y: 14 }}
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ duration: 0.35, delay: idx * 0.05 }}
-                            className="flex flex-col justify-between rounded-xl border border-slate-400/15 bg-[#0E111A]/90 p-5 backdrop-blur-md"
+                            className="flex flex-col justify-between rounded-xl border border-white/[0.08] bg-[#0B0B0B] p-5"
                         >
                             <div className="flex items-center justify-between gap-2">
-                                <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#666F8D]">
+                                <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#F5F5F5]/45">
                                     {item.label}
                                 </span>
                                 <MonoBadge variant={item.accent === "indigo" ? "indigo" : "emerald"}>
@@ -313,7 +313,7 @@ export default function DashboardPage() {
                                 </MonoBadge>
                             </div>
                             <div className="mt-4 flex items-end justify-between gap-3">
-                                <span className="font-display text-3xl font-medium tracking-tight text-[#EEF1FA]">
+                                <span className="font-display text-3xl font-normal tracking-tight text-[#F5F5F5]">
                                     {typeof item.value === "number" ? item.value.toLocaleString() : item.value}
                                 </span>
                                 <GlyphMatrix bars={item.bars} accent={item.accent} />
@@ -327,10 +327,10 @@ export default function DashboardPage() {
                 {/* Interactive 3D-Tilt CometCard Launch Matrix */}
                 <div>
                     <div className="mb-5 flex items-center justify-between">
-                        <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#9BA3BC]">
+                        <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#F5F5F5]/55">
                             01 // PLATFORM LAUNCH MATRIX
                         </span>
-                        <span className="font-mono text-[11px] text-[#34D399]">
+                        <span className="font-mono text-[11px] text-[#2CE890]">
                             ALL SUBSYSTEMS OPERATIONAL
                         </span>
                     </div>
@@ -350,25 +350,25 @@ export default function DashboardPage() {
                                             <div className="flex h-full flex-col justify-between">
                                                 <div>
                                                     <div className="flex items-center justify-between gap-2">
-                                                        <span className="font-mono text-[10px] tracking-[0.14em] text-[#666F8D]">
+                                                        <span className="font-mono text-[10px] tracking-[0.14em] text-[#F5F5F5]/40">
                                                             {item.code}
                                                         </span>
                                                         <MonoBadge variant="emerald">{item.badge}</MonoBadge>
                                                     </div>
                                                     <div className="mt-4 flex items-center gap-3">
-                                                        <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-400/20 bg-[#151A28] text-[#22D3EE]">
+                                                        <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/[0.1] bg-[#141414] text-[#C2EAE0]">
                                                             <Icon className="h-4 w-4" />
                                                         </div>
-                                                        <h2 className="font-display text-lg font-medium text-[#EEF1FA]">
+                                                        <h2 className="font-display text-lg font-normal text-[#F5F5F5]">
                                                             {item.title}
                                                         </h2>
                                                     </div>
-                                                    <p className="mt-3 text-sm leading-relaxed text-[#9BA3BC]">
+                                                    <p className="mt-3 text-sm leading-relaxed text-[#F5F5F5]/60">
                                                         {item.description}
                                                     </p>
                                                 </div>
 
-                                                <div className="mt-5 flex items-center justify-between border-t border-slate-400/10 pt-3 font-mono text-xs text-[#93C5FD]">
+                                                <div className="mt-5 flex items-center justify-between border-t border-white/[0.08] pt-3 font-mono text-xs text-[#C2EAE0]">
                                                     <span>Launch Module</span>
                                                     <ArrowUpRight className="h-3.5 w-3.5" />
                                                 </div>
@@ -381,28 +381,28 @@ export default function DashboardPage() {
 
                         {user?.role === "admin" ? (
                             <Link href="/admin/users" className="block h-full">
-                                <CometCard spotlightColor="rgba(99, 102, 241, 0.28)" className="h-full p-6">
+                                <CometCard spotlightColor="rgba(194, 234, 224, 0.14)" className="h-full p-6">
                                     <div className="flex h-full flex-col justify-between">
                                         <div>
                                             <div className="flex items-center justify-between gap-2">
-                                                <span className="font-mono text-[10px] tracking-[0.14em] text-[#93C5FD]">
+                                                <span className="font-mono text-[10px] tracking-[0.14em] text-[#C2EAE0]">
                                                     06 // GOVERNANCE
                                                 </span>
                                                 <MonoBadge variant="indigo">ADMIN RBAC</MonoBadge>
                                             </div>
                                             <div className="mt-4 flex items-center gap-3">
-                                                <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#6366F1]/50 bg-[#141936] text-[#6366F1]">
+                                                <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#C2EAE0]/30 bg-[#141414] text-[#C2EAE0]">
                                                     <Shield className="h-4 w-4" />
                                                 </div>
-                                                <h2 className="font-display text-lg font-medium text-[#EEF1FA]">
+                                                <h2 className="font-display text-lg font-normal text-[#F5F5F5]">
                                                     Admin Console
                                                 </h2>
                                             </div>
-                                            <p className="mt-3 text-sm leading-relaxed text-[#9BA3BC]">
+                                            <p className="mt-3 text-sm leading-relaxed text-[#F5F5F5]/60">
                                                 Manage user roles, audit activity logs, active containers, and platform quotas.
                                             </p>
                                         </div>
-                                        <div className="mt-5 flex items-center justify-between border-t border-slate-400/10 pt-3 font-mono text-xs text-[#93C5FD]">
+                                        <div className="mt-5 flex items-center justify-between border-t border-white/[0.08] pt-3 font-mono text-xs text-[#C2EAE0]">
                                             <span>Open Control Plane</span>
                                             <ArrowUpRight className="h-3.5 w-3.5" />
                                         </div>
@@ -411,31 +411,31 @@ export default function DashboardPage() {
                             </Link>
                         ) : (
                             <CometCard
-                                spotlightColor="rgba(255, 85, 67, 0.2)"
+                                spotlightColor="rgba(255, 77, 85, 0.14)"
                                 onClick={() => setShowLogoutConfirm(true)}
                                 className="h-full p-6"
                             >
                                 <div className="flex h-full flex-col justify-between">
                                     <div>
                                         <div className="flex items-center justify-between gap-2">
-                                            <span className="font-mono text-[10px] tracking-[0.14em] text-[#666F8D]">
+                                            <span className="font-mono text-[10px] tracking-[0.14em] text-[#F5F5F5]/40">
                                                 06 // SESSION
                                             </span>
                                             <MonoBadge variant="vermilion">REVOKE JWT</MonoBadge>
                                         </div>
                                         <div className="mt-4 flex items-center gap-3">
-                                            <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#FF5543]/50 bg-[#1A1118] text-[#FF5543]">
+                                            <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#FF4D55]/40 bg-[#1C1011] text-[#FF4D55]">
                                                 <LogOut className="h-4 w-4" />
                                             </div>
-                                            <h2 className="font-display text-lg font-medium text-[#EEF1FA]">
+                                            <h2 className="font-display text-lg font-normal text-[#F5F5F5]">
                                                 Terminate Session
                                             </h2>
                                         </div>
-                                        <p className="mt-3 text-sm leading-relaxed text-[#9BA3BC]">
+                                        <p className="mt-3 text-sm leading-relaxed text-[#F5F5F5]/60">
                                             Rotate token version server-side and clear all stored browser credentials.
                                         </p>
                                     </div>
-                                    <div className="mt-5 flex items-center justify-between border-t border-slate-400/10 pt-3 font-mono text-xs text-[#FFB4A9]">
+                                    <div className="mt-5 flex items-center justify-between border-t border-white/[0.08] pt-3 font-mono text-xs text-[#FF8C91]">
                                         <span>Sign Out Now</span>
                                         <ArrowUpRight className="h-3.5 w-3.5" />
                                     </div>
@@ -456,21 +456,21 @@ export default function DashboardPage() {
             >
                 <DialogTitle id="logout-modal-title" sx={{ pb: 1 }}>
                     <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#FF5543]/50 bg-[#1A1118] text-[#FF5543]">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#FF4D55]/40 bg-[#1C1011] text-[#FF4D55]">
                             <AlertTriangle className="h-5 w-5" />
                         </div>
                         <div>
-                            <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#FFB4A9]">
+                            <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#FF8C91]">
                                 SESSION REVOCATION
                             </div>
-                            <div className="font-display text-lg font-medium text-[#EEF1FA]">
+                            <div className="font-display text-lg font-normal text-[#F5F5F5]">
                                 Confirm Sign Out
                             </div>
                         </div>
                     </div>
                 </DialogTitle>
                 <DialogContent>
-                    <p className="text-sm text-[#9BA3BC]">
+                    <p className="text-sm text-[#F5F5F5]/60">
                         Signing out revokes your active session tokens and clears browser credentials. Continue?
                     </p>
                 </DialogContent>

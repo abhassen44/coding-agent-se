@@ -33,33 +33,33 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
         monaco.editor.defineTheme("ica-dark", {
             base: "vs-dark",
             inherit: true,
-            rules: [{ token: "", background: "090B12" }],
+            rules: [{ token: "", background: "090802" }],
             colors: {
-                "editor.background": "#090B12",
-                "editor.foreground": "#EEF1FA",
-                "editor.lineHighlightBackground": "#141538",
-                "editor.selectionBackground": "#6366F138",
-                "editor.selectionHighlightBackground": "#6366F122",
-                "editor.wordHighlightBackground": "#6366F125",
-                "editorCursor.foreground": "#34D399",
-                "editorLineNumber.foreground": "#4B5270",
-                "editorLineNumber.activeForeground": "#93C5FD",
-                "editorIndentGuide.background": "#1F2233",
-                "editorIndentGuide.activeBackground": "#6366F155",
-                "editorBracketMatch.background": "#34D3991A",
-                "editorBracketMatch.border": "#34D39966",
-                "editorBracketHighlight.foreground1": "#93C5FD",
-                "editorBracketHighlight.foreground2": "#34D399",
-                "editorBracketHighlight.foreground3": "#F59E0B",
-                "editorBracketHighlight.foreground4": "#818CF8",
-                "editorSuggestWidget.background": "#0E1019",
-                "editorSuggestWidget.border": "#323663",
-                "editorSuggestWidget.selectedBackground": "#181C32",
-                "scrollbarSlider.background": "#32366355",
-                "scrollbarSlider.hoverBackground": "#6366F155",
-                "scrollbarSlider.activeBackground": "#6366F188",
-                "editorOverviewRuler.border": "#1F2233",
-                "editorGutter.background": "#090B12",
+                "editor.background": "#090802",
+                "editor.foreground": "#F5F5F5",
+                "editor.lineHighlightBackground": "#141414",
+                "editor.selectionBackground": "#C2EAE026",
+                "editor.selectionHighlightBackground": "#C2EAE018",
+                "editor.wordHighlightBackground": "#C2EAE01A",
+                "editorCursor.foreground": "#C2EAE0",
+                "editorLineNumber.foreground": "#4D4D4A",
+                "editorLineNumber.activeForeground": "#C2EAE0",
+                "editorIndentGuide.background": "#FFFFFF0F",
+                "editorIndentGuide.activeBackground": "#C2EAE044",
+                "editorBracketMatch.background": "#2CE8901A",
+                "editorBracketMatch.border": "#2CE89066",
+                "editorBracketHighlight.foreground1": "#C2EAE0",
+                "editorBracketHighlight.foreground2": "#F2F0EA",
+                "editorBracketHighlight.foreground3": "#2CE890",
+                "editorBracketHighlight.foreground4": "#E8CB2C",
+                "editorSuggestWidget.background": "#0E0E0F",
+                "editorSuggestWidget.border": "#FFFFFF1E",
+                "editorSuggestWidget.selectedBackground": "#1A1A1A",
+                "scrollbarSlider.background": "#FFFFFF1A",
+                "scrollbarSlider.hoverBackground": "#C2EAE044",
+                "scrollbarSlider.activeBackground": "#C2EAE077",
+                "editorOverviewRuler.border": "#FFFFFF14",
+                "editorGutter.background": "#090802",
             },
         });
         monaco.editor.setTheme("ica-dark");
@@ -98,7 +98,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
     })();
 
     return (
-        <div className="h-full w-full bg-[#090B12]">
+        <div className="h-full w-full bg-[#090802]">
             <Editor
                 height="100%"
                 language={resolvedLanguage}
@@ -110,7 +110,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
                 options={{
                     minimap: { enabled: false },
                     fontSize: 14,
-                    fontFamily: "'JetBrains Mono', 'Fira Code', 'Consolas', monospace",
+                    fontFamily: "'Geist Mono', 'JetBrains Mono', 'Fira Code', 'Consolas', monospace",
                     fontLigatures: true,
                     wordWrap: "on",
                     padding: { top: 16, bottom: 16 },
@@ -127,7 +127,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
                     "semanticHighlighting.enabled": true,
                 }}
                 loading={
-                    <div className="flex h-full w-full items-center justify-center bg-[#090B12] font-mono text-xs text-[#666F8D]">
+                    <div className="flex h-full w-full items-center justify-center bg-[#090802] font-mono text-xs text-[#F5F5F5]/45">
                         Loading Editor...
                     </div>
                 }

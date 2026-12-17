@@ -424,23 +424,23 @@ export default function ChatInterface() {
     const selectedRepo = repositories.find(r => r.id === selectedRepoId);
 
     return (
-        <div className="flex h-full flex-col bg-[#05060B] text-[#EEF1FA]">
-            {/* Unwrapped 48px Dark Glass Context Bar */}
-            <div className="flex h-12 shrink-0 items-center justify-between gap-2 sm:gap-3 border-b border-slate-400/15 bg-[#0E111A]/90 px-3 sm:px-4 whitespace-nowrap backdrop-blur-xl">
+        <div className="flex h-full flex-col bg-[#090802] text-[#F5F5F5]">
+            {/* Unwrapped 48px Dark Obsidian Context Bar */}
+            <div className="flex h-12 shrink-0 items-center justify-between gap-2 sm:gap-3 border-b border-white/[0.08] bg-[#0B0B0B] px-3 sm:px-4 whitespace-nowrap">
                 <div className="flex min-w-0 flex-1 items-center gap-2 whitespace-nowrap">
                     {/* Repository Dropdown */}
                     <div className="relative shrink-0">
                         <button
                             type="button"
                             onClick={() => setShowRepoDropdown(!showRepoDropdown)}
-                            className="flex h-8 w-[142px] sm:w-auto sm:min-w-[160px] sm:max-w-[220px] items-center gap-2 rounded-lg border border-slate-400/20 bg-[#151A28] px-2.5 font-mono text-xs text-[#EEF1FA] transition-colors hover:border-[#6366F1]"
+                            className="flex h-8 w-[142px] sm:w-auto sm:min-w-[160px] sm:max-w-[220px] items-center gap-2 rounded-lg border border-white/[0.12] bg-[#141414] px-2.5 font-mono text-xs text-[#F5F5F5] transition-colors hover:border-[#C2EAE0]/60"
                         >
-                            <span className="text-[#666F8D]">REPO:</span>
+                            <span className="text-[#F5F5F5]/45">REPO:</span>
                             <span className="flex-1 truncate text-left">
                                 {selectedRepo ? selectedRepo.name : "No repository"}
                             </span>
                             <svg
-                                className={`h-3 w-3 shrink-0 text-[#9BA3BC] transition-transform ${showRepoDropdown ? "rotate-180" : ""}`}
+                                className={`h-3 w-3 shrink-0 text-[#F5F5F5]/60 transition-transform ${showRepoDropdown ? "rotate-180" : ""}`}
                                 fill="none"
                                 viewBox="0 0 24 24"
                                 stroke="currentColor"
@@ -450,22 +450,22 @@ export default function ChatInterface() {
                         </button>
 
                         {showRepoDropdown && (
-                            <div className="absolute top-full left-0 z-50 mt-1 w-64 overflow-hidden border border-[#323663] bg-[#0E1019] shadow-2xl">
+                            <div className="absolute top-full left-0 z-50 mt-1 w-64 overflow-hidden rounded-xl border border-white/[0.12] bg-[#141414] shadow-2xl">
                                 <button
                                     type="button"
                                     onClick={() => {
                                         setSelectedRepoId(null);
                                         setShowRepoDropdown(false);
                                     }}
-                                    className={`w-full border-b border-[#1F2233] px-3 py-2 text-left font-mono text-xs transition-colors hover:bg-[#181C32] ${
+                                    className={`w-full border-b border-white/[0.08] px-3 py-2 text-left font-mono text-xs transition-colors hover:bg-[#1E1E1E] ${
                                         !selectedRepoId
-                                            ? "border-l-2 border-l-[#6366F1] bg-[#212645] text-[#EEF1FA]"
-                                            : "text-[#9BA3BC]"
+                                            ? "border-l-2 border-l-[#C2EAE0] bg-[#1A1A1A] text-[#F5F5F5]"
+                                            : "text-[#F5F5F5]/60"
                                     }`}
                                 >
                                     No repository (general chat)
                                 </button>
-                                <div className="max-h-60 overflow-y-auto divide-y divide-[#1F2233]">
+                                <div className="max-h-60 overflow-y-auto divide-y divide-white/[0.06]">
                                     {repositories.map((repo) => (
                                         <button
                                             key={repo.id}
@@ -474,14 +474,14 @@ export default function ChatInterface() {
                                                 setSelectedRepoId(repo.id);
                                                 setShowRepoDropdown(false);
                                             }}
-                                            className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left font-mono text-xs transition-colors hover:bg-[#181C32] ${
+                                            className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left font-mono text-xs transition-colors hover:bg-[#1E1E1E] ${
                                                 selectedRepoId === repo.id
-                                                    ? "border-l-2 border-l-[#6366F1] bg-[#212645] text-[#EEF1FA]"
-                                                    : "text-[#9BA3BC]"
+                                                    ? "border-l-2 border-l-[#C2EAE0] bg-[#1A1A1A] text-[#F5F5F5]"
+                                                    : "text-[#F5F5F5]/60"
                                             }`}
                                         >
                                             <span className="truncate">{repo.name}</span>
-                                            <span className="shrink-0 text-[10px] text-[#34D399]">
+                                            <span className="shrink-0 text-[10px] text-[#2CE890]">
                                                 ({repo.file_count})
                                             </span>
                                         </button>
@@ -496,7 +496,7 @@ export default function ChatInterface() {
                         <select
                             value={provider}
                             onChange={(e) => setProvider(e.target.value as ChatProvider)}
-                            className="h-8 w-full truncate cursor-pointer appearance-none rounded-lg border border-slate-400/20 bg-[#151A28] px-2.5 pr-7 font-mono text-xs font-medium text-[#EEF1FA] transition-colors hover:border-[#6366F1] focus:border-[#6366F1] focus:outline-none"
+                            className="h-8 w-full truncate cursor-pointer appearance-none rounded-lg border border-white/[0.12] bg-[#141414] px-2.5 pr-7 font-mono text-xs font-medium text-[#F5F5F5] transition-colors hover:border-[#C2EAE0]/60 focus:border-[#C2EAE0] focus:outline-none"
                             aria-label="AI model"
                         >
                             <option value="gemini">✦ Gemini 3.8 Flash (Free)</option>
@@ -514,7 +514,7 @@ export default function ChatInterface() {
                             <option value="qwen">■ Qwen 3.5 (Local)</option>
                         </select>
                         <svg
-                            className="pointer-events-none absolute top-1/2 right-2 h-3 w-3 -translate-y-1/2 text-[#9BA3BC]"
+                            className="pointer-events-none absolute top-1/2 right-2 h-3 w-3 -translate-y-1/2 text-[#F5F5F5]/60"
                             fill="none"
                             viewBox="0 0 24 24"
                             stroke="currentColor"
@@ -526,18 +526,18 @@ export default function ChatInterface() {
 
                 <div className="flex items-center gap-2 shrink-0 whitespace-nowrap">
                     {selectedRepoId ? (
-                        <span className="bg-[#34D399] px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#07080D]">
+                        <span className="rounded border border-[#2CE890]/40 bg-[#2CE890]/15 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#2CE890]">
                             RAG GROUNDED
                         </span>
                     ) : (
-                        <span className="hidden border border-[#323663] bg-[#07080D] px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#9BA3BC] sm:inline-block">
+                        <span className="hidden rounded border border-white/[0.1] bg-[#090802] px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#F5F5F5]/55 sm:inline-block">
                             GENERAL MODE
                         </span>
                     )}
                     <button
                         type="button"
                         onClick={() => router.push("/execute")}
-                        className="hidden h-8 items-center border border-[#323663] bg-[#181C32] px-2.5 font-mono text-[11px] text-[#93C5FD] transition-colors hover:border-[#6366F1] hover:text-[#EEF1FA] sm:inline-flex"
+                        className="hidden h-8 items-center rounded-lg border border-white/[0.12] bg-[#141414] px-2.5 font-mono text-[11px] text-[#C2EAE0] transition-colors hover:border-[#C2EAE0]/60 hover:text-[#F5F5F5] sm:inline-flex"
                     >
                         Sandbox -&gt;
                     </button>
@@ -545,16 +545,16 @@ export default function ChatInterface() {
             </div>
 
             {/* Scrollable Dialogue Stream */}
-            <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-[#05060B]">
+            <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-[#090802]">
                 {selectedRepoId ? (
-                    <div className="hidden items-center justify-between border-b border-slate-400/10 bg-[#0A0D16] px-4 py-2 sm:flex">
+                    <div className="hidden items-center justify-between border-b border-white/[0.08] bg-[#0B0B0B] px-4 py-2 sm:flex">
                         <div className="flex items-center gap-3">
-                            <VectorCloud3D pulse={isLoading} className="h-9 w-9 rounded-lg border border-slate-400/15 bg-[#05060B]" />
-                            <div className="font-mono text-[11px] text-[#9BA3BC]">
-                                Grounded Vector Index · <span className="text-[#22D3EE]">{selectedRepo?.name}</span>
+                            <VectorCloud3D pulse={isLoading} className="h-9 w-9 rounded-lg border border-white/[0.1] bg-[#090802]" />
+                            <div className="font-mono text-[11px] text-[#F5F5F5]/60">
+                                Grounded Vector Index · <span className="text-[#C2EAE0]">{selectedRepo?.name}</span>
                             </div>
                         </div>
-                        <span className="font-mono text-[10px] text-[#34D399]">COSINE STREAM ACTIVE</span>
+                        <span className="font-mono text-[10px] text-[#2CE890]">COSINE STREAM ACTIVE</span>
                     </div>
                 ) : null}
 
@@ -587,15 +587,15 @@ export default function ChatInterface() {
                     )}
 
                     {isLoading && !streamingContent && (
-                        <div className="max-w-sm rounded-xl border border-[#6366F1]/40 bg-[#0E111A] p-4">
-                            <div className="mb-2 flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-[#22D3EE]">
-                                <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-[#22D3EE]" />
+                        <div className="max-w-sm rounded-xl border border-white/[0.12] bg-[#0B0B0B] p-4">
+                            <div className="mb-2 flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-[#C2EAE0]">
+                                <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-[#C2EAE0]" />
                                 ICA // SYNTHESIZING
                             </div>
                             <div className="flex gap-1.5">
-                                <span className="h-2 w-2 animate-bounce rounded-full bg-[#6366F1]" style={{ animationDelay: "0ms" }} />
-                                <span className="h-2 w-2 animate-bounce rounded-full bg-[#22D3EE]" style={{ animationDelay: "150ms" }} />
-                                <span className="h-2 w-2 animate-bounce rounded-full bg-[#34D399]" style={{ animationDelay: "300ms" }} />
+                                <span className="h-2 w-2 animate-bounce rounded-full bg-[#C2EAE0]" style={{ animationDelay: "0ms" }} />
+                                <span className="h-2 w-2 animate-bounce rounded-full bg-[#F5F5F5]/75" style={{ animationDelay: "150ms" }} />
+                                <span className="h-2 w-2 animate-bounce rounded-full bg-[#2CE890]" style={{ animationDelay: "300ms" }} />
                             </div>
                         </div>
                     )}
@@ -610,13 +610,13 @@ export default function ChatInterface() {
                 </div>
             </div>
 
-            {/* Bottom Floating Glass InputBar Composer with Active BorderBeam */}
-            <div className="shrink-0 border-t border-slate-400/15 bg-[#05060B] px-4 py-3">
+            {/* Bottom Floating Composer with Active BorderBeam */}
+            <div className="shrink-0 border-t border-white/[0.08] bg-[#090802] px-4 py-3">
                 <form
                     onSubmit={handleSubmit}
-                    className="relative flex flex-col overflow-hidden rounded-2xl border border-slate-400/20 bg-[#0E111A]/95 shadow-[0_12px_40px_rgba(0,0,0,0.65)] backdrop-blur-xl"
+                    className="relative flex flex-col overflow-hidden rounded-xl border border-white/[0.12] bg-[#0E0E0F] shadow-[0_12px_40px_rgba(0,0,0,0.65)]"
                 >
-                    <BorderBeam active={isLoading} durationSec={3.5} colorFrom="#6366F1" colorTo="#22D3EE" />
+                    <BorderBeam active={isLoading} durationSec={3.5} colorFrom="#C2EAE0" colorTo="#F5F5F5" />
                     {/* Hidden file input */}
                     <input
                         ref={fileInputRef}
@@ -629,7 +629,7 @@ export default function ChatInterface() {
 
                     {/* Attached files row */}
                     {attachedFiles.length > 0 && (
-                        <div className="flex flex-wrap gap-2 border-b border-[#1F2233] px-3 py-2.5">
+                        <div className="flex flex-wrap gap-2 border-b border-white/[0.08] px-3 py-2.5">
                             {attachedFiles.map((file, idx) => (
                                 <span
                                     key={idx}
@@ -639,21 +639,21 @@ export default function ChatInterface() {
                                             ? `${file.charCount.toLocaleString()} chars extracted${file.truncated ? " (truncated)" : ""}`
                                             : "")
                                     }
-                                    className={`inline-flex items-center gap-1.5 border px-2 py-0.5 font-mono text-[11px] ${
+                                    className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 font-mono text-[11px] ${
                                         file.status === "ready"
-                                            ? "border-[#34D399]/60 bg-[#34D399]/10 text-[#34D399]"
+                                            ? "border-[#2CE890]/50 bg-[#2CE890]/10 text-[#2CE890]"
                                             : file.status === "error"
-                                              ? "border-[#FF5543]/70 bg-[#FF5543]/15 text-[#FFB4A9]"
-                                              : "animate-pulse border-[#323663] bg-[#181C32] text-[#93C5FD]"
+                                              ? "border-[#FF4D55]/60 bg-[#FF4D55]/15 text-[#FF8C91]"
+                                              : "animate-pulse border-white/[0.12] bg-[#141414] text-[#C2EAE0]"
                                     }`}
                                 >
                                     <span
-                                        className={`inline-block h-1.5 w-1.5 ${
+                                        className={`inline-block h-1.5 w-1.5 rounded-full ${
                                             file.status === "ready"
-                                                ? "bg-[#34D399]"
+                                                ? "bg-[#2CE890]"
                                                 : file.status === "error"
-                                                  ? "bg-[#FF5543]"
-                                                  : "bg-[#93C5FD]"
+                                                  ? "bg-[#FF4D55]"
+                                                  : "bg-[#C2EAE0]"
                                         }`}
                                         aria-hidden="true"
                                     />
@@ -662,7 +662,7 @@ export default function ChatInterface() {
                                         <button
                                             type="button"
                                             onClick={() => removeAttachedFile(file.name)}
-                                            className="ml-1 text-[#9BA3BC] hover:text-[#EEF1FA]"
+                                            className="ml-1 text-[#F5F5F5]/60 hover:text-[#F5F5F5]"
                                         >
                                             ×
                                         </button>
@@ -695,18 +695,18 @@ export default function ChatInterface() {
                             }}
                             placeholder="Ask me anything about code..."
                             rows={2}
-                            className="w-full resize-none overflow-y-auto border-none bg-transparent px-0.5 py-1 text-sm text-[#EEF1FA] placeholder:text-[#666F8D] focus:outline-none focus:ring-0"
+                            className="w-full resize-none overflow-y-auto border-none bg-transparent px-0.5 py-1 text-sm text-[#F5F5F5] placeholder:text-[#F5F5F5]/35 focus:outline-none focus:ring-0"
                             style={{ maxHeight: "200px", outline: "none", boxShadow: "none" }}
                         />
                     </div>
 
                     {/* Controls row */}
-                    <div className="flex items-center justify-between border-t border-[#1F2233] px-3 py-2">
+                    <div className="flex items-center justify-between border-t border-white/[0.08] px-3 py-2">
                         <div className="flex items-center gap-2">
                             <button
                                 type="button"
                                 onClick={() => fileInputRef.current?.click()}
-                                className="inline-flex h-7 items-center gap-1.5 border border-[#323663] bg-[#181C32] px-2.5 font-mono text-[11px] text-[#9BA3BC] transition-colors hover:border-[#6366F1] hover:text-[#EEF1FA]"
+                                className="inline-flex h-7 items-center gap-1.5 rounded border border-white/[0.12] bg-[#141414] px-2.5 font-mono text-[11px] text-[#F5F5F5]/65 transition-colors hover:border-[#C2EAE0]/60 hover:text-[#F5F5F5]"
                                 aria-label="Add attachment"
                                 title="Attach code or documents"
                             >
@@ -715,14 +715,14 @@ export default function ChatInterface() {
                         </div>
 
                         <div className="flex items-center gap-3">
-                            <span className="hidden font-mono text-[10px] text-[#666F8D] sm:inline">
+                            <span className="hidden font-mono text-[10px] text-[#F5F5F5]/40 sm:inline">
                                 Enter to send · Shift+Enter newline
                             </span>
                             <button
                                 type="submit"
                                 aria-label="Send message"
                                 disabled={!input.trim() || isLoading || attachedFiles.some((f) => f.status === "extracting")}
-                                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#6366F1] px-3.5 font-mono text-xs font-medium text-[#FFFFFF] shadow-[0_0_16px_rgba(99,102,241,0.35)] transition-colors hover:bg-[#7C3AED] disabled:cursor-not-allowed disabled:bg-[#151A28] disabled:text-[#666F8D] disabled:shadow-none"
+                                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#C2EAE0] px-3.5 font-mono text-xs font-medium text-[#090802] transition-colors hover:bg-[#D4F2EA] disabled:cursor-not-allowed disabled:bg-[#141414] disabled:text-[#F5F5F5]/30"
                             >
                                 <span>{isLoading ? "Streaming..." : "Send Prompt ->"}</span>
                             </button>

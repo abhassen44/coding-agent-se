@@ -6,8 +6,7 @@ interface SpectralDividerProps {
 }
 
 /**
- * Full-bleed 1.5px 4-stop spectral gradient divider, optionally paired with a Sourcegraph-style
- * 1-bit stippled halftone transition strip.
+ * Minimal 1px Akai-style hairline divider, optionally paired with monochrome stipple band.
  */
 export function SpectralDivider({
     withHalftone = false,
@@ -17,7 +16,7 @@ export function SpectralDivider({
         <div className={`w-full select-none ${className}`} aria-hidden="true">
             <div className="spectral-divider" />
             {withHalftone ? (
-                <div className="h-5 w-full bg-[#090B12] border-y border-[#1F2233] dither-halftone-rich" />
+                <div className="h-5 w-full border-y border-white/[0.06] bg-[#0B0B0B] dither-halftone-rich" />
             ) : null}
         </div>
     );

@@ -9,7 +9,7 @@ interface LiquidGlassCardProps {
 }
 
 /**
- * Dark refractive liquid-glass surface inspired by 21st.dev/@manuarora700/liquid-glass.
+ * Flat monochrome Akai-style dark container with 1px white hairline top rim.
  */
 export function LiquidGlassCard({
     children,
@@ -18,17 +18,13 @@ export function LiquidGlassCard({
 }: LiquidGlassCardProps) {
     return (
         <div
-            className={`relative overflow-hidden rounded-xl border border-slate-400/15 backdrop-blur-xl transition-colors ${
-                elevated ? 'bg-[#151A28]/85' : 'bg-[#0E111A]/80'
+            className={`relative overflow-hidden rounded-[8px] border border-white/[0.08] transition-colors ${
+                elevated ? 'bg-[#141414]' : 'bg-[#0B0B0B]'
             } ${className}`}
-            style={{
-                boxShadow:
-                    'inset 0 1px 0 0 rgba(255, 255, 255, 0.08), 0 16px 42px -12px rgba(0, 0, 0, 0.65)',
-            }}
         >
             <span
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#6366F1]/60 to-transparent"
+                className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/20 to-transparent"
             />
             {children}
         </div>

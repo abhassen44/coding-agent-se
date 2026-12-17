@@ -18,7 +18,7 @@ interface MotionSwitchProps<T extends string> {
 }
 
 /**
- * Spring-animated segmented toggle inspired by 21st.dev/paceui/motion-switch.
+ * Spring-animated hairline segmented switch in Akai monochrome dark styling.
  */
 export function MotionSwitch<T extends string>({
     options,
@@ -33,7 +33,7 @@ export function MotionSwitch<T extends string>({
     return (
         <div
             role="tablist"
-            className={`inline-flex items-center rounded-lg border border-slate-400/15 bg-[#090B12] p-0.5 ${className}`}
+            className={`inline-flex items-center rounded-[7px] border border-white/10 bg-[#0B0B0B] p-0.5 ${className}`}
         >
             {options.map((opt) => {
                 const isActive = opt.value === value;
@@ -44,15 +44,15 @@ export function MotionSwitch<T extends string>({
                         role="tab"
                         aria-selected={isActive}
                         onClick={() => onChange(opt.value)}
-                        className={`relative rounded-md font-mono font-medium transition-colors ${paddingClass} ${
-                            isActive ? 'text-[#EEF1FA]' : 'text-[#9BA3BC] hover:text-[#EEF1FA]'
+                        className={`relative rounded-[5px] font-mono font-medium transition-colors ${paddingClass} ${
+                            isActive ? 'text-[#090802]' : 'text-[#F5F5F5]/60 hover:text-[#F5F5F5]'
                         }`}
                     >
                         {isActive && (
                             <motion.span
                                 layoutId={layoutId}
-                                transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                                className="absolute inset-0 rounded-md border border-[#6366F1]/50 bg-[#181E38] shadow-[0_0_16px_rgba(99,102,241,0.28)]"
+                                transition={{ type: 'spring', stiffness: 440, damping: 34 }}
+                                className="absolute inset-0 rounded-[5px] bg-[#C2EAE0]"
                             />
                         )}
                         <span className="relative z-10 whitespace-nowrap">{opt.label}</span>

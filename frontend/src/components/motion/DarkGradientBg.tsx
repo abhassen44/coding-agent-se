@@ -8,22 +8,20 @@ interface DarkGradientBgProps {
 }
 
 /**
- * Obsidian layered gradient & fine grid backdrop inspired by 21st.dev/jatin-yadav05/dark-gradient-background.
+ * Warm obsidian canvas backdrop inspired by Akai.run (#090802 with hairline stipple texture).
+ * Uses overflow-x-clip so nested sticky sections remain active.
  */
 export function DarkGradientBg({ children, className = '' }: DarkGradientBgProps) {
     return (
-        <div className={`relative overflow-hidden bg-[#05060B] ${className}`}>
+        <div className={`relative overflow-x-clip bg-[#090802] ${className}`}>
             <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0"
+                className="pointer-events-none absolute inset-0 opacity-60"
                 style={{
                     backgroundImage:
-                        'radial-gradient(ellipse 65% 45% at 50% -10%, rgba(99, 102, 241, 0.24), transparent 70%), radial-gradient(ellipse 45% 35% at 85% 30%, rgba(34, 211, 238, 0.12), transparent 65%), radial-gradient(ellipse 40% 35% at 15% 75%, rgba(52, 211, 153, 0.08), transparent 65%)',
+                        'radial-gradient(ellipse 65% 38% at 50% -5%, rgba(194, 234, 224, 0.045), transparent 72%), radial-gradient(rgba(245, 245, 245, 0.05) 1px, transparent 1px)',
+                    backgroundSize: '100% 100%, 36px 36px',
                 }}
-            />
-            <div
-                aria-hidden="true"
-                className="architectural-grid pointer-events-none absolute inset-0 opacity-35"
             />
             <div className="relative z-10">{children}</div>
         </div>

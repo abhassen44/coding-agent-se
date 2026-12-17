@@ -19,8 +19,8 @@ function TopologyFallback() {
             aria-hidden="true"
             className="relative flex h-full w-full items-center justify-center"
         >
-            <div className="h-44 w-44 rounded-full border border-[#6366F1]/40 bg-[radial-gradient(circle_at_35%_30%,rgba(34,211,238,0.28),rgba(99,102,241,0.18)_48%,transparent_72%)] shadow-[0_0_64px_rgba(99,102,241,0.3)]" />
-            <div className="absolute h-56 w-56 animate-spin rounded-full border border-dashed border-[#22D3EE]/30" style={{ animationDuration: '24s' }} />
+            <div className="h-44 w-44 rounded-full border border-[#C2EAE0]/35 bg-[radial-gradient(circle_at_35%_30%,rgba(194,234,224,0.18),rgba(242,240,234,0.08)_48%,transparent_72%)]" />
+            <div className="absolute h-56 w-56 animate-spin rounded-full border border-dashed border-white/[0.16]" style={{ animationDuration: '24s' }} />
         </div>
     );
 }

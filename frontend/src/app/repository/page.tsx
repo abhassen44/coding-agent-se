@@ -451,7 +451,7 @@ export default function RepositoryPage() {
     ];
 
     return (
-        <DarkGradientBg className="min-h-[calc(100vh-3.5rem)] text-[#EEF1FA]">
+        <DarkGradientBg className="min-h-[calc(100vh-3.5rem)] text-[#F5F5F5]">
             <div className="mx-auto max-w-7xl px-6 pt-7 pb-12">
                 {/* Header & Actions */}
                 <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
@@ -461,7 +461,7 @@ export default function RepositoryPage() {
                             detail="PGVECTOR RAG BROWSER"
                             status={isSearching ? 'busy' : 'online'}
                         />
-                        <h1 className="mt-3 font-display text-3xl font-medium tracking-tight text-[#EEF1FA] lg:text-4xl">
+                        <h1 className="mt-3 font-display text-3xl font-normal tracking-[-0.02em] text-[#F5F5F5] lg:text-4xl">
                             Indexed Repositories &amp; Code Explorer
                         </h1>
                     </div>
@@ -482,10 +482,10 @@ export default function RepositoryPage() {
                     {kpis.map((item) => (
                         <div
                             key={item.label}
-                            className="flex flex-col justify-between rounded-xl border border-slate-400/15 bg-[#0E111A]/90 p-5 backdrop-blur-md"
+                            className="flex flex-col justify-between rounded-xl border border-white/[0.08] bg-[#0B0B0B] p-5"
                         >
                             <div className="flex items-center justify-between gap-2">
-                                <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#666F8D]">
+                                <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#F5F5F5]/45">
                                     {item.label}
                                 </span>
                                 <MonoBadge variant={item.accent === 'indigo' ? 'indigo' : 'emerald'}>
@@ -493,7 +493,7 @@ export default function RepositoryPage() {
                                 </MonoBadge>
                             </div>
                             <div className="mt-3 flex items-end justify-between gap-3">
-                                <span className="font-display text-3xl font-medium tracking-tight text-[#EEF1FA]">
+                                <span className="font-display text-3xl font-normal tracking-tight text-[#F5F5F5]">
                                     {item.value.toLocaleString()}
                                 </span>
                                 <GlyphMatrix bars={item.bars} accent={item.accent} />
@@ -506,24 +506,24 @@ export default function RepositoryPage() {
 
                 {/* 01 // Repository Fleet Grid using CometCard */}
                 <div className="mb-4 flex items-center justify-between gap-3">
-                    <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#9BA3BC]">
+                    <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#F5F5F5]/55">
                         01 // INDEXED WORKSPACE REPOSITORIES ({repositories.length})
                     </span>
                     <Link
                         href="/upload"
-                        className="font-mono text-[11px] text-[#22D3EE] transition-colors hover:text-[#34D399]"
+                        className="font-mono text-[11px] text-[#C2EAE0] transition-colors hover:text-[#F5F5F5]"
                     >
                         + Index new repo -&gt;
                     </Link>
                 </div>
 
                 {repositories.length === 0 ? (
-                    <div className="mb-8 flex flex-col items-center justify-center rounded-2xl border border-slate-400/15 bg-[#0E111A]/90 p-10 text-center">
-                        <FolderGit2 className="mb-3 h-8 w-8 text-[#22D3EE]" />
-                        <h2 className="font-display text-lg font-medium text-[#EEF1FA]">
+                    <div className="mb-8 flex flex-col items-center justify-center rounded-2xl border border-white/[0.08] bg-[#0B0B0B] p-10 text-center">
+                        <FolderGit2 className="mb-3 h-8 w-8 text-[#C2EAE0]" />
+                        <h2 className="font-display text-lg font-medium text-[#F5F5F5]">
                             No repositories indexed yet
                         </h2>
-                        <p className="mt-1 max-w-md text-sm text-[#9BA3BC]">
+                        <p className="mt-1 max-w-md text-sm text-[#F5F5F5]/60">
                             Upload local source files or import a GitHub repository to enable AST browsing and semantic chunk search.
                         </p>
                         <SharpButton href="/upload" variant="primary" size="md" radius="cta" className="mt-5">
@@ -545,40 +545,40 @@ export default function RepositoryPage() {
                                     <CometCard
                                         spotlightColor={
                                             isActive
-                                                ? 'rgba(34, 211, 238, 0.24)'
-                                                : 'rgba(99, 102, 241, 0.2)'
+                                                ? 'rgba(194, 234, 224, 0.16)'
+                                                : 'rgba(255, 255, 255, 0.07)'
                                         }
                                         className={`h-full ${
-                                            isActive ? 'border-[#22D3EE]/60' : ''
+                                            isActive ? 'border-[#C2EAE0]/50' : ''
                                         }`}
                                     >
-                                        <div className="flex items-center justify-between border-b border-slate-400/10 bg-[#151A28]/70 px-4 py-3">
+                                        <div className="flex items-center justify-between border-b border-white/[0.08] bg-[#141414] px-4 py-3">
                                             <MonoBadge variant="emerald">
                                                 RAG READY · {repo.file_count} FILES
                                             </MonoBadge>
-                                            <span className="font-mono text-[10px] text-[#9BA3BC]">
+                                            <span className="font-mono text-[10px] text-[#F5F5F5]/50">
                                                 ID #{repo.id}
                                             </span>
                                         </div>
 
                                         <div className="flex flex-1 flex-col justify-between gap-4 p-4">
                                             <div>
-                                                <h3 className="truncate font-display text-lg font-medium tracking-tight text-[#EEF1FA]">
+                                                <h3 className="truncate font-display text-lg font-normal tracking-tight text-[#F5F5F5]">
                                                     {repo.name}
                                                 </h3>
-                                                <p className="mt-1 line-clamp-2 font-sans text-xs text-[#9BA3BC]">
+                                                <p className="mt-1 line-clamp-2 font-sans text-xs text-[#F5F5F5]/60">
                                                     {repo.description || 'AST-chunked repository stored in pgvector index.'}
                                                 </p>
                                             </div>
 
-                                            <div className="flex flex-wrap items-center gap-2 border-t border-slate-400/10 pt-3">
+                                            <div className="flex flex-wrap items-center gap-2 border-t border-white/[0.08] pt-3">
                                                 <button
                                                     type="button"
                                                     onClick={() => selectRepository(repo)}
                                                     className={`h-8 rounded-lg border px-2.5 font-mono text-[11px] uppercase tracking-wider transition-colors ${
                                                         isActive
-                                                            ? 'border-[#34D399] bg-[#34D399]/10 text-[#34D399]'
-                                                            : 'border-slate-400/20 bg-transparent text-[#9BA3BC] hover:border-[#6366F1] hover:text-[#EEF1FA]'
+                                                            ? 'border-[#C2EAE0] bg-[#C2EAE0]/10 text-[#C2EAE0]'
+                                                            : 'border-white/[0.12] bg-transparent text-[#F5F5F5]/65 hover:border-[#C2EAE0]/60 hover:text-[#F5F5F5]'
                                                     }`}
                                                 >
                                                     {isActive ? 'Browsing' : 'Browse'}
@@ -586,7 +586,7 @@ export default function RepositoryPage() {
                                                 <button
                                                     type="button"
                                                     onClick={() => void handleReindexRepo(repo)}
-                                                    className="h-8 rounded-lg border border-slate-400/20 bg-transparent px-2.5 font-mono text-[11px] uppercase tracking-wider text-[#9BA3BC] transition-colors hover:border-[#6366F1] hover:text-[#EEF1FA]"
+                                                    className="h-8 rounded-lg border border-white/[0.12] bg-transparent px-2.5 font-mono text-[11px] uppercase tracking-wider text-[#F5F5F5]/65 transition-colors hover:border-[#C2EAE0]/60 hover:text-[#F5F5F5]"
                                                 >
                                                     Re-index
                                                 </button>
@@ -594,7 +594,7 @@ export default function RepositoryPage() {
                                                     type="button"
                                                     disabled={openingRepoId === repo.id}
                                                     onClick={() => void handleOpenWorkspace(repo)}
-                                                    className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#6366F1] px-2.5 font-mono text-[11px] font-medium uppercase tracking-wider text-[#EEF1FA] transition-colors hover:bg-[#7C3AED] disabled:cursor-wait disabled:opacity-70"
+                                                    className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#C2EAE0] px-2.5 font-mono text-[11px] font-medium uppercase tracking-wider text-[#090802] transition-colors hover:bg-[#D4F2EA] disabled:cursor-wait disabled:opacity-70"
                                                 >
                                                     {openingRepoId === repo.id ? (
                                                         <>
@@ -609,7 +609,7 @@ export default function RepositoryPage() {
                                                     <button
                                                         type="button"
                                                         onClick={() => void handleDeleteRepo(repo)}
-                                                        className="h-8 rounded-lg border border-[#FF5543] bg-[#FF5543] px-2 font-mono text-[10px] font-bold uppercase text-[#FFFFFF]"
+                                                        className="h-8 rounded-lg border border-[#FF4D55] bg-[#FF4D55] px-2 font-mono text-[10px] font-bold uppercase text-[#FFFFFF]"
                                                     >
                                                         Confirm
                                                     </button>
@@ -619,7 +619,7 @@ export default function RepositoryPage() {
                                                         onClick={() => setConfirmDeleteId(repo.id)}
                                                         title="Delete repository"
                                                         aria-label={`Delete ${repo.name}`}
-                                                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-400/20 text-[#666F8D] transition-colors hover:border-[#FF5543] hover:text-[#FF5543]"
+                                                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/[0.12] text-[#F5F5F5]/45 transition-colors hover:border-[#FF4D55] hover:text-[#FF4D55]"
                                                     >
                                                         <Trash2 className="h-3.5 w-3.5" />
                                                     </button>
@@ -634,37 +634,37 @@ export default function RepositoryPage() {
                 )}
 
                 {/* 02 // Split Semantic Vector Search & Source Explorer */}
-                <div className="overflow-hidden rounded-2xl border border-slate-400/15 bg-[#0E111A]/95 text-[#EEF1FA] backdrop-blur-xl">
+                <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0B0B0B] text-[#F5F5F5]">
                     {/* Query & Repository Toolbar */}
-                    <div className="flex flex-col justify-between gap-3 border-b border-slate-400/15 bg-[#151A28]/80 px-4 py-3 sm:flex-row sm:items-center">
+                    <div className="flex flex-col justify-between gap-3 border-b border-white/[0.08] bg-[#141414] px-4 py-3 sm:flex-row sm:items-center">
                         <div className="flex flex-wrap items-center gap-2 shrink-0">
                             <div className="relative">
                                 <button
                                     type="button"
                                     onClick={() => setShowRepoDropdown(!showRepoDropdown)}
-                                    className="flex h-9 min-w-[200px] items-center justify-between gap-2 rounded-lg border border-slate-400/20 bg-[#05060B] px-3 font-mono text-xs text-[#EEF1FA] transition-colors hover:border-[#6366F1]"
+                                    className="flex h-9 min-w-[200px] items-center justify-between gap-2 rounded-lg border border-white/[0.12] bg-[#090802] px-3 font-mono text-xs text-[#F5F5F5] transition-colors hover:border-[#C2EAE0]/60"
                                 >
                                     <span className="flex items-center gap-2 truncate">
-                                        <FolderOpen className="h-3.5 w-3.5 shrink-0 text-[#34D399]" />
+                                        <FolderOpen className="h-3.5 w-3.5 shrink-0 text-[#C2EAE0]" />
                                         <span className="truncate">
                                             {selectedRepo ? `Repo: ${selectedRepo.name}` : 'Select Repository'}
                                         </span>
                                     </span>
                                     <ChevronDown
-                                        className={`h-3.5 w-3.5 shrink-0 text-[#9BA3BC] transition-transform ${
+                                        className={`h-3.5 w-3.5 shrink-0 text-[#F5F5F5]/60 transition-transform ${
                                             showRepoDropdown ? 'rotate-180' : ''
                                         }`}
                                     />
                                 </button>
 
                                 {showRepoDropdown ? (
-                                    <div className="absolute top-full left-0 z-50 mt-1 w-72 overflow-hidden rounded-xl border border-slate-400/20 bg-[#0E111A] shadow-2xl">
-                                        <div className="border-b border-slate-400/10 px-3 py-2 font-mono text-[10px] uppercase tracking-[0.14em] text-[#666F8D]">
+                                    <div className="absolute top-full left-0 z-50 mt-1 w-72 overflow-hidden rounded-xl border border-white/[0.12] bg-[#141414] shadow-2xl">
+                                        <div className="border-b border-white/[0.08] px-3 py-2 font-mono text-[10px] uppercase tracking-[0.14em] text-[#F5F5F5]/45">
                                             Repositories
                                         </div>
-                                        <div className="max-h-64 overflow-y-auto divide-y divide-slate-400/10" data-lenis-prevent>
+                                        <div className="max-h-64 overflow-y-auto divide-y divide-white/[0.06]" data-lenis-prevent>
                                             {repositories.length === 0 ? (
-                                                <div className="px-3 py-3 font-mono text-xs text-[#666F8D]">
+                                                <div className="px-3 py-3 font-mono text-xs text-[#F5F5F5]/45">
                                                     No repositories found
                                                 </div>
                                             ) : (
@@ -673,14 +673,14 @@ export default function RepositoryPage() {
                                                         key={repo.id}
                                                         type="button"
                                                         onClick={() => selectRepository(repo)}
-                                                        className={`flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left font-mono text-xs transition-colors hover:bg-[#151A28] ${
+                                                        className={`flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left font-mono text-xs transition-colors hover:bg-[#1E1E1E] ${
                                                             selectedRepo?.id === repo.id
-                                                                ? 'border-l-2 border-l-[#6366F1] bg-[#1A2033] text-[#EEF1FA]'
-                                                                : 'text-[#9BA3BC]'
+                                                                ? 'border-l-2 border-l-[#C2EAE0] bg-[#1A1A1A] text-[#F5F5F5]'
+                                                                : 'text-[#F5F5F5]/60'
                                                         }`}
                                                     >
                                                         <span className="truncate">{repo.name}</span>
-                                                        <span className="shrink-0 text-[10px] text-[#34D399]">
+                                                        <span className="shrink-0 text-[10px] text-[#2CE890]">
                                                             {repo.file_count} files
                                                         </span>
                                                     </button>
@@ -696,7 +696,7 @@ export default function RepositoryPage() {
                                     <button
                                         type="button"
                                         onClick={() => setShowActionsDropdown(!showActionsDropdown)}
-                                        className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-400/20 bg-[#05060B] px-3 font-mono text-xs text-[#9BA3BC] transition-colors hover:border-[#6366F1] hover:text-[#EEF1FA]"
+                                        className="flex h-9 items-center gap-1.5 rounded-lg border border-white/[0.12] bg-[#090802] px-3 font-mono text-xs text-[#F5F5F5]/70 transition-colors hover:border-[#C2EAE0]/60 hover:text-[#F5F5F5]"
                                     >
                                         <span>Actions</span>
                                         <ChevronDown
@@ -707,7 +707,7 @@ export default function RepositoryPage() {
                                     </button>
 
                                     {showActionsDropdown ? (
-                                        <div className="absolute top-full left-0 z-50 mt-1 w-52 overflow-hidden rounded-xl border border-slate-400/20 bg-[#0E111A] py-1 shadow-2xl">
+                                        <div className="absolute top-full left-0 z-50 mt-1 w-52 overflow-hidden rounded-xl border border-white/[0.12] bg-[#141414] py-1 shadow-2xl">
                                             <button
                                                 type="button"
                                                 disabled={openingRepoId === selectedRepo.id}
@@ -717,7 +717,7 @@ export default function RepositoryPage() {
                                                         selectedFile?.path
                                                     )
                                                 }
-                                                className="flex w-full items-center gap-2 px-3 py-2 font-mono text-xs text-[#34D399] transition-colors hover:bg-[#151A28] disabled:opacity-60"
+                                                className="flex w-full items-center gap-2 px-3 py-2 font-mono text-xs text-[#C2EAE0] transition-colors hover:bg-[#1E1E1E] disabled:opacity-60"
                                             >
                                                 {openingRepoId === selectedRepo.id ? (
                                                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -731,7 +731,7 @@ export default function RepositoryPage() {
                                             <button
                                                 type="button"
                                                 onClick={() => void handleReindexRepo(selectedRepo)}
-                                                className="flex w-full items-center gap-2 px-3 py-2 font-mono text-xs text-[#9BA3BC] transition-colors hover:bg-[#151A28] hover:text-[#EEF1FA]"
+                                                className="flex w-full items-center gap-2 px-3 py-2 font-mono text-xs text-[#F5F5F5]/65 transition-colors hover:bg-[#1E1E1E] hover:text-[#F5F5F5]"
                                             >
                                                 <RefreshCw className="h-3.5 w-3.5" />
                                                 Re-index for RAG
@@ -742,16 +742,16 @@ export default function RepositoryPage() {
                                                     setShowActionsDropdown(false);
                                                     window.location.href = '/upload';
                                                 }}
-                                                className="flex w-full items-center gap-2 px-3 py-2 font-mono text-xs text-[#9BA3BC] transition-colors hover:bg-[#151A28] hover:text-[#EEF1FA]"
+                                                className="flex w-full items-center gap-2 px-3 py-2 font-mono text-xs text-[#F5F5F5]/65 transition-colors hover:bg-[#1E1E1E] hover:text-[#F5F5F5]"
                                             >
                                                 <Upload className="h-3.5 w-3.5" />
                                                 Upload Files
                                             </button>
-                                            <div className="my-1 border-t border-slate-400/10" />
+                                            <div className="my-1 border-t border-white/[0.08]" />
                                             <button
                                                 type="button"
                                                 onClick={() => void handleDeleteRepo(selectedRepo)}
-                                                className="flex w-full items-center gap-2 px-3 py-2 font-mono text-xs text-[#FF5543] transition-colors hover:bg-[#FF5543]/15"
+                                                className="flex w-full items-center gap-2 px-3 py-2 font-mono text-xs text-[#FF4D55] transition-colors hover:bg-[#FF4D55]/15"
                                             >
                                                 <Trash2 className="h-3.5 w-3.5" />
                                                 Delete Repository
@@ -765,14 +765,14 @@ export default function RepositoryPage() {
                         {selectedRepo ? (
                             <div className="flex flex-1 items-center gap-2 sm:max-w-xl">
                                 <div className="relative flex flex-1 items-center">
-                                    <Search className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-[#666F8D]" />
+                                    <Search className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-[#F5F5F5]/40" />
                                     <input
                                         type="text"
                                         placeholder="Query pgvector semantic chunks (e.g. jwt token verification)..."
                                         value={searchQuery}
                                         onChange={(e) => setSearchQuery(e.target.value)}
                                         onKeyDown={(e) => e.key === 'Enter' && void handleSearch()}
-                                        className="h-9 w-full rounded-lg border border-slate-400/20 bg-[#05060B] pl-8 pr-3 font-mono text-xs text-[#EEF1FA] placeholder:text-[#666F8D] focus:border-[#6366F1] focus:outline-none"
+                                        className="h-9 w-full rounded-lg border border-white/[0.12] bg-[#090802] pl-8 pr-3 font-mono text-xs text-[#F5F5F5] placeholder:text-[#F5F5F5]/35 focus:border-[#C2EAE0] focus:outline-none"
                                     />
                                 </div>
                                 <SharpButton
@@ -791,16 +791,16 @@ export default function RepositoryPage() {
 
                     {/* Split Content Panes + 3D Vector Constellation Sidebar */}
                     {selectedRepo ? (
-                        <div className="grid min-h-[540px] grid-cols-1 divide-y divide-slate-400/15 lg:h-[66vh] lg:grid-cols-[250px_minmax(0,1fr)_320px] lg:divide-x lg:divide-y-0">
-                            <div className="flex min-h-0 flex-col overflow-hidden bg-[#0A0D16]" data-lenis-prevent>
-                                <div className="border-b border-slate-400/15 p-3">
-                                    <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-[#9BA3BC]">
+                        <div className="grid min-h-[540px] grid-cols-1 divide-y divide-white/[0.08] lg:h-[66vh] lg:grid-cols-[250px_minmax(0,1fr)_320px] lg:divide-x lg:divide-y-0">
+                            <div className="flex min-h-0 flex-col overflow-hidden bg-[#0E0E0F]" data-lenis-prevent>
+                                <div className="border-b border-white/[0.08] p-3">
+                                    <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-[#F5F5F5]/55">
                                         <span>VECTOR INDEX</span>
-                                        <span className="text-[#34D399]">{selectedRepo.file_count} files</span>
+                                        <span className="text-[#2CE890]">{selectedRepo.file_count} files</span>
                                     </div>
                                     <VectorCloud3D
                                         pulse={isSearching}
-                                        className="mt-2 h-24 w-full rounded-lg border border-slate-400/10 bg-[#05060B]"
+                                        className="mt-2 h-24 w-full rounded-lg border border-white/[0.08] bg-[#090802]"
                                     />
                                 </div>
                                 <div className="min-h-0 flex-1 overflow-hidden">
@@ -812,9 +812,9 @@ export default function RepositoryPage() {
                                 </div>
                             </div>
 
-                            <div className="flex min-h-0 flex-col bg-[#070910] p-3" data-lenis-prevent>
+                            <div className="flex min-h-0 flex-col bg-[#090802] p-3" data-lenis-prevent>
                                 <div className="mb-2 flex items-center justify-between gap-2 px-1">
-                                    <span className="truncate font-mono text-[11px] text-[#9BA3BC]">
+                                    <span className="truncate font-mono text-[11px] text-[#F5F5F5]/55">
                                         {selectedFile
                                             ? `SOURCE // ${selectedFile.path}`
                                             : 'SELECT A FILE FROM TREE OR HIT'}
@@ -828,7 +828,7 @@ export default function RepositoryPage() {
                                                 selectedFile?.path
                                             )
                                         }
-                                        className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#6366F1] px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-wider text-[#EEF1FA] transition-colors hover:bg-[#7C3AED] disabled:cursor-wait disabled:opacity-70"
+                                        className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#C2EAE0] px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-wider text-[#090802] transition-colors hover:bg-[#D4F2EA] disabled:cursor-wait disabled:opacity-70"
                                     >
                                         {openingRepoId === selectedRepo.id ? (
                                             <>
@@ -841,7 +841,7 @@ export default function RepositoryPage() {
                                     </button>
                                 </div>
 
-                                <div className="min-h-0 flex-1 overflow-hidden rounded-lg border border-slate-400/15">
+                                <div className="min-h-0 flex-1 overflow-hidden rounded-lg border border-white/[0.08]">
                                     {selectedFile ? (
                                         <CodeViewer
                                             code={fileContent}
@@ -851,9 +851,9 @@ export default function RepositoryPage() {
                                             highlightLines={highlightLines}
                                         />
                                     ) : (
-                                        <div className="flex h-full flex-col items-center justify-center bg-[#05060B] p-8 text-center">
-                                            <Code2 className="mb-3 h-10 w-10 text-[#323663]" />
-                                            <p className="font-mono text-xs text-[#9BA3BC]">
+                                        <div className="flex h-full flex-col items-center justify-center bg-[#090802] p-8 text-center">
+                                            <Code2 className="mb-3 h-10 w-10 text-[#F5F5F5]/20" />
+                                            <p className="font-mono text-xs text-[#F5F5F5]/55">
                                                 Select a source file on the left or click a semantic chunk hit on the right.
                                             </p>
                                         </div>
@@ -871,14 +871,14 @@ export default function RepositoryPage() {
                             </div>
                         </div>
                     ) : (
-                        <div className="flex min-h-[320px] flex-col items-center justify-center bg-[#0E111A] p-8 text-center">
-                            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl border border-slate-400/20 bg-[#151A28] text-[#34D399]">
+                        <div className="flex min-h-[320px] flex-col items-center justify-center bg-[#0B0B0B] p-8 text-center">
+                            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl border border-white/[0.12] bg-[#141414] text-[#C2EAE0]">
                                 <FolderGit2 className="h-6 w-6" />
                             </div>
-                            <h3 className="font-display text-xl font-medium text-[#EEF1FA]">
+                            <h3 className="font-display text-xl font-normal text-[#F5F5F5]">
                                 No Repository Selected
                             </h3>
-                            <p className="mt-1 font-sans text-sm text-[#9BA3BC]">
+                            <p className="mt-1 font-sans text-sm text-[#F5F5F5]/60">
                                 Choose Browse on a repository card above or pick one from the dropdown to inspect files.
                             </p>
                         </div>
@@ -887,12 +887,12 @@ export default function RepositoryPage() {
             </div>
 
             {notice ? (
-                <div className="fixed right-4 bottom-20 z-50 flex items-center gap-3 rounded-xl border border-[#34D399]/60 bg-[#0E111A] px-4 py-3 font-mono text-xs text-[#34D399] shadow-2xl">
+                <div className="fixed right-4 bottom-20 z-50 flex items-center gap-3 rounded-xl border border-[#2CE890]/50 bg-[#0B0B0B] px-4 py-3 font-mono text-xs text-[#2CE890] shadow-2xl">
                     <span>{notice}</span>
                     <button
                         type="button"
                         onClick={() => setNotice(null)}
-                        className="text-[#9BA3BC] hover:text-[#EEF1FA]"
+                        className="text-[#F5F5F5]/60 hover:text-[#F5F5F5]"
                     >
                         ×
                     </button>
@@ -900,18 +900,18 @@ export default function RepositoryPage() {
             ) : null}
 
             {error ? (
-                <div className="fixed right-4 bottom-20 z-50 flex max-w-md items-center gap-3 rounded-xl border border-[#FF5543]/70 bg-[#1A1118] px-4 py-3 font-mono text-xs text-[#FFB4A9] shadow-2xl">
+                <div className="fixed right-4 bottom-20 z-50 flex max-w-md items-center gap-3 rounded-xl border border-[#FF4D55]/60 bg-[#1C1011] px-4 py-3 font-mono text-xs text-[#FF8C91] shadow-2xl">
                     <span className="min-w-0 flex-1">{error}</span>
                     <Link
                         href="/workspace"
-                        className="shrink-0 rounded-md border border-[#6366F1]/50 bg-[#181E38] px-2 py-1 text-[10px] text-[#93C5FD] transition-colors hover:text-[#EEF1FA]"
+                        className="shrink-0 rounded-md border border-white/[0.12] bg-[#141414] px-2 py-1 text-[10px] text-[#C2EAE0] transition-colors hover:text-[#F5F5F5]"
                     >
                         Workspaces -&gt;
                     </Link>
                     <button
                         type="button"
                         onClick={() => setError(null)}
-                        className="shrink-0 text-[#FFB4A9] hover:text-[#EEF1FA]"
+                        className="shrink-0 text-[#FF8C91] hover:text-[#F5F5F5]"
                     >
                         ×
                     </button>
@@ -928,33 +928,33 @@ export default function RepositoryPage() {
                 slotProps={{
                     paper: {
                         sx: {
-                            bgcolor: '#151A28',
-                            color: '#EEF1FA',
-                            border: '1px solid rgba(148, 163, 184, 0.22)',
-                            borderTop: '2px solid #22D3EE',
-                            borderRadius: '14px',
+                            bgcolor: '#141414',
+                            color: '#F5F5F5',
+                            border: '1px solid rgba(255, 255, 255, 0.12)',
+                            borderTop: '2px solid #C2EAE0',
+                            borderRadius: '12px',
                             backgroundImage: 'none',
                         },
                     },
                 }}
             >
                 <DialogTitle sx={{ pb: 1 }}>
-                    <div className="mb-1 flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-[#22D3EE]">
+                    <div className="mb-1 flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-[#C2EAE0]">
                         <AlertCircle className="h-3.5 w-3.5" />
                         ACTIVE SANDBOX LIMIT REACHED
                     </div>
-                    <span className="font-display text-lg font-medium text-[#EEF1FA]">
+                    <span className="font-display text-lg font-normal text-[#F5F5F5]">
                         Switch Running Workspace?
                     </span>
                 </DialogTitle>
                 <DialogContent>
-                    <p className="text-sm text-[#9BA3BC]">
+                    <p className="text-sm text-[#F5F5F5]/65">
                         Workspace{' '}
-                        <strong className="text-[#EEF1FA]">
+                        <strong className="text-[#F5F5F5]">
                             {switchPrompt?.runningWorkspace.name}
                         </strong>{' '}
                         is currently running (concurrent limit: 1). Stop it to launch{' '}
-                        <strong className="text-[#EEF1FA]">
+                        <strong className="text-[#F5F5F5]">
                             {switchPrompt?.targetRepo.name}
                         </strong>
                         , or open the running workspace directly.
@@ -967,14 +967,14 @@ export default function RepositoryPage() {
                         pt: 1.5,
                         gap: 1,
                         flexWrap: 'wrap',
-                        borderTop: '1px solid rgba(148, 163, 184, 0.14)',
+                        borderTop: '1px solid rgba(255, 255, 255, 0.08)',
                     }}
                 >
                     <button
                         type="button"
                         disabled={switchingWorkspace}
                         onClick={() => setSwitchPrompt(null)}
-                        className="rounded-lg border border-slate-400/20 bg-[#0E111A] px-3 py-1.5 font-mono text-xs text-[#9BA3BC] transition-colors hover:text-[#EEF1FA] disabled:opacity-50"
+                        className="rounded-lg border border-white/[0.12] bg-[#0B0B0B] px-3 py-1.5 font-mono text-xs text-[#F5F5F5]/70 transition-colors hover:text-[#F5F5F5] disabled:opacity-50"
                     >
                         Cancel
                     </button>
@@ -987,7 +987,7 @@ export default function RepositoryPage() {
                             setSwitchPrompt(null);
                             router.push(`/workspace/${id}`);
                         }}
-                        className="rounded-lg border border-[#22D3EE]/40 bg-[#0E111A] px-3 py-1.5 font-mono text-xs text-[#22D3EE] transition-colors hover:border-[#22D3EE] disabled:opacity-50"
+                        className="rounded-lg border border-[#C2EAE0]/40 bg-[#0B0B0B] px-3 py-1.5 font-mono text-xs text-[#C2EAE0] transition-colors hover:border-[#C2EAE0] disabled:opacity-50"
                     >
                         Open {switchPrompt?.runningWorkspace.name}
                     </button>
@@ -995,7 +995,7 @@ export default function RepositoryPage() {
                         type="button"
                         disabled={switchingWorkspace}
                         onClick={() => void handleConfirmStopAndSwitch()}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#6366F1] px-3.5 py-1.5 font-mono text-xs font-semibold text-[#EEF1FA] transition-colors hover:bg-[#7C3AED] disabled:opacity-60"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#C2EAE0] px-3.5 py-1.5 font-mono text-xs font-semibold text-[#090802] transition-colors hover:bg-[#D4F2EA] disabled:opacity-60"
                     >
                         {switchingWorkspace ? (
                             <>

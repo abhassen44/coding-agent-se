@@ -10,14 +10,14 @@ interface StatusBarPillProps {
 }
 
 const STATUS_DOT: Record<'online' | 'busy' | 'idle' | 'error', string> = {
-    online: 'bg-[#34D399] shadow-[0_0_10px_#34D399]',
-    busy: 'bg-[#22D3EE] shadow-[0_0_10px_#22D3EE]',
-    idle: 'bg-[#93C5FD]',
-    error: 'bg-[#FF5543] shadow-[0_0_10px_#FF5543]',
+    online: 'bg-[#2CE890]',
+    busy: 'bg-[#C2EAE0]',
+    idle: 'bg-[#F5F5F5]/40',
+    error: 'bg-[#FF4D55]',
 };
 
 /**
- * Compact operational status bar inspired by 21st.dev/openstatusHQ/status-bar.
+ * Akai-style hairline ticker & runtime pill (#f5f5f50f surface + 1px white/10% border).
  */
 export function StatusBarPill({
     label,
@@ -27,20 +27,20 @@ export function StatusBarPill({
 }: StatusBarPillProps) {
     return (
         <div
-            className={`inline-flex items-center gap-2 rounded-full border border-slate-400/15 bg-[#0E111A]/90 px-3 py-1 font-mono text-[11px] text-[#9BA3BC] backdrop-blur-md ${className}`}
+            className={`inline-flex items-center gap-2 rounded-[6px] border border-white/10 bg-[#f5f5f5]/[0.06] px-3 py-1 font-mono text-[10px] tracking-[0.04em] text-[#F5F5F5]/75 backdrop-blur-md ${className}`}
         >
-            <span className="relative flex h-2 w-2 items-center justify-center">
+            <span className="relative flex h-1.5 w-1.5 items-center justify-center">
                 {(status === 'online' || status === 'busy') && (
                     <span
-                        className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-60 ${
-                            status === 'online' ? 'bg-[#34D399]' : 'bg-[#22D3EE]'
+                        className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-50 ${
+                            status === 'online' ? 'bg-[#2CE890]' : 'bg-[#C2EAE0]'
                         }`}
                     />
                 )}
-                <span className={`relative inline-flex h-2 w-2 rounded-full ${STATUS_DOT[status]}`} />
+                <span className={`relative inline-flex h-1.5 w-1.5 rounded-full ${STATUS_DOT[status]}`} />
             </span>
-            <span className="font-medium text-[#EEF1FA]">{label}</span>
-            {detail ? <span className="text-[#666F8D]">· {detail}</span> : null}
+            <span className="font-medium text-[#F5F5F5]">{label}</span>
+            {detail ? <span className="text-[#F5F5F5]/45">· {detail}</span> : null}
         </div>
     );
 }

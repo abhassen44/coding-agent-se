@@ -24,11 +24,11 @@ interface SharpButtonAsLink extends SharpButtonBase {
 export type SharpButtonProps = SharpButtonAsButton | SharpButtonAsLink;
 
 const VARIANT_CLS: Record<SharpButtonVariant, string> = {
-    primary: "bg-[#6366F1] text-[#FFFFFF] border border-[#6366F1] hover:bg-[#7C3AED] hover:border-[#7C3AED]",
-    vermilion: "bg-[#FF5543] text-[#FFFFFF] border border-[#FF5543] hover:bg-[#E04332] hover:border-[#E04332]",
-    secondary: "bg-[#0E1019] text-[#EEF1FA] border border-[#323663] hover:border-[#6366F1] hover:text-[#FFFFFF]",
-    ghost: "bg-transparent text-[#9BA3BC] border border-[#1F2233] hover:border-[#6366F1] hover:text-[#EEF1FA]",
-    danger: "bg-[#FF5543]/15 text-[#FF5543] border border-[#FF5543]/60 hover:bg-[#FF5543] hover:text-[#FFFFFF]",
+    primary: "bg-[#C2EAE0] text-[#090802] border border-[#C2EAE0] hover:bg-[#D6F3EB] hover:border-[#D6F3EB]",
+    vermilion: "bg-[#FF4D55] text-[#F5F5F5] border border-[#FF4D55] hover:bg-[#E03D45]",
+    secondary: "bg-[#141414] text-[#F5F5F5] border border-white/15 hover:border-white/30 hover:bg-[#1A1A1A]",
+    ghost: "bg-transparent text-[#F5F5F5]/70 border border-white/10 hover:border-white/25 hover:text-[#F5F5F5]",
+    danger: "bg-[#FF4D55]/15 text-[#FF6A52] border border-[#FF4D55]/50 hover:bg-[#FF4D55] hover:text-[#F5F5F5]",
 };
 
 const SIZE_CLS: Record<NonNullable<SharpButtonBase["size"]>, string> = {
@@ -38,14 +38,14 @@ const SIZE_CLS: Record<NonNullable<SharpButtonBase["size"]>, string> = {
 };
 
 const RADIUS_CLS: Record<NonNullable<SharpButtonBase["radius"]>, string> = {
-    sharp: "rounded-none",
-    ctrl: "rounded-[2px]",
-    cta: "rounded-[4px]",
+    sharp: "rounded-[2px]",
+    ctrl: "rounded-[6px]",
+    cta: "rounded-[6px]",
 };
 
 /**
- * Architectural sharp rectangular button/link obeying the strict 0px-2px radius rule
- * (4px reserved strictly for landing Vermilion urgency CTA).
+ * Crisp Akai-inspired action button / link using pale mint primary (#C2EAE0)
+ * and 1px hairline dark surfaces.
  */
 export function SharpButton(props: SharpButtonProps) {
     const {
@@ -56,7 +56,7 @@ export function SharpButton(props: SharpButtonProps) {
         children,
     } = props;
 
-    const baseClasses = `inline-flex items-center justify-center gap-2 font-mono font-medium uppercase tracking-[0.08em] whitespace-nowrap transition-colors disabled:opacity-45 disabled:cursor-not-allowed ${VARIANT_CLS[variant]} ${SIZE_CLS[size]} ${RADIUS_CLS[radius]} ${className}`;
+    const baseClasses = `inline-flex items-center justify-center gap-2 font-sans font-medium whitespace-nowrap transition-colors disabled:opacity-45 disabled:cursor-not-allowed ${VARIANT_CLS[variant]} ${SIZE_CLS[size]} ${RADIUS_CLS[radius]} ${className}`;
 
     if ("href" in props && props.href !== undefined) {
         return (

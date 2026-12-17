@@ -9,7 +9,7 @@ export interface DotSection {
 }
 
 /**
- * Floating section-synced dot navigator inspired by 21st.dev/dharunkumar290/dot-nav-dock.
+ * Minimal section progress indicator in Akai monochrome obsidian + pale-mint accent.
  */
 export function DotNavDock({ sections }: { sections: DotSection[] }) {
     const [activeId, setActiveId] = useState(sections[0]?.id || '');
@@ -46,7 +46,7 @@ export function DotNavDock({ sections }: { sections: DotSection[] }) {
     return (
         <aside
             aria-label="Section progress navigation"
-            className="fixed top-1/2 right-5 z-30 hidden -translate-y-1/2 flex-col items-center gap-3 rounded-full border border-slate-400/15 bg-[#0E111A]/80 px-2 py-3 backdrop-blur-xl xl:flex"
+            className="fixed top-1/2 right-5 z-30 hidden -translate-y-1/2 flex-col items-center gap-3 rounded-full border border-white/10 bg-[#0E0E0F]/85 px-2 py-3 backdrop-blur-xl xl:flex"
         >
             {sections.map((sec) => {
                 const isActive = sec.id === activeId;
@@ -56,10 +56,10 @@ export function DotNavDock({ sections }: { sections: DotSection[] }) {
                             type="button"
                             onClick={() => scrollTo(sec.id)}
                             aria-label={`Jump to ${sec.label}`}
-                            className={`h-2.5 w-2.5 rounded-full transition-all ${
+                            className={`h-2 w-2 rounded-full transition-all ${
                                 isActive
-                                    ? 'scale-125 bg-[#22D3EE] shadow-[0_0_12px_#22D3EE]'
-                                    : 'bg-slate-600/60 hover:bg-[#6366F1]'
+                                    ? 'scale-125 bg-[#C2EAE0]'
+                                    : 'bg-white/20 hover:bg-white/60'
                             }`}
                         />
                     </Tooltip>

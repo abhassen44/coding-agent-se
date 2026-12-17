@@ -12,9 +12,9 @@ function VectorFallback() {
     return (
         <div
             aria-hidden="true"
-            className="flex h-full w-full items-center justify-center bg-[radial-gradient(circle_at_center,rgba(34,211,238,0.16),rgba(99,102,241,0.08)_55%,transparent_75%)]"
+            className="flex h-full w-full items-center justify-center bg-[radial-gradient(circle_at_center,rgba(194,234,224,0.14),rgba(242,240,234,0.06)_55%,transparent_75%)]"
         >
-            <div className="h-14 w-14 rounded-full border border-[#22D3EE]/35 shadow-[0_0_24px_rgba(34,211,238,0.28)]" />
+            <div className="h-14 w-14 rounded-full border border-[#C2EAE0]/35" />
         </div>
     );
 }
