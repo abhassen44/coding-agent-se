@@ -113,4 +113,95 @@ describe("Workspace UI state transitions", () => {
             finishStream!();
         });
     });
+
+    it("renders inline approval card, submits decision, and triggers Undo workspace refresh", async () => {
+        vi.spyOn(apiClient, "listConversations").mockResolvedValue({ conversations: [] });
+        vi.spyOn(apiClient, "getWorkspaceCheckpoints").mockResolvedValue({
+            available: true,
+            can_undo: false,
+            can_redo: false,
+            undo_count: 0,
+            redo_count: 0,
+            changed_files: [],
+            diff: "",
+        });
+        const approveSpy = vi.spyOn(apiClient, "approveAgentAction").mockResolvedValue({
+            resolved: true,
+            decision: "allow_session",
+        });
+        const undoSpy = vi.spyOn(apiClient, "undoWorkspaceChanges").mockResolvedValue({
+            restored: true,
+            can_undo: false,
+            can_redo: true,
+            changed_files: ["src/app.py"],
+            message: "Reverted 1 file(s) to previous snapshot.",
+        });
+        const onFileChanged = vi.fn();
+
+        let emitEvent: ((ev: AgentStreamEvent) => void) | null = null;
+        let finishStream: (() => void) | null = null;
+        vi.spyOn(apiClient, "agentStream").mockImplementation((_req, onEvent, _onErr, onComplete) => {
+            emitEvent = onEvent;
+            finishStream = onComplete;
+            return new AbortController();
+        });
+
+        render(<WorkspaceChat workspaceId={1} isVisible onFileChanged={onFileChanged} />);
+
+        fireEvent.change(screen.getByPlaceholderText("Ask anything ..."), {
+            target: { value: "install lodash" },
+        });
+        fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+
+        act(() => {
+            emitEvent!({
+                type: "approval_required",
+                run_id: "run_1",
+                approval_id: "appr_1",
+                tool_name: "run_command",
+                args: { command: "npm install lodash" },
+                category: "shell",
+                reason: "Execute shell command `npm install lodash`",
+                risk: "high",
+            });
+        });
+
+        await waitFor(() => {
+            expect(screen.getByText(/Approval Required/i)).toBeInTheDocument();
+        });
+
+        fireEvent.click(screen.getByRole("button", { name: "Allow Session" }));
+        await waitFor(() => {
+            expect(approveSpy).toHaveBeenCalledWith({
+                run_id: "run_1",
+                approval_id: "appr_1",
+                decision: "allow_session",
+            });
+        });
+
+        act(() => {
+            emitEvent!({
+                type: "done",
+                model_used: "gemini",
+                context_tokens_approx: 20,
+                actions: [{ type: "file_edit", path: "src/app.py", description: "updated" }],
+                conversation_id: 9,
+                can_undo: true,
+                can_redo: false,
+            });
+            finishStream!();
+        });
+
+        const undoBtn = await waitFor(() => {
+            const btn = screen.getByRole("button", { name: "Undo workspace changes" });
+            expect(btn).not.toBeDisabled();
+            return btn;
+        });
+
+        fireEvent.click(undoBtn);
+        await waitFor(() => {
+            expect(undoSpy).toHaveBeenCalledWith(1);
+            expect(onFileChanged).toHaveBeenCalledWith(["src/app.py"], { refreshOpenEditors: true });
+        });
+    });
 });

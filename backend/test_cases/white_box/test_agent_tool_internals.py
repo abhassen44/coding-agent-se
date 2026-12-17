@@ -25,29 +25,29 @@ def _service():
 
 
 @pytest.mark.asyncio
-async def test_append_to_file_adds_real_newline():
+async def test_apply_patch_append_mode_adds_real_newline():
     service = _service()
-    tool = _tools(service)["append_to_file"]
+    tool = _tools(service)["apply_patch"]
 
-    result = await tool.ainvoke({"path": "notes.txt", "content": "next"})
+    result = await tool.ainvoke({"path": "notes.txt", "old_text": "", "new_text": "next"})
 
-    assert "Successfully appended" in result
+    assert "Successfully patched" in result
     service.write_file.assert_awaited_once_with(1, 1, "notes.txt", "abc\nnext")
 
 
 @pytest.mark.asyncio
-async def test_append_to_file_does_not_duplicate_newline():
+async def test_apply_patch_append_mode_does_not_duplicate_newline():
     service = _service()
     service.read_file = AsyncMock(return_value={"content": "abc\n"})
-    tool = _tools(service)["append_to_file"]
+    tool = _tools(service)["apply_patch"]
 
-    await tool.ainvoke({"path": "notes.txt", "content": "next"})
+    await tool.ainvoke({"path": "notes.txt", "old_text": "", "new_text": "next"})
 
     service.write_file.assert_awaited_once_with(1, 1, "notes.txt", "abc\nnext")
 
 
 @pytest.mark.asyncio
-async def test_search_code_uses_match_cap_and_quotes_pattern(monkeypatch):
+async def test_search_code_uses_match_cap_excludes_vendor_dirs_and_quotes_pattern(monkeypatch):
     service = _service()
     tool = _tools(service)["search_code"]
 
@@ -70,6 +70,8 @@ async def test_search_code_uses_match_cap_and_quotes_pattern(monkeypatch):
     command = captured["args"][5]
     assert "-m 50" in command
     assert "-l 50" not in command
+    assert "--exclude-dir=node_modules" in command
+    assert "--exclude-dir=.git" in command
     assert "'def main'" in command
     assert "src/a.py" in result
 

@@ -6,7 +6,7 @@ from typing import Optional, List, Literal
 class AgentRequest(BaseModel):
     """Request body for POST /agent/act."""
     workspace_id: int
-    prompt: str = Field(..., min_length=1, max_length=4000)
+    prompt: str = Field(..., min_length=1, max_length=32000)
     conversation_id: Optional[int] = Field(
         default=None,
         description="Resume an existing conversation. If None, auto-creates one for the workspace.",
@@ -26,6 +26,23 @@ class AgentRequest(BaseModel):
         default="auto",
         description="Model selection: auto, Gemini/Gemma4 free models, OpenRouter/Groq free models, or local qwen.",
     )
+    approval_mode: Literal["interactive", "auto_all"] = Field(
+        default="interactive",
+        description="Permission policy mode: prompt interactively on risky shell/delete actions, or auto_all.",
+    )
+
+
+class AgentApprovalRequest(BaseModel):
+    """User decision submitted for a pending interactive tool approval."""
+    run_id: str = Field(..., min_length=1, max_length=64)
+    approval_id: str = Field(..., min_length=1, max_length=64)
+    decision: Literal["allow_once", "allow_session", "deny"]
+
+
+class AgentApprovalResponse(BaseModel):
+    """Response after resolving a pending tool approval."""
+    resolved: bool
+    decision: Literal["allow_once", "allow_session", "deny"]
 
 
 class AgentAction(BaseModel):

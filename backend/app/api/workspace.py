@@ -31,6 +31,8 @@ from app.schemas.workspace import (
     FileDeleteRequest,
     PreviewTokenRequest,
     PreviewTokenResponse,
+    WorkspaceUndoResponse,
+    WorkspaceCheckpointStatusResponse,
 )
 from app.services.workspace_service import WorkspaceService
 from app.api.deps import get_current_user
@@ -245,6 +247,74 @@ async def delete_workspace_file(
     try:
         result = await service.delete_file(workspace_id, current_user.id, path)
         return result
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+# ── Shadow Git Checkpoints (/undo, /redo) ──────────────────────
+
+
+@router.get("/{workspace_id}/checkpoints", response_model=WorkspaceCheckpointStatusResponse)
+async def get_workspace_checkpoints(
+    workspace_id: int,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Get available shadow Git undo/redo state and pending workspace diff."""
+    service = WorkspaceService(db)
+    try:
+        status = await service.get_workspace_checkpoints(workspace_id, current_user.id)
+        return WorkspaceCheckpointStatusResponse(
+            available=status.available,
+            can_undo=status.can_undo,
+            can_redo=status.can_redo,
+            undo_count=status.undo_count,
+            redo_count=status.redo_count,
+            changed_files=status.changed_files,
+            diff=status.diff,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.post("/{workspace_id}/undo", response_model=WorkspaceUndoResponse)
+async def undo_workspace_changes(
+    workspace_id: int,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Restore workspace files to the previous pre-turn snapshot."""
+    service = WorkspaceService(db)
+    try:
+        res = await service.undo_workspace(workspace_id, current_user.id)
+        return WorkspaceUndoResponse(
+            restored=res.restored,
+            can_undo=res.can_undo,
+            can_redo=res.can_redo,
+            changed_files=res.changed_files,
+            message=res.message,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.post("/{workspace_id}/redo", response_model=WorkspaceUndoResponse)
+async def redo_workspace_changes(
+    workspace_id: int,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Re-apply a previously undone workspace snapshot."""
+    service = WorkspaceService(db)
+    try:
+        res = await service.redo_workspace(workspace_id, current_user.id)
+        return WorkspaceUndoResponse(
+            restored=res.restored,
+            can_undo=res.can_undo,
+            can_redo=res.can_redo,
+            changed_files=res.changed_files,
+            message=res.message,
+        )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 

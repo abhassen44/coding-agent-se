@@ -19,6 +19,9 @@ import {
     Cpu,
     Loader2,
     Plus,
+    RotateCcw,
+    RotateCw,
+    ShieldAlert,
     Sparkles,
     Square,
     Trash2,
@@ -100,6 +103,21 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
     const [isHistoryLoading, setIsHistoryLoading] = useState(false);
     const [historyError, setHistoryError] = useState<string | null>(null);
     const [attachedFiles, setAttachedFiles] = useState<AttachedFile[]>([]);
+    const [pendingApproval, setPendingApproval] = useState<{
+        run_id: string;
+        approval_id: string;
+        tool_name: string;
+        args: Record<string, unknown>;
+        category?: string;
+        reason: string;
+        risk: string;
+    } | null>(null);
+    const [isSubmittingApproval, setIsSubmittingApproval] = useState(false);
+    const [approvalMode, setApprovalMode] = useState<'interactive' | 'auto_all'>('interactive');
+    const [canUndo, setCanUndo] = useState(false);
+    const [canRedo, setCanRedo] = useState(false);
+    const [isApplyingUndoRedo, setIsApplyingUndoRedo] = useState(false);
+    const [undoNotice, setUndoNotice] = useState<string | null>(null);
 
     const [provider, setProvider] = useState<AgentProvider>('gemini');
     const isStreamingRef = useRef(false);
@@ -122,6 +140,8 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
         setStreamingTools([]);
         streamingToolsRef.current = [];
         setStreamingModel('');
+        setPendingApproval(null);
+        setIsSubmittingApproval(false);
         setIsStreaming(false);
         isStreamingRef.current = false;
     }, []);
@@ -216,6 +236,21 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
         return () => { cancelled = true; };
     }, [mapConversationMessages, refreshConversations, workspaceId]);
 
+    const refreshCheckpointStatus = useCallback(async () => {
+        if (typeof apiClient.getWorkspaceCheckpoints !== 'function') return;
+        try {
+            const st = await apiClient.getWorkspaceCheckpoints(workspaceId);
+            setCanUndo(Boolean(st.can_undo));
+            setCanRedo(Boolean(st.can_redo));
+        } catch {
+            // Optional checkpoint polling — keep quiet if container stopped/unavailable
+        }
+    }, [workspaceId]);
+
+    useEffect(() => {
+        void refreshCheckpointStatus();
+    }, [refreshCheckpointStatus]);
+
     const contextFilePaths = (() => {
         const paths = [activeFilePath, ...openFilePaths].filter(
             (path): path is string => Boolean(path)
@@ -285,17 +320,31 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
                 conversation_id: conversationId ?? undefined,
                 file_paths: contextFilePaths,
                 provider,
+                approval_mode: approvalMode,
             },
             (event: AgentStreamEvent) => {
                 switch (event.type) {
                     case 'status':
                         setStreamingModel(event.model || '');
                         break;
+                    case 'approval_required':
+                        setPendingApproval({
+                            run_id: event.run_id,
+                            approval_id: event.approval_id,
+                            tool_name: event.tool_name,
+                            args: event.args,
+                            category: event.category,
+                            reason: event.reason,
+                            risk: event.risk,
+                        });
+                        setIsSubmittingApproval(false);
+                        break;
                     case 'token':
                         streamingContentRef.current += event.content;
                         setStreamingContent(streamingContentRef.current);
                         break;
                     case 'tool_start': {
+                        setPendingApproval(null);
                         const newTool: ToolCallCard = { name: event.name, args: event.args, status: 'running' };
                         streamingToolsRef.current = [...streamingToolsRef.current, newTool];
                         setStreamingTools(streamingToolsRef.current);
@@ -331,9 +380,13 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
                         setStreamingTools([]);
                         streamingToolsRef.current = [];
                         setStreamingModel('');
+                        setPendingApproval(null);
+                        setIsSubmittingApproval(false);
                         setIsStreaming(false);
                         isStreamingRef.current = false;
                         abortControllerRef.current = null;
+                        if (typeof event.can_undo === 'boolean') setCanUndo(event.can_undo);
+                        if (typeof event.can_redo === 'boolean') setCanRedo(event.can_redo);
                         if (readyFiles.length > 0) {
                             setAttachedFiles((prev) => prev.filter((file) => file.status !== 'ready'));
                         }
@@ -383,6 +436,8 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
                         setStreamingTools([]);
                         streamingToolsRef.current = [];
                         setStreamingModel('');
+                        setPendingApproval(null);
+                        setIsSubmittingApproval(false);
                         setIsStreaming(false);
                         isStreamingRef.current = false;
                         abortControllerRef.current = null;
@@ -405,7 +460,68 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
         );
 
         abortControllerRef.current = controller;
-    }, [attachedFiles, input, workspaceId, contextFilePaths, provider, conversationId, refreshConversations]);
+    }, [attachedFiles, approvalMode, input, workspaceId, contextFilePaths, provider, conversationId, refreshConversations]);
+
+    const handleApprovalDecision = useCallback(async (decision: 'allow_once' | 'allow_session' | 'deny') => {
+        if (!pendingApproval || isSubmittingApproval) return;
+        setIsSubmittingApproval(true);
+        try {
+            await apiClient.approveAgentAction({
+                run_id: pendingApproval.run_id,
+                approval_id: pendingApproval.approval_id,
+                decision,
+            });
+            setPendingApproval(null);
+        } catch (err) {
+            console.error('Failed to submit approval decision:', err);
+        } finally {
+            setIsSubmittingApproval(false);
+        }
+    }, [isSubmittingApproval, pendingApproval]);
+
+    const handleUndo = useCallback(async () => {
+        if (!canUndo || isStreamingRef.current || isApplyingUndoRedo) return;
+        setIsApplyingUndoRedo(true);
+        setUndoNotice(null);
+        try {
+            const res = await apiClient.undoWorkspaceChanges(workspaceId);
+            setCanUndo(res.can_undo);
+            setCanRedo(res.can_redo);
+            setUndoNotice(res.message);
+            if (res.restored && onFileChangedRef.current) {
+                await onFileChangedRef.current(
+                    res.changed_files.length > 0 ? res.changed_files : undefined,
+                    { refreshOpenEditors: true }
+                );
+            }
+        } catch (err) {
+            setUndoNotice(err instanceof Error ? err.message : 'Undo failed');
+        } finally {
+            setIsApplyingUndoRedo(false);
+        }
+    }, [canUndo, isApplyingUndoRedo, workspaceId]);
+
+    const handleRedo = useCallback(async () => {
+        if (!canRedo || isStreamingRef.current || isApplyingUndoRedo) return;
+        setIsApplyingUndoRedo(true);
+        setUndoNotice(null);
+        try {
+            const res = await apiClient.redoWorkspaceChanges(workspaceId);
+            setCanUndo(res.can_undo);
+            setCanRedo(res.can_redo);
+            setUndoNotice(res.message);
+            if (res.restored && onFileChangedRef.current) {
+                await onFileChangedRef.current(
+                    res.changed_files.length > 0 ? res.changed_files : undefined,
+                    { refreshOpenEditors: true }
+                );
+            }
+        } catch (err) {
+            setUndoNotice(err instanceof Error ? err.message : 'Redo failed');
+        } finally {
+            setIsApplyingUndoRedo(false);
+        }
+    }, [canRedo, isApplyingUndoRedo, workspaceId]);
 
     const handleClearHistory = useCallback(async () => {
         if (!conversationId) return;
@@ -543,6 +659,28 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
                 <div className="flex shrink-0 items-center gap-1">
                     <button
                         type="button"
+                        onClick={() => void handleUndo()}
+                        disabled={!canUndo || isStreaming || isApplyingUndoRedo}
+                        className="flex h-6 w-6 items-center justify-center rounded-md border border-white/[0.12] bg-[#141414] text-[#F5F5F5]/75 transition-colors hover:border-[#C2EAE0]/60 hover:text-[#F5F5F5] disabled:cursor-not-allowed disabled:opacity-35"
+                        title="Undo last agent checkpoint"
+                        aria-label="Undo workspace changes"
+                    >
+                        <RotateCcw className="h-3 w-3" />
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={() => void handleRedo()}
+                        disabled={!canRedo || isStreaming || isApplyingUndoRedo}
+                        className="flex h-6 w-6 items-center justify-center rounded-md border border-white/[0.12] bg-[#141414] text-[#F5F5F5]/75 transition-colors hover:border-[#C2EAE0]/60 hover:text-[#F5F5F5] disabled:cursor-not-allowed disabled:opacity-35"
+                        title="Redo reverted checkpoint"
+                        aria-label="Redo workspace changes"
+                    >
+                        <RotateCw className="h-3 w-3" />
+                    </button>
+
+                    <button
+                        type="button"
                         onClick={handleNewConversation}
                         className="flex h-6 items-center gap-1 rounded-md border border-white/[0.12] bg-[#141414] px-2 font-mono text-[10px] text-[#F5F5F5]/70 transition-colors hover:border-[#C2EAE0]/60 hover:text-[#F5F5F5]"
                         title="New conversation"
@@ -580,6 +718,20 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
                     )}
                 </div>
             </div>
+
+            {undoNotice && (
+                <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/[0.08] bg-[#141414] px-3 py-1 font-mono text-[10px] text-[#C2EAE0]">
+                    <span className="truncate">{undoNotice}</span>
+                    <button
+                        type="button"
+                        onClick={() => setUndoNotice(null)}
+                        className="text-[#F5F5F5]/50 hover:text-[#F5F5F5]"
+                        aria-label="Dismiss checkpoint notice"
+                    >
+                        x
+                    </button>
+                </div>
+            )}
 
             {/* Context files pills */}
             {contextFilePaths && contextFilePaths.length > 0 && (
@@ -860,6 +1012,51 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
                                     ))}
                                 </div>
                             )}
+                            {pendingApproval && (
+                                <div className="mb-2.5 rounded-lg border border-[#E8CB2C]/50 bg-[#141414] p-2.5">
+                                    <div className="mb-1 flex items-center justify-between gap-2">
+                                        <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[#E8CB2C]">
+                                            <ShieldAlert className="h-3.5 w-3.5" />
+                                            Approval Required ({pendingApproval.risk})
+                                        </span>
+                                        <span className="rounded border border-white/[0.12] bg-[#090802] px-1.5 py-0.5 font-mono text-[10px] text-[#C2EAE0]">
+                                            {pendingApproval.tool_name}
+                                        </span>
+                                    </div>
+                                    <p className="mb-2 font-mono text-[11px] text-[#F5F5F5]/85">
+                                        {pendingApproval.reason}
+                                    </p>
+                                    <pre className="mb-2.5 max-h-24 overflow-auto rounded border border-white/[0.08] bg-[#090802] p-2 font-mono text-[10px] text-[#F5F5F5]/70">
+                                        {JSON.stringify(pendingApproval.args, null, 2)}
+                                    </pre>
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                        <button
+                                            type="button"
+                                            disabled={isSubmittingApproval}
+                                            onClick={() => void handleApprovalDecision('allow_once')}
+                                            className="rounded-md bg-[#C2EAE0] px-2.5 py-1 font-mono text-[10px] font-semibold text-[#090802] transition-colors hover:bg-[#D4F2EA] disabled:opacity-50"
+                                        >
+                                            Approve Once
+                                        </button>
+                                        <button
+                                            type="button"
+                                            disabled={isSubmittingApproval}
+                                            onClick={() => void handleApprovalDecision('allow_session')}
+                                            className="rounded-md border border-[#2CE890]/50 bg-[#2CE890]/10 px-2.5 py-1 font-mono text-[10px] font-medium text-[#2CE890] transition-colors hover:bg-[#2CE890]/20 disabled:opacity-50"
+                                        >
+                                            Allow Session
+                                        </button>
+                                        <button
+                                            type="button"
+                                            disabled={isSubmittingApproval}
+                                            onClick={() => void handleApprovalDecision('deny')}
+                                            className="rounded-md border border-[#FF4D55]/60 bg-[#FF4D55]/10 px-2.5 py-1 font-mono text-[10px] font-medium text-[#FF8C91] transition-colors hover:bg-[#FF4D55]/25 disabled:opacity-50"
+                                        >
+                                            Deny
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
                             {streamingContent ? (
                                 <div className="prose prose-sm prose-invert max-w-none">
                                     <ReactMarkdown remarkPlugins={[remarkGfm]}>
@@ -948,6 +1145,23 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
                             title="Attach code or docs"
                         >
                             + Attach
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setApprovalMode((m) => (m === 'interactive' ? 'auto_all' : 'interactive'))}
+                            className={`rounded-md border px-2 py-0.5 font-mono text-[10px] transition-colors ${
+                                approvalMode === 'interactive'
+                                    ? 'border-[#E8CB2C]/45 bg-[#E8CB2C]/10 text-[#E8CB2C]'
+                                    : 'border-[#2CE890]/45 bg-[#2CE890]/10 text-[#2CE890]'
+                            }`}
+                            aria-label="Toggle permission policy mode"
+                            title={
+                                approvalMode === 'interactive'
+                                    ? 'Safe Ask: prompts before risky shell/delete actions'
+                                    : 'Auto: bypasses interactive ask prompts (hard security guardrails stay active)'
+                            }
+                        >
+                            {approvalMode === 'interactive' ? 'Ask' : 'Auto'}
                         </button>
                     </div>
 

@@ -424,9 +424,29 @@ class ApiClient {
         return this.request<RepositoryListResponse>("/repo");
     }
 
+    // Workspace checkpoints (Phase 4 Shadow Git Undo/Redo)
+    async getWorkspaceCheckpoints(workspaceId: number): Promise<WorkspaceCheckpointStatusResponse> {
+        return this.request<WorkspaceCheckpointStatusResponse>(`/workspace/${workspaceId}/checkpoints`);
+    }
+
+    async undoWorkspaceChanges(workspaceId: number): Promise<WorkspaceUndoResponse> {
+        return this.request<WorkspaceUndoResponse>(`/workspace/${workspaceId}/undo`, { method: "POST" });
+    }
+
+    async redoWorkspaceChanges(workspaceId: number): Promise<WorkspaceUndoResponse> {
+        return this.request<WorkspaceUndoResponse>(`/workspace/${workspaceId}/redo`, { method: "POST" });
+    }
+
     // Agent endpoints (Phase 4D)
     async agentAct(request: AgentRequest): Promise<AgentResponse> {
         return this.request<AgentResponse>("/agent/act", {
+            method: "POST",
+            body: JSON.stringify(request),
+        });
+    }
+
+    async approveAgentAction(request: AgentApprovalRequest): Promise<AgentApprovalResponse> {
+        return this.request<AgentApprovalResponse>("/agent/approve", {
             method: "POST",
             body: JSON.stringify(request),
         });
@@ -716,6 +736,36 @@ export interface AgentRequest {
     conversation_id?: number;
     file_paths?: string[];
     provider?: AgentProvider;
+    approval_mode?: "interactive" | "auto_all";
+}
+
+export interface AgentApprovalRequest {
+    run_id: string;
+    approval_id: string;
+    decision: "allow_once" | "allow_session" | "deny";
+}
+
+export interface AgentApprovalResponse {
+    resolved: boolean;
+    decision: "allow_once" | "allow_session" | "deny";
+}
+
+export interface WorkspaceUndoResponse {
+    restored: boolean;
+    can_undo: boolean;
+    can_redo: boolean;
+    changed_files: string[];
+    message: string;
+}
+
+export interface WorkspaceCheckpointStatusResponse {
+    available: boolean;
+    can_undo: boolean;
+    can_redo: boolean;
+    undo_count: number;
+    redo_count: number;
+    changed_files: string[];
+    diff: string;
 }
 
 export interface AgentResponse {
@@ -743,7 +793,25 @@ export type AgentStreamEvent =
     | { type: "token"; content: string }
     | { type: "tool_start"; name: string; args: Record<string, unknown> }
     | { type: "tool_result"; name: string; output: string }
-    | { type: "done"; model_used: string; context_tokens_approx: number; actions: AgentAction[]; conversation_id?: number }
+    | {
+        type: "approval_required";
+        run_id: string;
+        approval_id: string;
+        tool_name: string;
+        args: Record<string, unknown>;
+        category?: string;
+        reason: string;
+        risk: string;
+    }
+    | {
+        type: "done";
+        model_used: string;
+        context_tokens_approx: number;
+        actions: AgentAction[];
+        conversation_id?: number;
+        can_undo?: boolean;
+        can_redo?: boolean;
+    }
     | { type: "error"; message: string };
 
 // ── Admin Panel types (Phase 5) ────────────────────────────────────────────

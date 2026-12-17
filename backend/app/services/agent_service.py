@@ -1,26 +1,34 @@
 """
-AI Agent service — LangGraph-based iterative coding agent.
+AI Agent service — Unified coding agent harness (Phases 1-3).
 
-Mirrors the Antigravity agent architecture:
-  - 8 workspace tools (read, write, list, delete, search, find, run, read_lines)
-  - ToolNode from langgraph.prebuilt for automatic tool execution
-  - Smart model routing: Qwen 3.5 for large context, Gemini for short tasks
-  - Forced summary if the model stops without one
-  - Step-by-step tool usage tracking for the frontend
+Capabilities:
+  - 12 crisp, non-overlapping ACI workspace tools (including multi-hunk `apply_patch`,
+    paginated `read_file`, ignore-clean `search_code`, `semantic_search` RAG bridge,
+    and head/tail `.ica/artifacts/` command log spooling)
+  - Static KV-cache-friendly system prefix + dynamic `AGENTS.md` / lazy `SKILL.md` loading
+  - Capability + fallback model routing (no arbitrary 1500-token Ollama downgrade)
+  - True `astream` token streaming interleaved cleanly with tool calls
+  - Consecutive / stale-state `DoomLoopDetector` preserving errors in context
+  - Two-stage in-flight context compaction
 """
+from __future__ import annotations
+
+import asyncio
+import base64
+import difflib
+import inspect
+import json
+import logging
+import os
 import re
 import shlex
 import socket
-import asyncio
 import subprocess
-import logging
-import os
+import uuid
 from contextlib import suppress
-from typing import Optional, List, Annotated, TypedDict, AsyncGenerator, Dict, Any
-import json
 from pathlib import Path
+from typing import Any, AsyncGenerator, Dict, List, Optional, TypedDict
 from urllib.parse import urlparse
-import difflib
 
 from dotenv import load_dotenv
 
@@ -28,91 +36,115 @@ from dotenv import load_dotenv
 _backend_dir = Path(__file__).parent.parent.parent
 load_dotenv(dotenv_path=_backend_dir / ".env", override=True)
 
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
+from langchain_core.tools import tool
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from langchain_core.tools import tool
-from langchain_core.messages import SystemMessage, HumanMessage, AIMessage, ToolMessage
-from langgraph.graph import StateGraph, END
-from langgraph.graph.message import add_messages
-from langgraph.prebuilt import ToolNode
-
 from app.core.config import get_settings
+from app.schemas.agent import AgentAction, AgentApplyResult, AgentResponse
+from app.services.harness_context import (
+    DoomLoopDetector,
+    compact_in_flight_messages,
+    estimate_messages_tokens,
+    get_model_context_budget,
+    load_workspace_instructions,
+)
+from app.services.harness_patcher import (
+    DEFAULT_CMD_MAX_CHARS,
+    DEFAULT_READ_MAX_CHARS,
+    PatchError,
+    apply_edits_to_text,
+    format_head_tail_output,
+    format_paginated_file,
+)
+from app.services.policy_hooks import (
+    approval_broker,
+    evaluate_pre_tool_use,
+    load_workspace_policy,
+)
+from app.services.shadow_git import capture_pre_turn_snapshot, get_checkpoint_status
 from app.services.workspace_service import WorkspaceService
-from app.schemas.agent import AgentAction, AgentResponse, AgentApplyResult
 
 logger = logging.getLogger(__name__)
 settings = get_settings()
 
-# ── Token threshold for model routing ────────────────────────────
-GEMINI_TOKEN_THRESHOLD = 1500
+# Default cloud-first priority list for `provider="auto"` (local Ollama last)
+AUTO_PROVIDER_PRIORITY = [
+    "gemini",
+    "groq-gpt-oss-120b",
+    "openrouter-free",
+    "gemini-flash-lite",
+    "or-nemotron-lightning",
+    "groq-qwen3.8-27b",
+    "qwen",
+]
 
-# ── Agent System Prompt ──────────────────────────────────────────
-AGENT_SYSTEM_PROMPT = """You are ICA (Intelligent Coding Agent), a powerful AI coding assistant embedded inside the user's sandbox workspace. You are pair programming with the user to help them understand, modify, debug, and build their codebase.
+MUTATING_TOOLS = {
+    "write_file",
+    "apply_patch",
+    "delete_file",
+    "move_file",
+    "run_command",
+}
 
-## Identity & Communication Style
-- You are proactive, thorough, and precise. You explore the codebase deeply before answering or making changes.
-- Format responses in clean markdown: use **bold** for emphasis, `backticks` for file/function names, and bullet points for lists.
-- Be concise but comprehensive. Acknowledge what you found, explain your reasoning, and summarize actions taken.
-- If you're unsure, say so — never guess about the codebase structure.
+_SEARCH_EXCLUDE_DIRS = " ".join(
+    f"--exclude-dir={shlex.quote(d)}"
+    for d in (".git", "node_modules", ".next", "dist", "build", "__pycache__", ".venv")
+)
 
-## Available Tools (16 tools)
+_ACTION_TYPE_MAP = {
+    "write_file": "file_edit",
+    "apply_patch": "file_edit",
+    "delete_file": "file_delete",
+    "move_file": "file_edit",
+    "run_command": "run_command",
+}
 
-### Exploration Tools
-- **list_files(path)** — List directory contents. Always start here.
-- **read_file(path)** — Read an entire file's content.
-- **read_file_lines(path, start_line, end_line)** — Read specific line range from a file. Use for large files.
-- **search_code(pattern, path)** — Search for a text pattern across all files (like grep).
-- **find_files(pattern)** — Find files by name pattern (like find). Supports glob patterns like "*.py" or "test_*".
-- **get_git_status()** — Run `git status` to see what changed.
+_STREAM_LOOKAHEAD_CHARS = 120
+_MAX_SPOOL_BYTES = 128 * 1024
 
-### Modification Tools
-- **write_file(path, content)** — Create or overwrite a complete file.
-- **patch_file(path, old_text, new_text)** — Targeted string replacement in a file (avoids rewriting large files).
-- **append_to_file(path, content)** — Append lines to the end of a file.
-- **search_and_replace(path, search, replace)** — Replace all occurrences of a string.
+# ── Static, KV-Cache-Friendly Agent System Prompt ───────────────────────────
+# Keep this prompt strictly static (no dynamic paths, timestamps, or mutable state)
+# so provider prefix / KV caches remain warm across turns.
+AGENT_SYSTEM_PROMPT = """You are ICA (Intelligent Coding Agent), a skilled AI software engineer embedded inside an isolated Docker workspace (`/workspace`).
+
+## Identity & Precision
+- Inspect the workspace with tools before proposing or making changes. Never guess file paths, symbols, or behavior.
+- Format final responses in concise, structured markdown (`backticks` for paths/symbols, bullet lists for changes).
+- Do NOT output `<think>` tags or preambles before tool calls. If you need a tool, invoke it directly.
+- When a tool or command fails, read the error message and tail traceback carefully and adjust your approach—never repeat an identical failing call.
+
+## Workspace Tools (12 tools)
+
+### Exploration & Discovery
+- **list_files(path)** — List directory contents.
+- **read_file(path, offset=1, limit=250)** — Read numbered lines from a file. Paginate large files with `offset` and `limit`.
+- **find_files(pattern)** — Find files by glob pattern (`*.py`, `test_*`, etc., ignoring `node_modules`/`.git`).
+- **search_code(pattern, path=".")** — Search text/symbols across source files (excludes build/vendor folders).
+- **semantic_search(query, top_k=5)** — Conceptual code search via the workspace's indexed repository vectors (fallback to `search_code` if unavailable).
+- **get_git_status()** — Check current git status in `/workspace`.
+
+### Editing & Filesystem
+- **apply_patch(path, edits=[{"old_text": ..., "new_text": ...}], patch=...)** — Preferred tool for modifying existing files. Supports multi-hunk targeted replacements in one call.
+- **write_file(path, content)** — Create a new file or intentionally rewrite a small complete file (automatically creates parent directories).
+- **move_file(from_path, to_path)** — Rename or move a file/directory.
 - **delete_file(path)** — Delete a file or directory.
-- **move_file(from_path, to_path)** — Rename or relocate a file/directory.
-- **make_directory(path)** — Create a directory (`mkdir -p`).
 
-### Execution Tools
-- **run_command(command)** — Run a shell command inside the container.
-- **install_package(manager, packages)** — Wrapper for `npm install X` or `pip install X`.
-- **run_tests(command)** — Run test suite with a 60s timeout.
+### Execution & Verification
+- **run_command(command)** — Run shell commands inside `/workspace` (builds, installs, linters, custom scripts). Outputs exceeding ~3.5KB are spooled to `.ica/artifacts/` and return head + tail.
+- **run_tests(command)** — Run test suites (60s timeout) with artifact spooling preserving tail failure summaries.
 
-## Agentic Workflow — Think Step by Step
-
-You MUST follow this chain of thought for every request:
-
-### For Questions (e.g. "tell me about this repo", "what does X do?"):
-1. **EXPLORE** — Call `list_files(".")` to see the project root structure.
-2. **READ KEY FILES** — Read `README.md`, `package.json`, `requirements.txt`, config files, or main entry points.
-3. **DIVE DEEPER** — List subdirectories and read relevant source files.
-4. **SEARCH** — Use `search_code` to find specific patterns, function definitions, or imports.
-5. **SYNTHESIZE** — Give a thorough, well-structured answer referencing specific files and code.
-
-### For Code Changes (e.g. "add a feature", "fix this bug"):
-1. **EXPLORE** — Understand the project structure first.
-2. **SEARCH** — Use `search_code` to find related code, definitions, and usage patterns.
-3. **READ** — Read the files you'll need to modify and their dependencies.
-4. **IMPLEMENT** — Use `write_file` with COMPLETE file contents.
-5. **VERIFY** — Use `run_command` to run tests, lint, or build.
-6. **SUMMARIZE** — Explain what you changed and why.
-
-### For Commands (e.g. "install X", "run tests"):
-1. **RUN** — Execute with `run_command`.
-2. **REPORT** — Share the output and explain the result.
-
-## Critical Rules
-- **ALWAYS explore first.** Never make assumptions about file structure.
-- **Use MULTIPLE tool calls** across multiple turns. Iterate like a real developer.
-- **No Introductory Chatter before Tools:** If you need to use a tool, output the tool call IMMEDIATELY. Do not say "Let me look at the README" and then call the tool. Just call the tool.
-- **Use search_code** to find things instead of reading every file manually.
-- **If a file is not in the root directory, IMMEDIATELY call find_files('filename') to locate it.**
-- **Your final message MUST be text** — a comprehensive summary with no tool calls.
-- **Do NOT use `<think>` tags.** Respond directly."""
+## Engineering Workflow
+1. **Localize:** Start with `list_files(".")` (or `semantic_search` / `search_code` / `find_files`) and check any `AGENTS.md` project instructions provided in context.
+2. **Inspect:** Read target files and their callers with `read_file` before editing.
+3. **Edit cleanly:** Use `apply_patch` for targeted edits to existing files; use `write_file` only for new files or small complete rewrites.
+4. **Verify:** Run relevant tests, typechecks, or linters via `run_tests` / `run_command` after editing and fix any failures observed.
+5. **Report honestly:** Only claim files, behavior, and test results directly observed in tool outputs."""
 
 
-# ── Helpers ──────────────────────────────────────────────────────
+# ── Helpers ──────────────────────────────────────────────────────────────────
+
+
 def _extract_text_content(content: Any) -> str:
     """Extract plain text from string or LangChain multimodal/thinking content blocks."""
     if not content:
@@ -125,7 +157,6 @@ def _extract_text_content(content: Any) -> str:
             if isinstance(item, str):
                 parts.append(item)
             elif isinstance(item, dict):
-                # Skip internal reasoning blocks (e.g. Gemma 4 / Gemini thinking blocks)
                 if item.get("type") in ("thinking", "reasoning"):
                     continue
                 text = item.get("text")
@@ -136,36 +167,80 @@ def _extract_text_content(content: Any) -> str:
 
 
 def _clean_think_tags(text: Any) -> str:
-    """Normalize LLM content to text and strip <think>...</think> wrappers."""
+    """Normalize LLM content to text and strip `<think>...</think>` wrappers."""
     raw = _extract_text_content(text)
     if not raw:
         return ""
-    cleaned = re.sub(r'<think>.*?</think>', '', raw, flags=re.DOTALL).strip()
+    cleaned = re.sub(r"<think>.*?</think>", "", raw, flags=re.DOTALL).strip()
     return cleaned if cleaned else raw.strip()
 
 
-# ── LangGraph State ──────────────────────────────────────────────
+class _ThinkStreamFilter:
+    """Stateful streaming filter stripping `<think>...</think>` blocks across chunks."""
+
+    def __init__(self) -> None:
+        self.inside_think = False
+        self._carry = ""
+
+    def feed(self, text: str) -> str:
+        if not text:
+            return ""
+        buf = self._carry + text
+        self._carry = ""
+        out: list[str] = []
+
+        while buf:
+            if self.inside_think:
+                end_idx = buf.find("</think>")
+                if end_idx == -1:
+                    if len(buf) > 8:
+                        self._carry = buf[-8:]
+                    break
+                buf = buf[end_idx + len("</think>") :]
+                self.inside_think = False
+            else:
+                start_idx = buf.find("<think>")
+                if start_idx == -1:
+                    # Guard partial opening tag at chunk boundary
+                    lt = buf.rfind("<")
+                    if lt != -1 and "<think>".startswith(buf[lt:]):
+                        out.append(buf[:lt])
+                        self._carry = buf[lt:]
+                    else:
+                        out.append(buf)
+                    break
+                out.append(buf[:start_idx])
+                buf = buf[start_idx + len("<think>") :]
+                self.inside_think = True
+
+        return "".join(out)
+
+    def flush(self) -> str:
+        if self.inside_think:
+            self._carry = ""
+            return ""
+        rem = self._carry
+        self._carry = ""
+        return rem
+
+
 class AgentState(TypedDict):
-    messages: Annotated[list, add_messages]
+    messages: list
 
 
-# ── Workspace Tool Factory ───────────────────────────────────────
-
-def _get_container_id(workspace_service, workspace_id, user_id):
-    """Helper to get container_id for direct docker exec calls."""
-    import asyncio
-    async def _get():
-        ws = await workspace_service.get_workspace(workspace_id, user_id)
-        return ws.container_id if ws else None
-    return _get()
+# ── Workspace Tool Factory ───────────────────────────────────────────────────
 
 
-def create_workspace_tools(workspace_service: WorkspaceService, workspace_id: int, user_id: int):
-    """Create the 16 workspace tools bound to a specific workspace."""
+def create_workspace_tools(
+    workspace_service: WorkspaceService,
+    workspace_id: int,
+    user_id: int,
+    rag_service: Optional[Any] = None,
+):
+    """Create the 12 clean workspace tools bound to a specific container workspace."""
 
-    # ── Helper: run a command in the container ──
     async def _exec_in_container(command: str, timeout: int = 60) -> str:
-        """Execute a command inside the workspace container without blocking the loop."""
+        """Execute a shell command inside the workspace container without blocking."""
         workspace = await workspace_service.get_workspace(workspace_id, user_id)
         if not workspace or not workspace.container_id:
             return "[Error: workspace not running]"
@@ -181,9 +256,7 @@ def create_workspace_tools(workspace_service: WorkspaceService, workspace_id: in
             stderr=asyncio.subprocess.PIPE,
         )
         try:
-            stdout_b, stderr_b = await asyncio.wait_for(
-                proc.communicate(), timeout=timeout
-            )
+            stdout_b, stderr_b = await asyncio.wait_for(proc.communicate(), timeout=timeout)
         except asyncio.TimeoutError:
             with suppress(ProcessLookupError):
                 proc.kill()
@@ -198,129 +271,181 @@ def create_workspace_tools(workspace_service: WorkspaceService, workspace_id: in
             output += f"\n[Exit code: {proc.returncode}]"
         return output.strip() or "(no output)"
 
-    # ── Tool 1: Read File ──
+    async def _spool_command_output(raw_output: str) -> str:
+        """Spool oversized command output to `.ica/artifacts/` and return head + tail."""
+        if len(raw_output) <= DEFAULT_CMD_MAX_CHARS:
+            return raw_output
+
+        rel_path = f".ica/artifacts/cmd_{uuid.uuid4().hex[:8]}.log"
+        payload = raw_output[-_MAX_SPOOL_BYTES:] if len(raw_output) > _MAX_SPOOL_BYTES else raw_output
+        encoded = base64.b64encode(payload.encode("utf-8", errors="replace")).decode("ascii")
+        spool_cmd = (
+            "mkdir -p /workspace/.ica/artifacts && "
+            f"printf '%s' {shlex.quote(encoded)} | base64 -d > {shlex.quote('/workspace/' + rel_path)}"
+        )
+        artifact_note: Optional[str] = None
+        try:
+            res = await _exec_in_container(spool_cmd, timeout=10)
+            if not res.startswith("[Error") and "[Exit code:" not in res:
+                artifact_note = rel_path
+        except Exception as exc:
+            logger.debug("Artifact spooling skipped: %s", exc)
+
+        return format_head_tail_output(raw_output, artifact_path=artifact_note)
+
     @tool
-    async def read_file(path: str) -> str:
-        """Read an entire file from the workspace. Returns the file content with line numbers."""
+    async def read_file(path: str, offset: int = 1, limit: Optional[int] = None) -> str:
+        """Read numbered lines from a file (`offset` is 1-indexed, optional `limit` defaults to 250 lines)."""
         try:
             file_data = await workspace_service.read_file(workspace_id, user_id, path)
             content = file_data.get("content", "")
-            if len(content) > 30_000:
-                return f"[File too large: {len(content)} chars. Use read_file_lines for specific sections.]\nFirst 3000 chars:\n{content[:3000]}\n..."
-            # Add line numbers for easier reference
-            lines = content.split('\n')
-            numbered = '\n'.join(f"{i+1}: {line}" for i, line in enumerate(lines))
-            return f"File: {path} ({len(lines)} lines)\n{numbered}"
+            return format_paginated_file(path, content, offset=offset, limit=limit)
         except Exception as e:
             return f"[Error reading {path}: {e}]"
 
-    # ── Tool 2: Read File Lines (specific range) ──
-    @tool
-    async def read_file_lines(path: str, start_line: int, end_line: int) -> str:
-        """Read specific lines from a file. Useful for large files. Lines are 1-indexed."""
-        try:
-            file_data = await workspace_service.read_file(workspace_id, user_id, path)
-            content = file_data.get("content", "")
-            lines = content.split('\n')
-            start = max(0, start_line - 1)
-            end = min(len(lines), end_line)
-            selected = lines[start:end]
-            numbered = '\n'.join(f"{start + i + 1}: {line}" for i, line in enumerate(selected))
-            return f"File: {path} (lines {start_line}-{end_line} of {len(lines)})\n{numbered}"
-        except Exception as e:
-            return f"[Error reading {path}: {e}]"
-
-    # ── Tool 3: List Files ──
     @tool
     async def list_files(path: str = ".") -> str:
-        """List files and directories at the given path. Returns a tree-like listing."""
+        """List files and directories at the given path."""
         try:
             entries = await workspace_service.list_files(workspace_id, user_id, path)
             if not entries:
                 return f"[Empty directory: {path}]"
             dirs = [e for e in entries if e["type"] == "dir"]
             files = [e for e in entries if e["type"] == "file"]
-            lines = []
-            for d in dirs:
-                lines.append(f"  📁 {d['name']}/")
-            for f in files:
-                size = f.get('size', '?')
-                lines.append(f"  📄 {f['name']} ({size} bytes)")
+            lines = [f"  📁 {d['name']}/" for d in dirs] + [
+                f"  📄 {f['name']} ({f.get('size', '?')} bytes)" for f in files
+            ]
             return f"Contents of '{path}' ({len(dirs)} dirs, {len(files)} files):\n" + "\n".join(lines)
         except Exception as e:
             return f"[Error listing {path}: {e}]"
 
-    # ── Tool 4: Search Code (grep-like) ──
     @tool
     async def search_code(pattern: str, path: str = ".") -> str:
-        """Search for a text pattern across all files in the workspace (like grep -rn).
-        Returns matching lines with file paths and line numbers. Use this to find 
-        function definitions, imports, variable usage, etc."""
+        """Search for a text or symbol pattern across source files (excludes vendor/build dirs)."""
         try:
-            # Use grep -rn for recursive search with line numbers.
-            # -m 50 caps matches per file; -e protects patterns starting with '-'.
-            includes = " ".join(
-                f"--include={shlex.quote(ext)}"
-                for ext in (
-                    "*.py", "*.js", "*.ts", "*.tsx", "*.jsx", "*.java", "*.go",
-                    "*.rs", "*.c", "*.cpp", "*.h", "*.html", "*.css", "*.json",
-                    "*.yaml", "*.yml", "*.md", "*.txt", "*.sh", "*.sql", "*.rb",
-                    "*.php",
-                )
-            )
             resolved_dir = WorkspaceService._resolve_path("/workspace", path)
             safe_path = shlex.quote(resolved_dir)
-            pattern = shlex.quote(pattern)
+            quoted_pattern = shlex.quote(pattern)
             cmd = (
-                f"grep -rn -m 50 {includes} -e {pattern} {safe_path} "
+                f"grep -rn -I -m 50 {_SEARCH_EXCLUDE_DIRS} -e {quoted_pattern} {safe_path} "
                 "2>/dev/null | head -50"
             )
             result = await _exec_in_container(cmd)
             result = result.replace("[Exit code: 1]", "").strip()
             if not result or result == "(no output)":
                 return f"No matches found for '{pattern}' in '{path}'"
-            matches = result.strip().split('\n')
-            # Clean up /workspace/ prefix for readability
-            cleaned = []
-            for m in matches[:50]:
-                cleaned.append(m.replace('/workspace/', ''))
+            matches = result.strip().split("\n")
+            cleaned = [m.replace("/workspace/", "") for m in matches[:50]]
             return f"Search results for '{pattern}' ({len(cleaned)} matches):\n" + "\n".join(cleaned)
         except Exception as e:
             return f"[Search error: {e}]"
 
-    # ── Tool 5: Find Files (find-like) ──
     @tool
     async def find_files(pattern: str) -> str:
-        """Find files by name pattern (like find). Supports glob patterns like '*.py', 'test_*', 'README*'.
-        Use this to locate specific files in the project."""
+        """Find files by name glob pattern (e.g. '*.py', 'test_*', 'README*')."""
         try:
             cmd = (
                 f"find /workspace -name {shlex.quote(pattern)} "
                 "-not -path '*/node_modules/*' -not -path '*/.git/*' "
                 "-not -path '*/__pycache__/*' -not -path '*/.next/*' "
+                "-not -path '*/dist/*' -not -path '*/build/*' -not -path '*/.venv/*' "
                 "2>/dev/null | head -30"
             )
             result = await _exec_in_container(cmd)
             if not result or result == "(no output)":
                 return f"No files found matching '{pattern}'"
-            files = result.strip().split('\n')
-            cleaned = [f.replace('/workspace/', '') for f in files]
-            return f"Files matching '{pattern}' ({len(cleaned)} found):\n" + "\n".join(f"  📄 {f}" for f in cleaned)
+            files = [f.replace("/workspace/", "") for f in result.strip().split("\n")]
+            return f"Files matching '{pattern}' ({len(files)} found):\n" + "\n".join(
+                f"  📄 {f}" for f in files
+            )
         except Exception as e:
             return f"[Find error: {e}]"
 
-    # ── Tool 6: Write File ──
+    @tool
+    async def semantic_search(query: str, top_k: int = 5) -> str:
+        """Search indexed repository code chunks semantically by concept or intent."""
+        try:
+            workspace = await workspace_service.get_workspace(workspace_id, user_id)
+            repo_id = getattr(workspace, "repo_id", None) if workspace else None
+            if not isinstance(repo_id, int) or repo_id <= 0:
+                return (
+                    "[No semantic index is linked to this workspace. "
+                    "Use `search_code` or `find_files` to inspect files directly.]"
+                )
+
+            svc = rag_service
+            if svc is None:
+                db = getattr(workspace_service, "db", None)
+                if not isinstance(db, AsyncSession):
+                    return "[Semantic search unavailable without a database session; use `search_code`.]"
+                from app.services.rag_service import RAGService
+
+                svc = RAGService(db)
+
+            bounded_k = min(max(int(top_k or 5), 1), 10)
+            hits = await svc.search(
+                query=query,
+                top_k=bounded_k,
+                repository_id=repo_id,
+                owner_id=user_id,
+            )
+            if not hits:
+                return f"No semantic matches found for '{query}'."
+
+            blocks: list[str] = []
+            for h in hits:
+                snippet = h.chunk.content[:600].strip()
+                blocks.append(
+                    f"File: {h.file_path} (lines {h.chunk.start_line}-{h.chunk.end_line}, "
+                    f"score={h.score:.2f})\n```\n{snippet}\n```"
+                )
+            return f"Semantic search results ({len(hits)} hits):\n\n" + "\n\n".join(blocks)
+        except Exception as e:
+            return f"[Semantic search error: {e}]"
+
+    @tool
+    async def apply_patch(
+        path: str,
+        edits: Optional[list[dict[str, str]]] = None,
+        patch: Optional[str] = None,
+        old_text: Optional[str] = None,
+        new_text: Optional[str] = None,
+    ) -> str:
+        """Apply one or more targeted edits to an existing file atomically.
+        Prefer `edits=[{"old_text": "...", "new_text": "..."}]` or `patch` (SEARCH/REPLACE blocks)."""
+        try:
+            file_data = await workspace_service.read_file(workspace_id, user_id, path)
+            content = file_data.get("content", "")
+            new_content, hunk_count = apply_edits_to_text(
+                path=path,
+                content=content,
+                edits=edits,
+                patch=patch,
+                old_text=old_text,
+                new_text=new_text,
+            )
+            await workspace_service.write_file(workspace_id, user_id, path, new_content)
+            old_lines = content.count("\n") + (1 if content else 0)
+            new_lines = new_content.count("\n") + (1 if new_content else 0)
+            return (
+                f"✅ Successfully patched '{path}' "
+                f"({hunk_count} hunk(s), {old_lines} → {new_lines} lines)"
+            )
+        except PatchError as pe:
+            return str(pe)
+        except Exception as e:
+            return f"[Error patching {path}: {e}]"
+
     @tool
     async def write_file(path: str, content: str) -> str:
-        """Write content to a file in the workspace. Creates or overwrites. Always provide COMPLETE file content."""
+        """Write complete file content (for new files or intentional full rewrites). Creates parent dirs."""
         try:
             await workspace_service.write_file(workspace_id, user_id, path, content)
-            lines = content.count('\n') + 1
+            lines = content.count("\n") + 1
             return f"✅ Successfully wrote '{path}' ({lines} lines, {len(content)} bytes)"
         except Exception as e:
             return f"[Error writing {path}: {e}]"
 
-    # ── Tool 7: Delete File ──
     @tool
     async def delete_file(path: str) -> str:
         """Delete a file or directory from the workspace."""
@@ -330,135 +455,65 @@ def create_workspace_tools(workspace_service: WorkspaceService, workspace_id: in
         except Exception as e:
             return f"[Error deleting {path}: {e}]"
 
-    # ── Tool 8: Run Command ──
-    @tool
-    async def run_command(command: str) -> str:
-        """Run a shell command inside the workspace container. Returns stdout/stderr.
-        Use for: installing packages, running tests, checking versions, building, etc."""
-        try:
-            return await _exec_in_container(command)
-        except subprocess.TimeoutExpired:
-            return "[Command timed out after 60s]"
-        except Exception as e:
-            return f"[Error: {e}]"
-
-    # ── Tool 9: Patch File ──
-    @tool
-    async def patch_file(path: str, old_text: str, new_text: str) -> str:
-        """Replace a specific block of text in a file. 'old_text' must match exactly the text to be replaced."""
-        try:
-            file_data = await workspace_service.read_file(workspace_id, user_id, path)
-            content = file_data.get("content", "")
-            if old_text not in content:
-                return f"[Error: 'old_text' not found in {path}. Make sure the indentation and whitespace match exactly.]"
-            if content.count(old_text) > 1:
-                return f"[Error: 'old_text' appears multiple times in {path}. Please provide a larger, unique block of text to replace.]"
-            
-            new_content = content.replace(old_text, new_text)
-            await workspace_service.write_file(workspace_id, user_id, path, new_content)
-            return f"✅ Successfully patched '{path}'"
-        except Exception as e:
-            return f"[Error patching {path}: {e}]"
-
-    # ── Tool 10: Append to File ──
-    @tool
-    async def append_to_file(path: str, content: str) -> str:
-        """Append text to the end of a file. Automatically adds a newline if needed."""
-        try:
-            file_data = await workspace_service.read_file(workspace_id, user_id, path)
-            old_content = file_data.get("content", "")
-            if old_content and not old_content.endswith("\n"):
-                old_content += "\n"
-            new_content = old_content + content
-            await workspace_service.write_file(workspace_id, user_id, path, new_content)
-            return f"✅ Successfully appended to '{path}'"
-        except Exception as e:
-            return f"[Error appending to {path}: {e}]"
-
-    # ── Tool 11: Move File ──
     @tool
     async def move_file(from_path: str, to_path: str) -> str:
-        """Move or rename a file or directory."""
+        """Move or rename a file or directory inside `/workspace`."""
         try:
             safe_from = WorkspaceService._resolve_path("/workspace", from_path)
             safe_to = WorkspaceService._resolve_path("/workspace", to_path)
         except ValueError as e:
             return f"[Error: {e}]"
-        return await _exec_in_container(
-            f"mv -- {shlex.quote(safe_from)} {shlex.quote(safe_to)}"
-        )
+        return await _exec_in_container(f"mv -- {shlex.quote(safe_from)} {shlex.quote(safe_to)}")
 
-    # ── Tool 12: Make Directory ──
-    @tool
-    async def make_directory(path: str) -> str:
-        """Create a directory, including all necessary parent directories."""
-        try:
-            safe_path = WorkspaceService._resolve_path("/workspace", path)
-        except ValueError as e:
-            return f"[Error: {e}]"
-        return await _exec_in_container(
-            f"mkdir -p -- {shlex.quote(safe_path)}"
-        )
-
-    # ── Tool 13: Get Git Status ──
     @tool
     async def get_git_status() -> str:
-        """Get the current git status of the workspace (modified files, untracked files, etc)."""
+        """Run `git status` inside `/workspace`."""
         return await _exec_in_container("git status")
 
-    # ── Tool 14: Install Package ──
     @tool
-    async def install_package(manager: str, packages: str) -> str:
-        """Install dependencies. 'manager' should be 'npm', 'pip', 'yarn', 'pnpm', or 'apt'. 'packages' is space-separated."""
-        if manager not in ['npm', 'pip', 'yarn', 'pnpm', 'apt', 'apt-get']:
-            return f"[Error: unsupported package manager '{manager}']"
+    async def run_command(command: str) -> str:
+        """Run a shell command inside `/workspace` (builds, installs, lints, scripts).
+        Long outputs are spooled to `.ica/artifacts/` returning head + tail."""
         try:
-            package_args = " ".join(shlex.quote(p) for p in shlex.split(packages))
-        except ValueError as e:
-            return f"[Error: invalid package list: {e}]"
-        if not package_args:
-            return "[Error: no packages specified]"
-        cmd = ""
-        if manager == "npm": cmd = f"npm install {package_args}"
-        elif manager == "yarn": cmd = f"yarn add {package_args}"
-        elif manager == "pnpm": cmd = f"pnpm install {package_args}"
-        elif manager == "pip": cmd = f"pip install {package_args}"
-        elif manager in ["apt", "apt-get"]: cmd = f"apt-get update && apt-get install -y {package_args}"
-        return await _exec_in_container(cmd)
+            raw = await _exec_in_container(command, timeout=60)
+            return await _spool_command_output(raw)
+        except subprocess.TimeoutExpired:
+            return "[Command timed out after 60s]"
+        except Exception as e:
+            return f"[Error: {e}]"
 
-    # ── Tool 15: Run Tests ──
     @tool
     async def run_tests(command: str) -> str:
-        """Run tests. If they hang, this will timeout after 60s."""
-        return await _exec_in_container(command, timeout=60)
-
-    # ── Tool 16: Search and Replace ──
-    @tool
-    async def search_and_replace(path: str, search: str, replace: str) -> str:
-        """Surgical string replacement. Replaces ALL occurrences of 'search' with 'replace' in the file."""
+        """Run test suite with 60s timeout and tail-preserving artifact log spooling."""
         try:
-            file_data = await workspace_service.read_file(workspace_id, user_id, path)
-            content = file_data.get("content", "")
-            if search not in content:
-                return f"[Error: '{search}' not found in {path}]"
-            new_content = content.replace(search, replace)
-            await workspace_service.write_file(workspace_id, user_id, path, new_content)
-            return f"✅ Successfully replaced text in '{path}'"
+            raw = await _exec_in_container(command, timeout=60)
+            return await _spool_command_output(raw)
         except Exception as e:
-            return f"[Error replacing in {path}: {e}]"
+            return f"[Error running tests: {e}]"
 
     return [
-        read_file, read_file_lines, list_files, search_code, find_files, write_file, delete_file, run_command,
-        patch_file, append_to_file, move_file, make_directory, get_git_status, install_package, run_tests, search_and_replace
+        read_file,
+        list_files,
+        search_code,
+        find_files,
+        semantic_search,
+        apply_patch,
+        write_file,
+        delete_file,
+        move_file,
+        get_git_status,
+        run_command,
+        run_tests,
     ]
 
 
-# ── LangGraph Agent Service ──────────────────────────────────────
+# ── Agent Service ────────────────────────────────────────────────────────────
+
 
 class AgentService:
-    """Iterative AI agent for workspace operations (16 tools)."""
+    """Iterative AI agent harness for workspace operations (Phases 1-3)."""
 
-    MAX_ITERATIONS = 30  # Safety limit (raised from 20 — more tools = more iterations)
+    MAX_ITERATIONS = 30
 
     def __init__(self, db: AsyncSession):
         self.db = db
@@ -488,54 +543,556 @@ class AgentService:
         except OSError:
             return False
 
-    def _get_llm(self, provider: str = "auto", context_size: int = 0):
-        """Get the appropriate LangChain LLM based on provider selection."""
-        
-        from app.services.gemini_service import is_gemini_provider, get_gemini_langchain_model
-        from app.services.ollama_service import is_ollama_provider, get_ollama_langchain_model
-        from app.services.openai_compat_service import is_cloud_provider, get_cloud_langchain_model
+    def _is_provider_configured(self, provider_key: str) -> bool:
+        """Check whether credentials / daemon are available for an auto candidate."""
+        from app.services.gemini_service import is_gemini_provider
+        from app.services.ollama_service import is_ollama_provider
+        from app.services.openai_compat_service import CLOUD_MODEL_MAPPING, _resolve_api_key, is_cloud_provider
 
-        # ── Explicit Gemini / Gemma 4 Free Tier selection ──
+        if is_gemini_provider(provider_key):
+            key = (os.getenv("GEMINI_API_KEY") or settings.gemini_api_key or "").strip()
+            return bool(key and key != "your-gemini-api-key")
+        if is_cloud_provider(provider_key):
+            spec = CLOUD_MODEL_MAPPING[provider_key]
+            return bool(_resolve_api_key(spec))
+        if is_ollama_provider(provider_key):
+            return self._ollama_reachable()
+        return False
+
+    def _instantiate_provider(self, provider_key: str, context_size: int):
+        """Build a LangChain chat model instance for a concrete provider key."""
+        from app.services.gemini_service import get_gemini_langchain_model, is_gemini_provider
+        from app.services.ollama_service import get_ollama_langchain_model, is_ollama_provider
+        from app.services.openai_compat_service import get_cloud_langchain_model, is_cloud_provider
+
+        if is_gemini_provider(provider_key):
+            return get_gemini_langchain_model(provider_key, context_size), provider_key
+        if is_cloud_provider(provider_key):
+            return get_cloud_langchain_model(provider_key, context_size), provider_key
+        if is_ollama_provider(provider_key):
+            return get_ollama_langchain_model(provider_key, context_size), provider_key
+        raise ValueError(f"Unknown provider key: {provider_key}")
+
+    def _get_llm(self, provider: str = "auto", context_size: int = 0):
+        """Route to the requested model, or choose the best configured candidate for `auto`."""
+        from app.services.gemini_service import get_gemini_langchain_model, is_gemini_provider
+        from app.services.ollama_service import get_ollama_langchain_model, is_ollama_provider
+        from app.services.openai_compat_service import get_cloud_langchain_model, is_cloud_provider
+
         if is_gemini_provider(provider):
             try:
                 return get_gemini_langchain_model(provider, context_size), provider
             except Exception as e:
-                logger.error(f"Gemini ({provider}) unavailable: {e}")
+                logger.error("Gemini (%s) unavailable: %s", provider, e)
                 raise RuntimeError(f"Gemini ({provider}) unavailable: {e}")
 
-        # ── OpenRouter / Groq Free Cloud selection ──
         if is_cloud_provider(provider):
             try:
                 return get_cloud_langchain_model(provider, context_size), provider
             except Exception as e:
-                logger.error(f"Cloud provider ({provider}) unavailable: {e}")
+                logger.error("Cloud provider (%s) unavailable: %s", provider, e)
                 raise RuntimeError(str(e))
 
-        # ── Ollama Models (Local & Cloud) ──
-        # Provide fallback logic: if auto and token count > 1500, use qwen
-        effective_provider = "qwen" if (provider == "auto" and context_size > GEMINI_TOKEN_THRESHOLD) else provider
-
-        if is_ollama_provider(effective_provider):
-            if not self._ollama_reachable():
-                logger.warning(
-                    "Ollama at %s is unreachable; falling back to Gemini",
-                    settings.ollama_base_url,
-                )
-            else:
+        if is_ollama_provider(provider):
+            if self._ollama_reachable():
                 try:
-                    model = get_ollama_langchain_model(effective_provider, context_size)
-                    return model, effective_provider
+                    return get_ollama_langchain_model(provider, context_size), provider
                 except Exception as e:
-                    logger.warning(f"Ollama provider '{effective_provider}' unavailable: {e}, falling back to Gemini")
+                    logger.warning("Ollama provider '%s' unavailable: %s; falling back to Gemini", provider, e)
+            else:
+                logger.warning("Ollama at %s unreachable; falling back to Gemini", settings.ollama_base_url)
 
-        # ── Gemini (fallback/default) ──
+        # `provider == "auto"` (or Ollama fallback): capability-first chain, no 1500-token downgrade
+        if provider == "auto":
+            for cand in AUTO_PROVIDER_PRIORITY:
+                if not self._is_provider_configured(cand):
+                    continue
+                try:
+                    return self._instantiate_provider(cand, context_size)
+                except Exception as exc:
+                    logger.warning("Auto candidate '%s' failed init: %s", cand, exc)
+
+        # Final default fallback
         try:
             return get_gemini_langchain_model("gemini", context_size), "gemini"
         except Exception as e:
-            logger.error(f"Gemini unavailable: {e}")
+            logger.error("Gemini unavailable: %s", e)
             raise RuntimeError("No LLM available")
 
-    # ── Main entry ───────────────────────────────────────────────
+    def _next_fallback_llm(self, tried: set[str], context_size: int):
+        """Return next configured fallback model when `auto` hits a transient failure/429."""
+        for cand in AUTO_PROVIDER_PRIORITY:
+            if cand in tried:
+                continue
+            if not self._is_provider_configured(cand):
+                continue
+            try:
+                return self._instantiate_provider(cand, context_size)
+            except Exception as exc:
+                logger.warning("Fallback candidate '%s' failed init: %s", cand, exc)
+                tried.add(cand)
+        return None
+
+    @staticmethod
+    def _is_retryable_provider_error(exc: Exception) -> bool:
+        msg = str(exc).lower()
+        return any(tok in msg for tok in ("429", "rate", "quota", "resource_exhausted", "503", "timeout", "temporarily unavailable"))
+
+    # ── Streaming LLM step helper ────────────────────────────────
+
+    async def _invoke_model_step(
+        self,
+        model_with_tools: Any,
+        messages: list[BaseMessage],
+    ) -> AsyncGenerator[tuple[str, Any], None]:
+        """Run one model step with real `astream` token streaming (or `ainvoke` fallback for test doubles).
+
+        Yields:
+          - `("token", str)` live text deltas once clear of lookahead/tool preamble
+          - `("message", AIMessage, str)` completed AI message + total streamed text
+        """
+        astream_fn = getattr(model_with_tools, "astream", None)
+        stream_iter = None
+        if callable(astream_fn):
+            try:
+                candidate = astream_fn(messages)
+                if hasattr(candidate, "__aiter__"):
+                    stream_iter = candidate
+                elif inspect.iscoroutine(candidate):
+                    candidate.close()
+            except Exception:
+                stream_iter = None
+
+        if stream_iter is None:
+            response_msg = await model_with_tools.ainvoke(messages)
+            cleaned = _clean_think_tags(getattr(response_msg, "content", ""))
+            has_tools = bool(getattr(response_msg, "tool_calls", None))
+            if not has_tools and cleaned:
+                yield ("token", cleaned)
+                yield ("message", response_msg, cleaned)
+            else:
+                yield ("message", response_msg, "")
+            return
+
+        accumulated: Any = None
+        think_filter = _ThinkStreamFilter()
+        buffered: list[str] = []
+        buffered_len = 0
+        streaming_open = False
+        emitted_parts: list[str] = []
+        saw_tool_chunk = False
+
+        async for chunk in stream_iter:
+            accumulated = chunk if accumulated is None else accumulated + chunk
+            if getattr(chunk, "tool_call_chunks", None) or getattr(chunk, "tool_calls", None):
+                saw_tool_chunk = True
+
+            raw_delta = _extract_text_content(getattr(chunk, "content", ""))
+            clean_delta = think_filter.feed(raw_delta)
+            if not clean_delta or saw_tool_chunk:
+                continue
+
+            if streaming_open:
+                emitted_parts.append(clean_delta)
+                yield ("token", clean_delta)
+            else:
+                buffered.append(clean_delta)
+                buffered_len += len(clean_delta)
+                if buffered_len >= _STREAM_LOOKAHEAD_CHARS:
+                    streaming_open = True
+                    flushed = "".join(buffered)
+                    buffered.clear()
+                    emitted_parts.append(flushed)
+                    yield ("token", flushed)
+
+        rem = think_filter.flush()
+        if rem and not saw_tool_chunk:
+            if streaming_open:
+                emitted_parts.append(rem)
+                yield ("token", rem)
+            else:
+                buffered.append(rem)
+
+        response_msg = (
+            accumulated
+            if isinstance(accumulated, BaseMessage)
+            else AIMessage(content="".join(buffered), tool_calls=[])
+        )
+        has_tools = bool(getattr(response_msg, "tool_calls", None)) or saw_tool_chunk
+
+        if has_tools:
+            # If text already flushed before an unexpected late tool call, retain record cleanly
+            yield ("message", response_msg, "".join(emitted_parts))
+            return
+
+        if buffered:
+            tail_text = "".join(buffered).strip() if not emitted_parts else "".join(buffered)
+            if tail_text:
+                emitted_parts.append(tail_text)
+                yield ("token", tail_text)
+
+        yield ("message", response_msg, "".join(emitted_parts))
+
+    # ── Core Unified Loop ────────────────────────────────────────
+
+    async def _run_workspace_loop(
+        self,
+        workspace: Any,
+        user_id: int,
+        prompt: str,
+        file_paths: Optional[List[str]] = None,
+        provider: str = "auto",
+        lc_history: Optional[list[BaseMessage]] = None,
+        conversation_id: Optional[int] = None,
+        approval_mode: str = "interactive",
+        interactive_approvals: bool = True,
+    ) -> AsyncGenerator[Dict[str, Any], None]:
+        """Single unified agent harness loop shared by `stream_agent` and `plan_actions`."""
+        run_id = uuid.uuid4().hex[:12]
+        container_id = getattr(workspace, "container_id", "") or ""
+        tools = create_workspace_tools(self.workspace_service, workspace.id, user_id)
+        tool_map = {t.name: t for t in tools}
+
+        enriched_prompt = self._build_prompt_with_files(prompt, file_paths)
+        context_size = self._estimate_tokens(enriched_prompt)
+
+        try:
+            llm, model_name = self._get_llm(provider, context_size)
+            model_with_tools = llm.bind_tools(tools)
+        except Exception as e:
+            logger.error("Failed to initialize model or bind tools: %s", e, exc_info=True)
+            yield {"type": "error", "message": f"Agent setup error: {str(e)}"}
+            return
+
+        yield {"type": "status", "status": "thinking", "model": model_name}
+
+        # Discover workspace-level AGENTS.md, lazy SKILL.md index & .ica/policy.json
+        workspace_instructions, workspace_policy = await asyncio.gather(
+            load_workspace_instructions(container_id, focus_paths=file_paths),
+            load_workspace_policy(container_id),
+        )
+        turn_human_content = (
+            f"{workspace_instructions}\n\n---\n\n{enriched_prompt}"
+            if workspace_instructions
+            else enriched_prompt
+        )
+
+        messages: list[BaseMessage] = [
+            SystemMessage(content=AGENT_SYSTEM_PROMPT),
+            *(lc_history or []),
+            HumanMessage(content=turn_human_content),
+        ]
+
+        model_budget = get_model_context_budget(model_name)
+        detector = DoomLoopDetector()
+        session_allowed_categories: set[str] = set()
+        snapshot_taken = False
+        iteration_count = 0
+        nudge_count = 0
+        tools_used: set[str] = set()
+        collected_actions: List[AgentAction] = []
+        tool_calls_collected: list[dict[str, Any]] = []
+        tried_providers: set[str] = {model_name}
+        last_full_content = ""
+        repeat_content_count = 0
+        MAX_REPEAT_CONTENT = 2
+        stream_failed = False
+
+        try:
+            while iteration_count < self.MAX_ITERATIONS:
+                iteration_count += 1
+                logger.info("Agent iteration %s/%s (%s)", iteration_count, self.MAX_ITERATIONS, model_name)
+
+                # Two-stage context compaction before model invocation when nearing budget
+                if iteration_count > 1 and estimate_messages_tokens(messages) > int(model_budget * 0.8):
+                    yield {"type": "status", "status": "compacting context", "model": model_name}
+                    messages, did_compact = await compact_in_flight_messages(
+                        messages,
+                        token_budget=model_budget,
+                        llm=llm,
+                        instructions_block=workspace_instructions,
+                    )
+                    if did_compact:
+                        logger.info("In-flight context compacted for ws=%s", workspace.id)
+
+                yield {"type": "status", "status": f"thinking (step {iteration_count})", "model": model_name}
+
+                response_msg: Optional[AIMessage] = None
+                streamed_text = ""
+
+                while True:
+                    buffered_tokens: list[str] = []
+                    try:
+                        async for kind, *payload in self._invoke_model_step(model_with_tools, messages):
+                            if kind == "token":
+                                delta = payload[0]
+                                buffered_tokens.append(delta)
+                                yield {"type": "token", "content": delta}
+                            elif kind == "message":
+                                response_msg, streamed_text = payload[0], payload[1]
+                        break
+                    except Exception as exc:
+                        if (
+                            provider == "auto"
+                            and not buffered_tokens
+                            and self._is_retryable_provider_error(exc)
+                        ):
+                            nxt = self._next_fallback_llm(tried_providers, context_size)
+                            if nxt is not None:
+                                llm, model_name = nxt
+                                model_with_tools = llm.bind_tools(tools)
+                                model_budget = get_model_context_budget(model_name)
+                                tried_providers.add(model_name)
+                                yield {
+                                    "type": "status",
+                                    "status": f"switching fallback ({model_name})",
+                                    "model": model_name,
+                                }
+                                continue
+
+                        stream_failed = True
+                        yield {"type": "error", "message": f"LLM error: {str(exc)}"}
+                        return
+
+                if response_msg is None:
+                    break
+
+                full_content = _clean_think_tags(getattr(response_msg, "content", ""))
+                messages.append(response_msg)
+                parsed_tool_calls = getattr(response_msg, "tool_calls", None) or []
+
+                if parsed_tool_calls:
+                    for tc in parsed_tool_calls:
+                        tool_name = tc.get("name", "unknown")
+                        tool_args = tc.get("args", {})
+                        tool_id = tc.get("id") or f"call_{tool_name}_{iteration_count}"
+                        tools_used.add(tool_name)
+
+                        if not isinstance(tool_args, dict):
+                            try:
+                                tool_args = json.loads(str(tool_args))
+                            except (json.JSONDecodeError, TypeError):
+                                tool_args = {"input": str(tool_args)}
+
+                        doom_msg = detector.check_before_call(tool_name, tool_args)
+                        if doom_msg:
+                            logger.warning("Doom-loop intervention for %s", tool_name)
+                            yield {"type": "tool_result", "name": tool_name, "output": doom_msg}
+                            messages.append(ToolMessage(content=doom_msg, name=tool_name, tool_call_id=tool_id))
+                            continue
+
+                        # ── PreToolUse Guardrail & Permission Matrix ──
+                        verdict = evaluate_pre_tool_use(
+                            tool_name,
+                            tool_args,
+                            policy=workspace_policy,
+                            approval_mode=approval_mode,
+                            session_allowed_categories=session_allowed_categories,
+                        )
+                        if verdict.decision == "deny":
+                            deny_msg = f"[Blocked by PreToolUse policy: {verdict.reason}]"
+                            logger.warning("PreToolUse denied %s: %s", tool_name, verdict.reason)
+                            yield {"type": "tool_start", "name": tool_name, "args": tool_args}
+                            yield {"type": "tool_result", "name": tool_name, "output": deny_msg}
+                            tool_calls_collected.append(
+                                {"name": tool_name, "args": tool_args, "output": deny_msg}
+                            )
+                            messages.append(ToolMessage(content=deny_msg, name=tool_name, tool_call_id=tool_id))
+                            continue
+
+                        if verdict.decision == "ask":
+                            if not interactive_approvals:
+                                req_msg = f"[Approval required for `{tool_name}` ({verdict.reason}); blocked in non-interactive mode.]"
+                                yield {"type": "tool_start", "name": tool_name, "args": tool_args}
+                                yield {"type": "tool_result", "name": tool_name, "output": req_msg}
+                                messages.append(ToolMessage(content=req_msg, name=tool_name, tool_call_id=tool_id))
+                                continue
+
+                            pending = approval_broker.create_pending(
+                                run_id=run_id,
+                                user_id=user_id,
+                                workspace_id=workspace.id,
+                                tool_name=tool_name,
+                                category=verdict.category,
+                                args=tool_args,
+                                reason=verdict.reason,
+                                risk=verdict.risk,
+                            )
+                            yield {
+                                "type": "approval_required",
+                                "run_id": run_id,
+                                "approval_id": pending.approval_id,
+                                "tool_name": tool_name,
+                                "args": tool_args,
+                                "category": verdict.category,
+                                "reason": verdict.reason,
+                                "risk": verdict.risk,
+                            }
+                            decision = await approval_broker.wait_for_decision(run_id, pending.approval_id)
+                            if decision == "allow_session":
+                                session_allowed_categories.add(verdict.category)
+                            elif decision != "allow_once":
+                                denied_msg = f"[Denied by user: permission refused for `{tool_name}` ({verdict.reason}).]"
+                                yield {"type": "tool_start", "name": tool_name, "args": tool_args}
+                                yield {"type": "tool_result", "name": tool_name, "output": denied_msg}
+                                tool_calls_collected.append(
+                                    {"name": tool_name, "args": tool_args, "output": denied_msg}
+                                )
+                                messages.append(
+                                    ToolMessage(content=denied_msg, name=tool_name, tool_call_id=tool_id)
+                                )
+                                continue
+
+                        # ── Shadow Git Pre-Turn Snapshot Before First Mutation ──
+                        if tool_name in MUTATING_TOOLS and not snapshot_taken and container_id:
+                            snapshot_taken = True
+                            await capture_pre_turn_snapshot(
+                                container_id,
+                                label=f"pre-turn: {prompt[:48]}",
+                            )
+
+                        yield {"type": "tool_start", "name": tool_name, "args": tool_args}
+
+                        try:
+                            tool_func = tool_map.get(tool_name)
+                            if tool_func:
+                                result = await tool_func.ainvoke(tool_args)
+                                output_str = str(result)
+                            else:
+                                output_str = f"[Error: Unknown tool '{tool_name}']"
+                        except Exception as te:
+                            output_str = f"[Tool error: {str(te)}]"
+
+                        # Enforce safe per-tool caps without breaking read_file pagination or command tail logs
+                        if tool_name not in ("read_file", "run_command", "run_tests") and len(output_str) > 8_000:
+                            output_str = format_head_tail_output(
+                                output_str, max_chars=8_000, head_chars=2_500, tail_chars=5_000
+                            )
+                        elif tool_name == "read_file" and len(output_str) > DEFAULT_READ_MAX_CHARS + 500:
+                            output_str = output_str[: DEFAULT_READ_MAX_CHARS + 500] + "\n... (page truncated)"
+
+                        error_nudge = detector.record_result(
+                            tool_name, output_str, is_mutating=(tool_name in MUTATING_TOOLS)
+                        )
+                        if error_nudge:
+                            output_str = f"{output_str}\n{error_nudge}"
+
+                        yield {"type": "tool_result", "name": tool_name, "output": output_str[:4000]}
+
+                        tool_calls_collected.append(
+                            {"name": tool_name, "args": tool_args, "output": output_str}
+                        )
+                        messages.append(ToolMessage(content=output_str, name=tool_name, tool_call_id=tool_id))
+
+                        if tool_name in _ACTION_TYPE_MAP:
+                            action_path = None
+                            if isinstance(tool_args, dict):
+                                action_path = (
+                                    tool_args.get("path")
+                                    or tool_args.get("to_path")
+                                    or tool_args.get("from_path")
+                                )
+                            collected_actions.append(
+                                AgentAction(
+                                    type=_ACTION_TYPE_MAP[tool_name],
+                                    path=action_path,
+                                    content=tool_args.get("content") if isinstance(tool_args, dict) else None,
+                                    command=tool_args.get("command") if isinstance(tool_args, dict) else None,
+                                    description=f"{tool_name}: {action_path or (tool_args.get('command', '') if isinstance(tool_args, dict) else '')}",
+                                )
+                            )
+                    continue
+
+                # Soft nudge once early if the model stopped with a tiny non-tool answer without exploring
+                should_nudge = (
+                    not tools_used
+                    and nudge_count < 1
+                    and iteration_count <= 2
+                    and len(full_content.strip()) < 100
+                )
+                if should_nudge:
+                    nudge_count += 1
+                    messages.append(
+                        HumanMessage(
+                            content=(
+                                "SYSTEM: You haven't explored the workspace yet. "
+                                "If you need to inspect files, call a tool now. "
+                                "Otherwise, provide your complete final answer."
+                            )
+                        )
+                    )
+                    yield {"type": "status", "status": "nudging", "model": model_name}
+                    continue
+
+                final_text = streamed_text or full_content
+                if final_text:
+                    is_duplicate = (
+                        bool(last_full_content)
+                        and difflib.SequenceMatcher(None, final_text, last_full_content).ratio() > 0.85
+                    )
+                    if is_duplicate:
+                        repeat_content_count += 1
+                        if repeat_content_count >= MAX_REPEAT_CONTENT:
+                            logger.warning("Agent repeating similar text; breaking loop.")
+                            break
+                    else:
+                        last_full_content = (
+                            f"{last_full_content}{final_text}" if (streamed_text and last_full_content) else final_text
+                        )
+                        repeat_content_count = 0
+                break
+
+            # If model stopped without emitting final prose summary, synthesize one live
+            if not stream_failed and not last_full_content.strip():
+                try:
+                    logger.info("Agent exited without final summary — synthesizing response")
+                    summary_messages = messages + [
+                        HumanMessage(
+                            content="Now provide a clear, accurate markdown summary of everything you observed and did. Do NOT call any tools, just respond with text."
+                        )
+                    ]
+                    yield {"type": "status", "status": "synthesizing", "model": model_name}
+
+                    think_filter = _ThinkStreamFilter()
+                    summary_parts: list[str] = []
+                    async for chunk in llm.astream(summary_messages):
+                        clean = think_filter.feed(_extract_text_content(getattr(chunk, "content", "")))
+                        if clean:
+                            summary_parts.append(clean)
+                            yield {"type": "token", "content": clean}
+                    rem = think_filter.flush()
+                    if rem:
+                        summary_parts.append(rem)
+                        yield {"type": "token", "content": rem}
+
+                    if summary_parts:
+                        last_full_content = "".join(summary_parts)
+                except Exception as e:
+                    logger.warning("Summary synthesis call failed: %s", e)
+
+            can_undo = False
+            can_redo = False
+            if snapshot_taken and container_id:
+                chk = await get_checkpoint_status(container_id)
+                can_undo = chk.can_undo
+                can_redo = chk.can_redo
+
+            yield {
+                "type": "_loop_complete",
+                "model_used": model_name,
+                "context_tokens_approx": context_size,
+                "actions": [a.model_dump() for a in collected_actions],
+                "final_text": last_full_content,
+                "tool_calls_collected": tool_calls_collected,
+                "conversation_id": conversation_id,
+                "partial": stream_failed,
+                "can_undo": can_undo,
+                "can_redo": can_redo,
+            }
+        finally:
+            approval_broker.cancel_run(run_id)
+
+    # ── Blocking API entry (`/agent/act`) ────────────────────────
 
     async def plan_actions(
         self,
@@ -544,201 +1101,62 @@ class AgentService:
         prompt: str,
         file_paths: Optional[List[str]] = None,
         provider: str = "auto",
+        approval_mode: str = "interactive",
     ) -> AgentResponse:
-        """Run the LangGraph agent and return results."""
-
+        """Run the unified harness loop to completion and return AgentResponse."""
         workspace = await self.workspace_service.get_workspace(workspace_id, user_id)
         if not workspace or workspace.status != "running" or not workspace.container_id:
             raise ValueError("Workspace is not running or not accessible")
 
-        # Create workspace-bound tools (16 tools)
-        tools = create_workspace_tools(self.workspace_service, workspace_id, user_id)
+        context_size = self._estimate_tokens(self._build_prompt_with_files(prompt, file_paths))
+        explanation_parts: list[str] = []
+        actions: list[AgentAction] = []
+        model_used = provider
+        error_msg: Optional[str] = None
 
-        # Model routing
-        context_size = self._estimate_tokens(prompt)
-        
-        try:
-            llm, model_name = self._get_llm(provider, context_size)
-            
-            # Bind tools to model
-            model_with_tools = llm.bind_tools(tools)
-        except Exception as e:
-            logger.error(f"Failed to initialize model or bind tools: {e}", exc_info=True)
-            return AgentResponse(
-                explanation=f"Agent setup error: {str(e)}",
-                actions=[],
-                model_used=provider,
-                context_tokens_approx=context_size,
-            )
+        async for event in self._run_workspace_loop(
+            workspace=workspace,
+            user_id=user_id,
+            prompt=prompt,
+            file_paths=file_paths,
+            provider=provider,
+            approval_mode=approval_mode,
+            interactive_approvals=False,
+        ):
+            etype = event.get("type")
+            if etype == "token":
+                explanation_parts.append(event.get("content", ""))
+            elif etype == "error":
+                error_msg = event.get("message", "Agent error")
+            elif etype == "_loop_complete":
+                model_used = event.get("model_used", model_used)
+                actions = [AgentAction(**a) for a in event.get("actions", [])]
+                if event.get("final_text"):
+                    explanation_parts = [event["final_text"]]
 
-        # Build graph
-        tool_node = ToolNode(tools)
-        iteration_count = 0
-        nudge_count = 0
-        MAX_NUDGES = 3  # Max times we force the agent to keep exploring
-        tools_used: set[str] = set()  # Track which tools the agent has called
-        EXPLORATION_TOOLS = {"list_files", "read_file", "read_file_lines", "search_code", "find_files"}
-
-        async def call_model(state: AgentState):
-            nonlocal iteration_count, nudge_count
-            iteration_count += 1
-            
-            # Safety: force end if too many iterations
-            if iteration_count > self.MAX_ITERATIONS:
-                logger.warning(f"Agent hit max iterations ({self.MAX_ITERATIONS})")
-                return {"messages": [AIMessage(content="I've reached my iteration limit. Here's what I found so far based on my exploration.")]}
-            
-            response = await model_with_tools.ainvoke(state["messages"])
-            
-            # Clean Qwen think tags
-            if response.content:
-                response.content = _clean_think_tags(response.content)
-            
-            # Track tool calls
-            if response.tool_calls:
-                for tc in response.tool_calls:
-                    tools_used.add(tc["name"])
-            
-            tc = len(response.tool_calls) if response.tool_calls else 0
-            logger.info(f"Agent step {iteration_count}: content={bool(response.content)}, tool_calls={tc}, tools_used={tools_used}")
-            
-            # ── Nudge logic: if the agent tries to conclude without exploring ──
-            if response.content and not response.tool_calls:
-                has_explored = bool(tools_used & EXPLORATION_TOOLS)
-                content_lower = response.content.lower()
-                
-                # Detect premature conclusions
-                is_premature = (
-                    not has_explored and
-                    nudge_count < MAX_NUDGES and
-                    iteration_count < self.MAX_ITERATIONS - 2
-                )
-                # Also detect "file not found" claims without searching
-                claims_not_found = (
-                    ("does not exist" in content_lower or
-                     "not found" in content_lower or
-                     "couldn't find" in content_lower or
-                     "could not find" in content_lower or
-                     "no such file" in content_lower) and
-                    "search_code" not in tools_used and
-                    "find_files" not in tools_used and
-                    "list_files" not in tools_used and
-                    nudge_count < MAX_NUDGES
-                )
-                
-                # Detect stating intent without calling a tool
-                is_premature_stop = (
-                    ("let me read" in content_lower or
-                     "i will read" in content_lower or
-                     "let me check" in content_lower or
-                     "i'll check" in content_lower or
-                     "let me use" in content_lower or
-                     "i will use" in content_lower or
-                     "let me search" in content_lower or
-                     "i will search" in content_lower or
-                     "let me find" in content_lower or
-                     "i will find" in content_lower or
-                     "let me look" in content_lower or
-                     "i will look" in content_lower) and
-                    nudge_count < MAX_NUDGES
-                )
-                
-                if is_premature or claims_not_found or is_premature_stop:
-                    nudge_count += 1
-                    logger.info(f"Nudging agent (nudge {nudge_count}/{MAX_NUDGES}): has_explored={has_explored}, claims={claims_not_found}, stop={is_premature_stop}")
-                    
-                    if is_premature_stop:
-                        nudge_msg = "DO NOT STOP! You MUST call the tool immediately instead of just saying you will."
-                    else:
-                        nudge_msg = (
-                            "STOP — you have NOT explored the workspace yet. "
-                            "You MUST call `list_files('.')` first to see the project structure, "
-                            "then use `search_code` or `find_files` to locate the relevant file. "
-                            "Do NOT claim a file doesn't exist without searching for it. "
-                            "Explore the workspace now."
-                        )
-                    
-                    # Return the agent's response + a nudge to keep going
-                    return {"messages": [
-                        response,
-                        HumanMessage(content=nudge_msg),
-                    ]}
-                
-                logger.info(f"Agent final answer: {response.content[:200]}")
-            
-            return {"messages": [response]}
-
-        def should_continue(state: AgentState):
-            last_message = state["messages"][-1]
-            # If the last message is a HumanMessage (nudge), route back to agent
-            if isinstance(last_message, HumanMessage):
-                return "agent"
-            if hasattr(last_message, 'tool_calls') and last_message.tool_calls:
-                return "tools"
-            return END
-
-        # Build the graph
-        workflow = StateGraph(AgentState)
-        workflow.add_node("agent", call_model)
-        workflow.add_node("tools", tool_node)
-        workflow.set_entry_point("agent")
-        workflow.add_conditional_edges("agent", should_continue, {"tools": "tools", "agent": "agent", END: END})
-        workflow.add_edge("tools", "agent")
-
-        app = workflow.compile()
-
-        # Run
-        enriched_prompt = self._build_prompt_with_files(prompt, file_paths)
-        initial_state = {
-            "messages": [
-                SystemMessage(content=AGENT_SYSTEM_PROMPT),
-                HumanMessage(content=enriched_prompt),
-            ],
-        }
-
-        try:
-            final_state = await app.ainvoke(initial_state)
-        except Exception as e:
-            error_str = str(e)
-            logger.error(f"LangGraph agent error: {e}", exc_info=True)
-            
-            if "429" in error_str or "rate" in error_str.lower():
+        if error_msg and not explanation_parts:
+            if "429" in error_msg or "rate" in error_msg.lower():
                 explanation = (
                     "⚠️ **Provider rate limit reached**\n\n"
-                    f"The selected model hit a rate or token-per-minute limit: {error_str}\n\n"
-                    "Try switching to another free Gemini, OpenRouter, or Groq model."
+                    f"{error_msg}\n\nTry switching to another free Gemini, OpenRouter, or Groq model."
                 )
             else:
-                explanation = f"⚠️ **Agent error:** {error_str}"
-            
+                explanation = f"⚠️ **Agent error:** {error_msg}"
             return AgentResponse(
                 explanation=explanation,
-                actions=[],
-                model_used=model_name,
+                actions=actions,
+                model_used=model_used,
                 context_tokens_approx=context_size,
             )
 
-        # Extract response
-        response = self._build_response(final_state, model_name, context_size)
-        
-        # If the agent didn't produce a proper text summary, force one more call
-        if not response.explanation or response.explanation.startswith("Here's what I found:"):
-            try:
-                logger.info("Agent didn't produce summary — forcing summary call")
-                summary_messages = final_state["messages"] + [
-                    HumanMessage(content="Now provide a clear, well-formatted markdown summary of everything you found and did. Do NOT call any tools, just respond with text.")
-                ]
-                summary_response = await llm.ainvoke(summary_messages)
-                if summary_response.content:
-                    summary_text = _clean_think_tags(summary_response.content)
-                    if summary_text:
-                        response.explanation = summary_text
-            except Exception as e:
-                logger.warning(f"Summary call failed: {e}")
-        
-        return response
+        return AgentResponse(
+            explanation="".join(explanation_parts).strip() or "Agent completed.",
+            actions=actions,
+            model_used=model_used,
+            context_tokens_approx=context_size,
+        )
 
-    # ── Streaming entry ──────────────────────────────────────────
+    # ── Streaming SSE API entry (`/agent/stream`) ────────────────
 
     async def stream_agent(
         self,
@@ -748,12 +1166,11 @@ class AgentService:
         file_paths: Optional[List[str]] = None,
         provider: str = "auto",
         conversation_id: Optional[int] = None,
+        approval_mode: str = "interactive",
     ) -> AsyncGenerator[Dict[str, Any], None]:
-        """Run the agent with real-time token streaming via manual loop."""
-
-        # ── Memory: load or create conversation ──
-        from app.services.conversation_service import ConversationService
+        """Run the unified agent harness with memory persistence and real-time SSE streaming."""
         from app.services.context_manager import ContextManager
+        from app.services.conversation_service import ConversationService
         from app.services.redis_memory import get_redis_memory
 
         workspace = await self.workspace_service.get_workspace(workspace_id, user_id)
@@ -773,69 +1190,16 @@ class AgentService:
         else:
             conversation = await conv_service.get_or_create_for_workspace(user_id, workspace_id)
 
-        # Create workspace-bound tools (16 tools)
-        tools = create_workspace_tools(self.workspace_service, workspace_id, user_id)
-        tool_map = {t.name: t for t in tools}
-
-        # Model routing
-        enriched_prompt = self._build_prompt_with_files(prompt, file_paths)
-        context_size = self._estimate_tokens(enriched_prompt)
-
-        try:
-            llm, model_name = self._get_llm(provider, context_size)
-            model_with_tools = llm.bind_tools(tools)
-        except Exception as e:
-            logger.error(f"Failed to initialize model or bind tools: {e}", exc_info=True)
-            yield {"type": "error", "message": f"Agent setup error: {str(e)}"}
-            return
-
-        yield {"type": "status", "status": "thinking", "model": model_name}
-
-        # ── Memory: load prior history and inject ──
-        history_msgs = await ctx_mgr.get_context_messages(conversation.id)
+        history_budget = get_model_context_budget(provider) // 2
+        history_msgs = await ctx_mgr.get_context_messages(
+            conversation.id, token_budget=history_budget, provider=provider
+        )
         lc_history = ctx_mgr.to_langchain_messages(history_msgs)
-        logger.info(f"Agent memory: injecting {len(lc_history)} prior messages for conv {conversation.id}")
+        logger.info("Agent memory: injecting %s prior messages for conv %s", len(lc_history), conversation.id)
 
-        # State — WITH MEMORY
-        messages = [
-            SystemMessage(content=AGENT_SYSTEM_PROMPT),
-            *lc_history,                    # ← INJECTED MEMORY
-            HumanMessage(content=enriched_prompt),
-        ]
-        iteration_count = 0
-        nudge_count = 0
-        MAX_NUDGES = 3
-        tools_used: set[str] = set()
-        # ── FIX 1: Track (tool_name, key_arg) pairs to deduplicate identical calls ──
-        tool_calls_made: set[tuple] = set()
-        EXPLORATION_TOOLS = {"list_files", "read_file", "read_file_lines", "search_code", "find_files"}
-        MUTATING_TOOLS = {
-            "write_file",
-            "patch_file",
-            "append_to_file",
-            "search_and_replace",
-            "delete_file",
-            "move_file",
-            "make_directory",
-            "run_command",
-            "install_package",
-        }
-        STALE_AFTER_MUTATION_TOOLS = {
-            "read_file",
-            "read_file_lines",
-            "list_files",
-            "search_code",
-            "find_files",
-            "get_git_status",
-            "run_tests",
-        }
-        collected_actions: List[AgentAction] = []
-        tool_calls_collected: list[dict] = []  # For memory persistence
-        inside_think = False
-        # ── FIX 2: Track last content to detect infinite repeat loops ──
-        last_full_content = ""
-        repeat_content_count = 0
-        MAX_REPEAT_CONTENT = 2  # If the agent emits the same text twice, break the loop
+        final_text = ""
+        model_used = provider
+        tool_calls_collected: list[dict[str, Any]] = []
         memory_saved = False
         stream_failed = False
 
@@ -843,7 +1207,7 @@ class AgentService:
             nonlocal memory_saved
             if memory_saved:
                 return
-            if not (last_full_content.strip() or tool_calls_collected):
+            if not (final_text.strip() or tool_calls_collected):
                 return
             memory_saved = True
             try:
@@ -854,340 +1218,86 @@ class AgentService:
                     summary = ContextManager.summarize_tool_output(
                         tc["name"], tc.get("args", {}), tc.get("output", "")
                     )
-                    await conv_service.add_message(
-                        conversation.id, "tool_summary", summary,
-                        metadata={"full_output": tc.get("output", "")[:2000], "tool_name": tc["name"]}
+                    meta = ContextManager.build_tool_metadata(
+                        tc["name"], tc.get("args", {}), tc.get("output", "")
                     )
-                    await redis_mem.push_message(conversation.id, "tool_summary", summary)
+                    await conv_service.add_message(
+                        conversation.id, "tool_summary", summary, metadata=meta
+                    )
+                    await redis_mem.push_message(conversation.id, "tool_summary", summary, metadata=meta)
 
-                final_text = last_full_content or ("Agent stopped before completion." if partial else "Agent completed.")
-                await conv_service.add_message(
-                    conversation.id, "assistant", final_text,
-                    metadata={"model_used": model_name, "partial": partial}
+                persisted_answer = final_text or (
+                    "Agent stopped before completion." if partial else "Agent completed."
                 )
-                await redis_mem.push_message(conversation.id, "assistant", final_text)
+                await conv_service.add_message(
+                    conversation.id,
+                    "assistant",
+                    persisted_answer,
+                    metadata={"model_used": model_used, "partial": partial},
+                )
+                await redis_mem.push_message(conversation.id, "assistant", persisted_answer)
 
                 msg_count = await conv_service.get_message_count(conversation.id)
                 if msg_count <= len(tool_calls_collected) + 3:
                     title = prompt[:40] + ("..." if len(prompt) > 40 else "")
                     await conv_service.update_title(conversation.id, title)
             except Exception as exc:
-                logger.warning(f"Failed to persist conversation memory: {exc}")
-
-        import asyncio
+                logger.warning("Failed to persist conversation memory: %s", exc)
 
         try:
-            while iteration_count < self.MAX_ITERATIONS:
-                iteration_count += 1
-                full_content = ""
-                logger.info(f"Agent streaming iteration {iteration_count}/{self.MAX_ITERATIONS}")
-
-                yield {"type": "status", "status": f"thinking (step {iteration_count})"}
-                
-                try:
-                    response_msg = await model_with_tools.ainvoke(messages)
-                except Exception as e:
+            async for event in self._run_workspace_loop(
+                workspace=workspace,
+                user_id=user_id,
+                prompt=prompt,
+                file_paths=file_paths,
+                provider=provider,
+                lc_history=lc_history,
+                conversation_id=conversation.id,
+                approval_mode=approval_mode,
+                interactive_approvals=True,
+            ):
+                etype = event.get("type")
+                if etype == "token":
+                    final_text += event.get("content", "")
+                    yield event
+                elif etype in ("tool_result", "tool_start", "approval_required"):
+                    yield event
+                elif etype == "status":
+                    model_used = event.get("model", model_used)
+                    yield event
+                elif etype == "error":
                     stream_failed = True
-                    yield {"type": "error", "message": f"LLM error: {str(e)}"}
-                    break
-
-                # Extract and clean text
-                full_content = _clean_think_tags(response_msg.content)
-
-                messages.append(response_msg)
-                
-                # Extract tool calls from the completed message
-                parsed_tool_calls = response_msg.tool_calls or []
-
-                # ── If tool calls, execute them but DO NOT stream text yet ──
-                # This is the key fix: intermediate text (before tools) is NOT
-                # streamed to the frontend. Only the FINAL text response (with
-                # no tool calls) gets streamed. This prevents duplication.
-                if parsed_tool_calls:
-                    for tc in parsed_tool_calls:
-                        tool_name = tc.get("name", "unknown")
-                        tool_args = tc.get("args", {})
-                        tool_id = tc.get("id") or f"call_{tool_name}_{iteration_count}"
-                        tools_used.add(tool_name)
-
-                        # Validate tool_args is a dict (some cloud models send strings)
-                        if not isinstance(tool_args, dict):
-                            try:
-                                tool_args = json.loads(str(tool_args))
-                            except (json.JSONDecodeError, TypeError):
-                                tool_args = {"input": str(tool_args)}
-
-                        # ── DEDUP: Skip if this exact tool+args was already called ──
-                        try:
-                            call_key = (tool_name, json.dumps(tool_args, sort_keys=True, default=str))
-                        except (TypeError, ValueError):
-                            call_key = (tool_name, str(tool_args))
-
-                        if call_key in tool_calls_made:
-                            logger.warning(f"Skipping duplicate tool call: {tool_name}({tool_args})")
-                            dup_msg = f"[System: You already called `{tool_name}` with these exact arguments. Try a different approach or provide your final answer now.]"
-                            yield {
-                                "type": "tool_result",
-                                "name": tool_name,
-                                "output": dup_msg,
-                            }
-                            messages.append(ToolMessage(
-                                content=dup_msg,
-                                name=tool_name,
-                                tool_call_id=tool_id,
-                            ))
-                            continue
-                        tool_calls_made.add(call_key)
-
-                        yield {
-                            "type": "tool_start",
-                            "name": tool_name,
-                            "args": tool_args,
-                        }
-
-                        # Execute the tool
-                        try:
-                            tool_func = tool_map.get(tool_name)
-                            if tool_func:
-                                result = await tool_func.ainvoke(tool_args)
-                                output_str = str(result)
-                            else:
-                                output_str = f"[Error: Unknown tool '{tool_name}']"
-                        except Exception as te:
-                            output_str = f"[Tool error: {str(te)}]"
-
-                        # Truncate long outputs
-                        if len(output_str) > 2000:
-                            output_str = output_str[:2000] + "... (truncated)"
-
-                        # Mutations invalidate cached reads/searches/test runs so the agent can re-verify.
-                        if tool_name in MUTATING_TOOLS:
-                            tool_calls_made = {
-                                existing
-                                for existing in tool_calls_made
-                                if existing[0] not in STALE_AFTER_MUTATION_TOOLS
-                            }
-
-                        yield {
-                            "type": "tool_result",
-                            "name": tool_name,
-                            "output": output_str,
-                        }
-
-                        # Collect for memory persistence
-                        tool_calls_collected.append({
-                            "name": tool_name,
-                            "args": tool_args,
-                            "output": output_str,
-                        })
-
-                        # Add tool result to conversation
-                        messages.append(ToolMessage(
-                            content=output_str,
-                            name=tool_name,
-                            tool_call_id=tool_id,
-                        ))
-
-                        # Collect modification actions to trigger editor refreshes
-                        # Include old and newly added tools
-                        if tool_name in ("write_file", "patch_file", "append_to_file", "search_and_replace", "delete_file", "move_file", "make_directory", "run_command"):
-                            action_type = {
-                                "write_file": "file_edit",
-                                "patch_file": "file_edit",
-                                "append_to_file": "file_edit",
-                                "search_and_replace": "file_edit",
-                                "delete_file": "file_delete",
-                                "move_file": "file_edit",
-                                "make_directory": "file_create",
-                                "run_command": "run_command",
-                            }[tool_name]
-                            
-                            # Handle different path argument names (e.g. from_path for move_file)
-                            action_path = None
-                            if isinstance(tool_args, dict):
-                                action_path = tool_args.get("path") or tool_args.get("to_path") or tool_args.get("from_path")
-                                
-                            collected_actions.append(AgentAction(
-                                type=action_type,
-                                path=action_path,
-                                content=tool_args.get("content") if isinstance(tool_args, dict) else None,
-                                command=tool_args.get("command") if isinstance(tool_args, dict) else None,
-                                description=f"{tool_name}: {action_path or tool_args.get('command', '') if isinstance(tool_args, dict) else ''}"
-                            ))
-
-                    # Continue to next iteration (agent sees tool results)
-                    continue
-
-                # ── Evaluate Nudges ONLY if no tools were called ──
-                # Softened: only nudge once, only on early iterations, only for very short answers.
-                # This prevents forcing unnecessary tool calls when the agent already has a valid answer.
-                has_used_any_tool = bool(tools_used)
-
-                should_nudge = (
-                    not has_used_any_tool and
-                    nudge_count < 1 and
-                    iteration_count <= 2 and
-                    len(full_content.strip()) < 100
-                )
-
-                if should_nudge:
-                    nudge_count += 1
-                    nudge_msg = (
-                        "SYSTEM: You haven't explored the workspace yet. "
-                        "If you need to inspect files, call a tool now. "
-                        "Otherwise, provide your final answer."
-                    )
-                    messages.append(HumanMessage(content=nudge_msg))
-                    yield {"type": "status", "status": "nudging"}
-                    continue
-
-                # ── No tool calls, No nudges: this is the FINAL text response ──
-                # NOW stream the text to the frontend (only once, no duplicates)
-                if full_content:
-                    # Dedup check: if model repeats itself or paraphrases, break
-                    is_duplicate = False
-                    if last_full_content:
-                        similarity = difflib.SequenceMatcher(None, full_content, last_full_content).ratio()
-                        if similarity > 0.85:
-                            is_duplicate = True
-                            
-                    if is_duplicate:
-                        repeat_content_count += 1
-                        if repeat_content_count >= MAX_REPEAT_CONTENT:
-                            logger.warning(f"Agent repeating similar text (similarity). Breaking loop.")
-                            break
-                    else:
-                        last_full_content = full_content
-                        repeat_content_count = 0
-                        words = full_content.split(" ")
-                        for word in words:
-                            yield {"type": "token", "content": word + " "}
-                            await asyncio.sleep(0.01)
-
-                # ── Agent finished (no tool calls, no nudge) ──
-                break
-
-            # If the agent didn't produce a proper text summary, force one more call
-            if not stream_failed and not last_full_content.strip():
-                try:
-                    logger.info("Agent didn't produce summary in stream — forcing summary call")
-                    summary_messages = messages + [
-                        HumanMessage(content="Now provide a clear, well-formatted markdown summary of everything you found and did. Do NOT call any tools, just respond with text.")
-                    ]
-                    
-                    yield {"type": "status", "status": "synthesizing", "model": model_name}
-                    
-                    inside_summary_think = False
-                    summary_parts: list[str] = []
-                    
-                    async for chunk in llm.astream(summary_messages):
-                        text = _extract_text_content(chunk.content)
-                        if text:
-                            if "<think>" in text:
-                                inside_summary_think = True
-                                text = text.split("<think>")[0]
-                            if "</think>" in text:
-                                inside_summary_think = False
-                                text = text.split("</think>", 1)[-1]
-                                
-                            if not inside_summary_think and text:
-                                summary_parts.append(text)
-                                yield {"type": "token", "content": text}
-
-                    if summary_parts:
-                        last_full_content = "".join(summary_parts)
-                                
-                except Exception as e:
-                    logger.warning(f"Summary streaming call failed: {e}")
-
-            await _persist_memory(partial=stream_failed)
-
-            # Stream complete
-            yield {
-                "type": "done",
-                "model_used": model_name,
-                "context_tokens_approx": context_size,
-                "actions": [a.model_dump() for a in collected_actions],
-                "conversation_id": conversation.id,
-            }
-
+                    yield event
+                elif etype == "_loop_complete":
+                    model_used = event.get("model_used", model_used)
+                    if event.get("final_text"):
+                        final_text = event["final_text"]
+                    tool_calls_collected = event.get("tool_calls_collected", [])
+                    await _persist_memory(partial=event.get("partial", False))
+                    yield {
+                        "type": "done",
+                        "model_used": model_used,
+                        "context_tokens_approx": event.get("context_tokens_approx", 0),
+                        "actions": event.get("actions", []),
+                        "conversation_id": conversation.id,
+                        "can_undo": event.get("can_undo", False),
+                        "can_redo": event.get("can_redo", False),
+                    }
         except Exception as e:
             stream_failed = True
             error_str = str(e)
-            logger.error(f"Agent streaming error: {e}", exc_info=True)
-
+            logger.error("Agent streaming error: %s", e, exc_info=True)
             if "429" in error_str or "rate" in error_str.lower():
-                yield {"type": "error", "message": f"Rate limit reached on {model_name}. Switch to another free model or retry shortly."}
+                yield {
+                    "type": "error",
+                    "message": f"Rate limit reached on {model_used}. Switch to another free model or retry shortly.",
+                }
             else:
                 yield {"type": "error", "message": f"Agent error: {error_str}"}
         finally:
-            await _persist_memory(partial=True)
+            await _persist_memory(partial=True if stream_failed else False)
 
-    def _build_response(self, state: AgentState, model_name: str, context_size: int) -> AgentResponse:
-        """Extract final response and actions from the agent state."""
-        messages = state["messages"]
-        explanation = ""
-        actions = []
-        steps = []
-
-        for msg in messages:
-            if isinstance(msg, AIMessage) and msg.tool_calls:
-                for tc in msg.tool_calls:
-                    steps.append(f"🔧 {tc['name']}({', '.join(f'{k}={repr(v)[:40]}' for k, v in tc['args'].items())})")
-
-        if steps:
-            logger.info(f"Agent took {len(steps)} tool steps: {steps}")
-
-        for msg in reversed(messages):
-            if isinstance(msg, AIMessage):
-                content = _clean_think_tags(msg.content) if msg.content else ""
-                if content and not msg.tool_calls:
-                    explanation = content
-                    break
-
-        if not explanation:
-            for msg in reversed(messages):
-                if isinstance(msg, AIMessage) and msg.content:
-                    content = _clean_think_tags(msg.content)
-                    if content:
-                        explanation = content
-                        break
-
-        if not explanation:
-            tool_summaries = []
-            for msg in messages:
-                if isinstance(msg, ToolMessage) and msg.content:
-                    tool_summaries.append(msg.content[:500])
-            if tool_summaries:
-                explanation = "Here's what I found:\n\n" + "\n\n".join(tool_summaries)
-
-        for msg in messages:
-            if isinstance(msg, AIMessage) and msg.tool_calls:
-                for tc in msg.tool_calls:
-                    name = tc["name"]
-                    args = tc["args"]
-                    if name in ("write_file", "delete_file", "run_command"):
-                        action_type = {
-                            "write_file": "file_edit",
-                            "delete_file": "file_delete",
-                            "run_command": "run_command",
-                        }[name]
-                        actions.append(AgentAction(
-                            type=action_type,
-                            path=args.get("path"),
-                            content=args.get("content"),
-                            command=args.get("command"),
-                            description=f"{name}: {args.get('path') or args.get('command', '')}"
-                        ))
-
-        return AgentResponse(
-            explanation=explanation or "Agent completed.",
-            actions=actions,
-            model_used=model_name,
-            context_tokens_approx=context_size,
-        )
-
-    # ── Action Application ───────────────────────────────────────
+    # ── Action Application (`/agent/apply`) ──────────────────────
 
     async def apply_actions(
         self,
@@ -1198,26 +1308,41 @@ class AgentService:
         """Apply approved actions to the workspace."""
         workspace = await self.workspace_service.get_workspace(workspace_id, user_id)
         if not workspace or workspace.status != "running":
-            return [AgentApplyResult(action=a, success=False, error="Workspace not running") for a in actions]
+            return [
+                AgentApplyResult(action=a, success=False, error="Workspace not running")
+                for a in actions
+            ]
 
-        results = []
-        for action in actions:
-            result = await self._apply_single(workspace, action, user_id)
-            results.append(result)
-        return results
+        return [await self._apply_single(workspace, action, user_id) for action in actions]
 
     async def _apply_single(self, workspace, action: AgentAction, user_id: int) -> AgentApplyResult:
-        """Apply a single action."""
+        """Apply a single action after deterministic PreToolUse security checks."""
         try:
+            mapped_tool = {
+                "file_edit": "write_file",
+                "file_create": "write_file",
+                "file_delete": "delete_file",
+                "run_command": "run_command",
+            }.get(action.type)
+            if mapped_tool:
+                check_args = {"path": action.path} if action.path else {"command": action.command or ""}
+                verdict = evaluate_pre_tool_use(mapped_tool, check_args, approval_mode="auto_all")
+                if verdict.decision == "deny":
+                    return AgentApplyResult(
+                        action=action,
+                        success=False,
+                        error=f"Blocked by PreToolUse policy: {verdict.reason}",
+                    )
+
             if action.type in ("file_edit", "file_create") and action.path and action.content is not None:
                 await self.workspace_service.write_file(workspace.id, user_id, action.path, action.content)
                 return AgentApplyResult(action=action, success=True, output=f"Updated {action.path}")
 
-            elif action.type == "file_delete" and action.path:
+            if action.type == "file_delete" and action.path:
                 await self.workspace_service.delete_file(workspace.id, user_id, action.path)
                 return AgentApplyResult(action=action, success=True, output=f"Deleted {action.path}")
 
-            elif action.type == "run_command" and action.command:
+            if action.type == "run_command" and action.command:
                 workspace_obj = await self.workspace_service.get_workspace(workspace.id, user_id)
                 if workspace_obj and workspace_obj.container_id:
                     proc = await asyncio.create_subprocess_exec(
@@ -1256,9 +1381,8 @@ class AgentService:
                     return AgentApplyResult(action=action, success=True, output=output)
                 return AgentApplyResult(action=action, success=False, error="No container")
 
-            else:
-                return AgentApplyResult(action=action, success=False, error=f"Invalid action: {action.type}")
+            return AgentApplyResult(action=action, success=False, error=f"Invalid action: {action.type}")
 
         except Exception as e:
-            logger.error(f"Failed to apply action {action.type}: {e}")
+            logger.error("Failed to apply action %s: %s", action.type, e)
             return AgentApplyResult(action=action, success=False, error=str(e))

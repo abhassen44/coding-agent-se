@@ -18,8 +18,8 @@ logger = logging.getLogger(__name__)
 class RedisMemory:
     """Sliding-window message buffer backed by Redis."""
 
-    SESSION_TTL = 7200   # 2 hours
-    MAX_MESSAGES = 15    # Keep at most this many messages per conversation
+    SESSION_TTL = 14400  # 4 hours
+    MAX_MESSAGES = 60    # Retain multi-step tool turns across active sessions
 
     def __init__(self, redis_url: Optional[str] = None):
         url = redis_url or get_settings().redis_url

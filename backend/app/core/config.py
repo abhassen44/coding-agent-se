@@ -54,6 +54,9 @@ class Settings(BaseSettings):
     workspace_base_image: str = "node:20-bookworm"
     workspace_memory_limit: str = "512m"
     workspace_cpu_quota: int = 100000
+    workspace_pids_limit: int = 128
+    workspace_network_disabled: bool = False
+    workspace_network_mode: str = ""
     max_workspaces_per_user: int = 1
     max_workspaces_global: int = 2
     preview_bind_host: str = "127.0.0.1"   # host interface for published preview ports

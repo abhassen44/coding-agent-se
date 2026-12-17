@@ -83,3 +83,23 @@ class FileCreateRequest(BaseModel):
 class FileDeleteRequest(BaseModel):
     """Delete file or directory."""
     path: str = Field(..., description="Path relative to workspace root")
+
+
+class WorkspaceUndoResponse(BaseModel):
+    """Result of undoing or redoing a workspace shadow-Git snapshot."""
+    restored: bool
+    can_undo: bool
+    can_redo: bool
+    changed_files: List[str] = []
+    message: str = ""
+
+
+class WorkspaceCheckpointStatusResponse(BaseModel):
+    """Available shadow-Git undo/redo checkpoints and current working diff."""
+    available: bool = False
+    can_undo: bool = False
+    can_redo: bool = False
+    undo_count: int = 0
+    redo_count: int = 0
+    changed_files: List[str] = []
+    diff: str = ""

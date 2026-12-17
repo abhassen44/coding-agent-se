@@ -314,21 +314,31 @@ class WorkspaceService:
             "8080/tcp": (bind_host, None),
         }
 
-        # Start container with volume mounted
+        # Start container with volume mounted and security hardening
+        run_kwargs: dict = {
+            "image": base_image,
+            "command": "sleep infinity",  # Keep alive
+            "volumes": {volume_name: {"bind": "/workspace", "mode": "rw"}},
+            "working_dir": "/workspace",
+            "name": f"ica_ws_{name}_{volume_name[-8:]}",
+            "detach": True,
+            "mem_limit": settings.workspace_memory_limit,
+            "cpu_period": 100000,
+            "cpu_quota": settings.workspace_cpu_quota,
+            "pids_limit": settings.workspace_pids_limit,
+            "cap_drop": ["ALL"],
+            "security_opt": ["no-new-privileges:true"],
+            "labels": {"ica.workspace": "true", "ica.user_id": str(user_id)},
+        }
+        if settings.workspace_network_disabled:
+            run_kwargs["network_disabled"] = True
+        else:
+            run_kwargs["ports"] = port_bindings
+            if settings.workspace_network_mode:
+                run_kwargs["network_mode"] = settings.workspace_network_mode
+
         try:
-            container = self.docker_client.containers.run(
-                image=base_image,
-                command="sleep infinity",  # Keep alive
-                volumes={volume_name: {"bind": "/workspace", "mode": "rw"}},
-                ports=port_bindings,
-                working_dir="/workspace",
-                name=f"ica_ws_{name}_{volume_name[-8:]}",
-                detach=True,
-                mem_limit=settings.workspace_memory_limit,
-                cpu_period=100000,
-                cpu_quota=settings.workspace_cpu_quota,
-                labels={"ica.workspace": "true", "ica.user_id": str(user_id)},
-            )
+            container = self.docker_client.containers.run(**run_kwargs)
         except Exception:
             with suppress(Exception):
                 self.docker_client.volumes.get(volume_name).remove(force=True)
@@ -631,32 +641,22 @@ class WorkspaceService:
         quoted_path = self._shell_quote(full_path)
         root_q = self._shell_quote(workspace.work_dir.rstrip("/"))
 
-        # Ensure parent directory exists
+        # Ensure parent directory exists, write via base64 with symlink check, and verify bytes in one exec
+        import base64
         parent_dir = "/".join(full_path.split("/")[:-1]) or workspace.work_dir
         parent_q = self._shell_quote(parent_dir)
-        await self._exec(
-            workspace.container_id,
-            f"mkdir -p -- {parent_q}",
-        )
-
-        # Write file using base64 encoding while enforcing symlink boundary in-place
-        import base64
         encoded = base64.b64encode(content.encode("utf-8")).decode("ascii")
-        await self._exec(
-            workspace.container_id,
-            f'ROOT=$(readlink -f -- {root_q}); PARENT=$(readlink -f -- {parent_q}); '
-            f'TARGET=$(readlink -f -- {quoted_path} 2>/dev/null || printf "%s" "$PARENT/$(basename -- {quoted_path})"); '
-            f'case "$PARENT" in "$ROOT"|"$ROOT"/*) '
-            f'case "$TARGET" in "$ROOT"|"$ROOT"/*) '
-            f'printf \'%s\' {self._shell_quote(encoded)} | base64 -d > {quoted_path} ;; '
-            f'*) echo "Path escapes workspace via symlink" >&2; exit 1 ;; esac ;; '
-            f'*) echo "Parent path escapes workspace via symlink" >&2; exit 1 ;; esac',
-        )
-
-        # Verify the exact byte length landed
         verify_out = await self._exec(
             workspace.container_id,
-            f"wc -c < {quoted_path}",
+            f'mkdir -p -- {parent_q} && '
+            f'ROOT=$(readlink -f -- {root_q}) && PARENT=$(readlink -f -- {parent_q}) && '
+            f'TARGET=$(readlink -f -- {quoted_path} 2>/dev/null || printf "%s" "$PARENT/$(basename -- {quoted_path})") && '
+            f'case "$PARENT" in "$ROOT"|"$ROOT"/*) '
+            f'case "$TARGET" in "$ROOT"|"$ROOT"/*) '
+            f'printf \'%s\' {self._shell_quote(encoded)} | base64 -d > {quoted_path} && '
+            f'wc -c < {quoted_path} ;; '
+            f'*) echo "Path escapes workspace via symlink" >&2; exit 1 ;; esac ;; '
+            f'*) echo "Parent path escapes workspace via symlink" >&2; exit 1 ;; esac',
         )
         expected_bytes = len(content.encode("utf-8"))
         try:
@@ -746,6 +746,31 @@ class WorkspaceService:
         workspace.last_accessed_at = datetime.utcnow()
         await self.db.commit()
         return {"path": path, "status": "deleted"}
+
+    async def undo_workspace(self, workspace_id: int, user_id: int):
+        """Restore the previous shadow Git checkpoint inside a running workspace."""
+        from app.services.shadow_git import undo_snapshot
+
+        workspace = await self._get_running(workspace_id, user_id)
+        result = await undo_snapshot(workspace.container_id)
+        await self.touch_activity(workspace)
+        return result
+
+    async def redo_workspace(self, workspace_id: int, user_id: int):
+        """Re-apply a previously undone shadow Git checkpoint inside a running workspace."""
+        from app.services.shadow_git import redo_snapshot
+
+        workspace = await self._get_running(workspace_id, user_id)
+        result = await redo_snapshot(workspace.container_id)
+        await self.touch_activity(workspace)
+        return result
+
+    async def get_workspace_checkpoints(self, workspace_id: int, user_id: int):
+        """Return shadow Git undo/redo status and current diff for a running workspace."""
+        from app.services.shadow_git import get_checkpoint_status
+
+        workspace = await self._get_running(workspace_id, user_id)
+        return await get_checkpoint_status(workspace.container_id)
 
     async def get_workspace_ports(self, workspace_id: int, user_id: int) -> dict[str, int]:
         """Get the mapped host ports for the workspace container."""
