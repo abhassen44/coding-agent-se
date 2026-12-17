@@ -173,15 +173,15 @@ export default function Sidebar() {
             ) : null}
 
             <aside
-                className={`fixed left-0 top-14 z-40 flex h-[calc(100vh-3.5rem)] w-56 flex-col border-r border-[#1F2233] bg-[#0E1019] transition-transform duration-200 ${
+                className={`fixed left-0 top-14 z-40 flex h-[calc(100vh-3.5rem)] w-56 flex-col border-r border-slate-400/15 bg-[#070910]/95 backdrop-blur-xl transition-transform duration-200 ${
                     isMobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
                 }`}
             >
-                <div className="p-3 border-b border-[#1F2233]">
+                <div className="border-b border-slate-400/15 p-3">
                     <button
                         type="button"
                         onClick={handleNewChat}
-                        className="flex w-full items-center justify-center gap-2 rounded-[2px] bg-[#6366F1] px-3 py-2.5 font-mono text-xs font-medium uppercase tracking-[0.08em] text-[#FFFFFF] transition-colors hover:bg-[#7C3AED]"
+                        className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#6366F1] px-3 py-2.5 font-mono text-xs font-medium uppercase tracking-[0.08em] text-[#FFFFFF] shadow-[0_0_16px_rgba(99,102,241,0.3)] transition-colors hover:bg-[#7C3AED]"
                     >
                         <Plus className="h-3.5 w-3.5" />
                         New Chat
@@ -189,7 +189,7 @@ export default function Sidebar() {
                 </div>
 
                 <nav className="flex-1 overflow-y-auto py-3">
-                    <ul className="space-y-0.5">
+                    <ul className="space-y-1 px-2">
                         {navItems.map((item) => {
                             const Icon = item.icon;
                             const isActive = pathname === item.href || (item.href !== "/" && pathname.startsWith(`${item.href}/`));
@@ -199,13 +199,13 @@ export default function Sidebar() {
                                     <Link
                                         href={item.href}
                                         onClick={() => setIsMobileOpen(false)}
-                                        className={`flex items-center gap-3 px-4 py-2.5 text-sm transition-colors ${
+                                        className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors ${
                                             isActive
-                                                ? "border-l-2 border-[#6366F1] bg-[#181C32] font-medium text-[#EEF1FA]"
-                                                : "border-l-2 border-transparent text-[#9BA3BC] hover:bg-[#141538]/40 hover:text-[#EEF1FA]"
+                                                ? "border border-[#6366F1]/40 bg-[#151A28] font-medium text-[#EEF1FA] shadow-[0_0_14px_rgba(99,102,241,0.2)]"
+                                                : "border border-transparent text-[#9BA3BC] hover:bg-[#0E111A] hover:text-[#EEF1FA]"
                                         }`}
                                     >
-                                        <Icon className={`h-4 w-4 shrink-0 ${isActive ? "text-[#6366F1]" : "text-[#666F8D]"}`} />
+                                        <Icon className={`h-4 w-4 shrink-0 ${isActive ? "text-[#22D3EE]" : "text-[#666F8D]"}`} />
                                         <span>{item.label}</span>
                                     </Link>
                                 </li>

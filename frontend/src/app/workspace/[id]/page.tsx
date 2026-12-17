@@ -1,8 +1,14 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import React, { Suspense, useState, useEffect, useCallback, useRef } from 'react';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { apiClient, WorkspaceResponse, FileNode, getErrorMessage } from '@/lib/api';
+import {
+    clearRecordedOpenFiles,
+    getRecordedOpenFiles,
+    normalizeWorkspaceFilePath,
+    setRecordedOpenFiles,
+} from '@/lib/workspaceTabs';
 import { FileExplorer } from '@/components/workspace/FileExplorer';
 import { EditorTabs, EditorTab } from '@/components/workspace/EditorTabs';
 import { CodeEditor } from '@/components/workspace/CodeEditor';
@@ -30,6 +36,8 @@ import {
     X
 } from 'lucide-react';
 import { BrandMark, MonoBadge, MonoBadgeVariant, SpectralDivider } from '@/components/ui';
+import { MotionSwitch } from '@/components/motion';
+import { RuntimeOrb3D } from '@/components/three/RuntimeOrb3D';
 
 type ResizeTarget = 'explorer' | 'preview' | 'ai' | 'terminal';
 
@@ -67,14 +75,12 @@ function ResizeHandle({
                 className={`group relative z-20 -mx-1 hidden h-full w-2 shrink-0 cursor-ew-resize select-none items-center justify-center sm:flex ${className}`}
             >
                 <span
-                    className={`pointer-events-none absolute inset-y-0 left-1/2 w-[2px] -translate-x-1/2 transition-colors ${
-                        active ? 'bg-[#6366F1]' : 'bg-transparent group-hover:bg-[#6366F1]/80'
-                    }`}
+                    className={`pointer-events-none absolute inset-y-0 left-1/2 w-[2px] -translate-x-1/2 transition-colors ${active ? 'bg-[#6366F1]' : 'bg-transparent group-hover:bg-[#6366F1]/80'
+                        }`}
                 />
                 <span
-                    className={`pointer-events-none relative h-8 w-[3px] transition-colors ${
-                        active ? 'bg-[#6366F1]' : 'bg-[#323663]/70 group-hover:bg-[#6366F1]'
-                    }`}
+                    className={`pointer-events-none relative h-8 w-[3px] transition-colors ${active ? 'bg-[#6366F1]' : 'bg-[#323663]/70 group-hover:bg-[#6366F1]'
+                        }`}
                 />
             </div>
         );
@@ -91,14 +97,12 @@ function ResizeHandle({
             className={`group relative z-20 -my-1 flex h-2 w-full shrink-0 cursor-ns-resize select-none items-center justify-center ${className}`}
         >
             <span
-                className={`pointer-events-none absolute inset-x-0 top-1/2 h-[2px] -translate-y-1/2 transition-colors ${
-                    active ? 'bg-[#6366F1]' : 'bg-transparent group-hover:bg-[#6366F1]/80'
-                }`}
+                className={`pointer-events-none absolute inset-x-0 top-1/2 h-[2px] -translate-y-1/2 transition-colors ${active ? 'bg-[#6366F1]' : 'bg-transparent group-hover:bg-[#6366F1]/80'
+                    }`}
             />
             <span
-                className={`pointer-events-none relative h-[3px] w-10 transition-colors ${
-                    active ? 'bg-[#6366F1]' : 'bg-[#323663]/70 group-hover:bg-[#6366F1]'
-                }`}
+                className={`pointer-events-none relative h-[3px] w-10 transition-colors ${active ? 'bg-[#6366F1]' : 'bg-[#323663]/70 group-hover:bg-[#6366F1]'
+                    }`}
             />
         </div>
     );
@@ -115,10 +119,13 @@ interface FileChangeOptions {
     refreshOpenEditors?: boolean;
 }
 
-export default function WorkspacePage() {
+function WorkspacePageContent() {
     const params = useParams();
     const router = useRouter();
+    const searchParams = useSearchParams();
     const id = parseInt(params.id as string);
+    const requestedFileParam = searchParams.get('file');
+    const alreadyOpenParam = searchParams.get('alreadyOpen') === '1';
 
     // Workspace state
     const [workspace, setWorkspace] = useState<WorkspaceResponse | null>(null);
@@ -147,6 +154,7 @@ export default function WorkspacePage() {
     const [aiPanelWidth, setAiPanelWidth] = useState(DEFAULT_AI_WIDTH);
     const [activeResize, setActiveResize] = useState<ResizeTarget | null>(null);
     const [actionError, setActionError] = useState<string | null>(null);
+    const [fileNotice, setFileNotice] = useState<string | null>(null);
 
     // Save toast state
     const [showSaveToast, setShowSaveToast] = useState(false);
@@ -155,6 +163,15 @@ export default function WorkspacePage() {
     const ideBodyRef = useRef<HTMLDivElement>(null);
     const ideRowRef = useRef<HTMLDivElement>(null);
     const dragCleanupRef = useRef<(() => void) | null>(null);
+    const fileNoticeTimerRef = useRef<NodeJS.Timeout | null>(null);
+    const tabsInitializedRef = useRef<number | null>(null);
+    const handledQueryKeyRef = useRef<string | null>(null);
+
+    const showFileNotice = useCallback((message: string) => {
+        setFileNotice(message);
+        if (fileNoticeTimerRef.current) clearTimeout(fileNoticeTimerRef.current);
+        fileNoticeTimerRef.current = setTimeout(() => setFileNotice(null), 5000);
+    }, []);
     const panelSizesRef = useRef({
         explorerWidth,
         previewWidth,
@@ -244,6 +261,7 @@ export default function WorkspacePage() {
     useEffect(() => {
         return () => {
             dragCleanupRef.current?.();
+            if (fileNoticeTimerRef.current) clearTimeout(fileNoticeTimerRef.current);
         };
     }, []);
 
@@ -262,10 +280,10 @@ export default function WorkspacePage() {
             target === 'explorer'
                 ? snapshot.explorerWidth
                 : target === 'preview'
-                  ? snapshot.previewWidth
-                  : target === 'ai'
-                    ? snapshot.aiPanelWidth
-                    : snapshot.terminalHeight;
+                    ? snapshot.previewWidth
+                    : target === 'ai'
+                        ? snapshot.aiPanelWidth
+                        : snapshot.terminalHeight;
 
         const cursor = target === 'terminal' ? 'ns-resize' : 'ew-resize';
         setActiveResize(target);
@@ -277,9 +295,9 @@ export default function WorkspacePage() {
                 const maxExplorer = Math.max(
                     160,
                     rowWidth -
-                        (snapshot.showPreview ? snapshot.previewWidth : 0) -
-                        (snapshot.showAI ? snapshot.aiPanelWidth : 0) -
-                        MIN_EDITOR_WIDTH
+                    (snapshot.showPreview ? snapshot.previewWidth : 0) -
+                    (snapshot.showAI ? snapshot.aiPanelWidth : 0) -
+                    MIN_EDITOR_WIDTH
                 );
                 const next = Math.min(Math.max(initialValue + (ev.clientX - startX), 160), maxExplorer);
                 setExplorerWidth(next);
@@ -287,9 +305,9 @@ export default function WorkspacePage() {
                 const maxPreview = Math.max(
                     240,
                     rowWidth -
-                        (snapshot.showExplorer ? snapshot.explorerWidth : 0) -
-                        (snapshot.showAI ? snapshot.aiPanelWidth : 0) -
-                        MIN_EDITOR_WIDTH
+                    (snapshot.showExplorer ? snapshot.explorerWidth : 0) -
+                    (snapshot.showAI ? snapshot.aiPanelWidth : 0) -
+                    MIN_EDITOR_WIDTH
                 );
                 const next = Math.min(Math.max(initialValue + (startX - ev.clientX), 240), maxPreview);
                 setPreviewWidth(next);
@@ -297,9 +315,9 @@ export default function WorkspacePage() {
                 const maxAI = Math.max(
                     260,
                     rowWidth -
-                        (snapshot.showExplorer ? snapshot.explorerWidth : 0) -
-                        (snapshot.showPreview ? snapshot.previewWidth : 0) -
-                        MIN_EDITOR_WIDTH
+                    (snapshot.showExplorer ? snapshot.explorerWidth : 0) -
+                    (snapshot.showPreview ? snapshot.previewWidth : 0) -
+                    MIN_EDITOR_WIDTH
                 );
                 const next = Math.min(Math.max(initialValue + (startX - ev.clientX), 260), maxAI);
                 setAiPanelWidth(next);
@@ -420,6 +438,115 @@ export default function WorkspacePage() {
         };
     }, [id]);
 
+    // Sync open file tabs to localStorage only after initial restoration completes
+    useEffect(() => {
+        if (tabsInitializedRef.current !== id) return;
+        setRecordedOpenFiles(id, Object.keys(openFiles));
+    }, [id, openFiles]);
+
+    // Restore persisted tabs and handle ?file= deep-links from /repository
+    useEffect(() => {
+        if (status !== 'running' || isNaN(id)) return;
+        const reqNorm = requestedFileParam ? normalizeWorkspaceFilePath(requestedFileParam) : '';
+        const queryKey = `${id}:${reqNorm}:${alreadyOpenParam ? '1' : '0'}`;
+
+        if (tabsInitializedRef.current === id && handledQueryKeyRef.current === queryKey) {
+            return;
+        }
+
+        let cancelled = false;
+        const syncInitialAndRequestedFile = async () => {
+            const savedPaths =
+                tabsInitializedRef.current === id
+                    ? Object.keys(openFilesRef.current)
+                    : getRecordedOpenFiles(id);
+
+            const restoredMap: Record<string, OpenFile> = { ...openFilesRef.current };
+            let wasAlreadyOpen = alreadyOpenParam;
+
+            if (tabsInitializedRef.current !== id && savedPaths.length > 0) {
+                await Promise.all(
+                    savedPaths.map(async (savedPath) => {
+                        if (restoredMap[savedPath]) return;
+                        try {
+                            const data = await apiClient.readWorkspaceFile(id, savedPath);
+                            restoredMap[savedPath] = {
+                                path: savedPath,
+                                content: data.content,
+                                originalContent: data.content,
+                                language: data.language,
+                            };
+                        } catch {
+                            // Ignore files that no longer exist inside the container
+                        }
+                    })
+                );
+            }
+
+            if (cancelled) return;
+
+            let targetKeyToActivate: string | null = null;
+
+            if (reqNorm) {
+                const matchedExistingKey = Object.keys(restoredMap).find(
+                    (k) => normalizeWorkspaceFilePath(k) === reqNorm
+                );
+                if (matchedExistingKey) {
+                    wasAlreadyOpen = true;
+                    targetKeyToActivate = matchedExistingKey;
+                } else {
+                    try {
+                        const data = await apiClient.readWorkspaceFile(id, reqNorm);
+                        if (cancelled) return;
+                        restoredMap[reqNorm] = {
+                            path: reqNorm,
+                            content: data.content,
+                            originalContent: data.content,
+                            language: data.language,
+                        };
+                        targetKeyToActivate = reqNorm;
+                    } catch (err) {
+                        if (!cancelled) {
+                            setActionError(
+                                getErrorMessage(err, `Could not open "${reqNorm}" in workspace`)
+                            );
+                        }
+                    }
+                }
+            }
+
+            if (cancelled) return;
+
+            tabsInitializedRef.current = id;
+            handledQueryKeyRef.current = queryKey;
+
+            if (Object.keys(restoredMap).length > 0) {
+                setOpenFiles(restoredMap);
+                setRecordedOpenFiles(id, Object.keys(restoredMap));
+                if (targetKeyToActivate) {
+                    setActivePath(targetKeyToActivate);
+                } else {
+                    const first = Object.keys(restoredMap)[0];
+                    if (first) setActivePath((prev) => prev || first);
+                }
+            }
+
+            if (reqNorm && wasAlreadyOpen && targetKeyToActivate) {
+                showFileNotice(`File "${targetKeyToActivate}" is already open in the workspace.`);
+            }
+
+            if (reqNorm && typeof window !== 'undefined') {
+                window.history.replaceState(null, '', `/workspace/${id}`);
+            }
+        };
+
+        void syncInitialAndRequestedFile();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [status, id, requestedFileParam, alreadyOpenParam, showFileNotice]);
+
     // --- Workspace Actions ---
 
     const handleAction = async (action: 'start' | 'stop' | 'destroy') => {
@@ -445,8 +572,12 @@ export default function WorkspacePage() {
                 setStatus('stopped');
                 setOpenFiles({});
                 setActivePath(null);
+                clearRecordedOpenFiles(id);
+                tabsInitializedRef.current = null;
+                handledQueryKeyRef.current = null;
             } else if (action === 'destroy') {
                 await apiClient.destroyWorkspace(id);
+                clearRecordedOpenFiles(id);
                 router.push('/repository');
             }
         } catch (error) {
@@ -461,8 +592,13 @@ export default function WorkspacePage() {
         if (node.type === 'dir') return; // Tree handles expansion now
 
         // Already open?
-        if (openFiles[node.path]) {
-            setActivePath(node.path);
+        const normalizedTarget = normalizeWorkspaceFilePath(node.path);
+        const existingKey = Object.keys(openFiles).find(
+            (k) => normalizeWorkspaceFilePath(k) === normalizedTarget
+        );
+        if (existingKey) {
+            setActivePath(existingKey);
+            showFileNotice(`File "${existingKey}" is already open in the workspace.`);
             return;
         }
 
@@ -493,7 +629,7 @@ export default function WorkspacePage() {
             await apiClient.createWorkspaceFile(id, newPath, isDir);
             // Refresh root tree
             fetchFiles('.');
-            
+
             if (!isDir) {
                 setOpenFiles(prev => ({
                     ...prev,
@@ -515,7 +651,7 @@ export default function WorkspacePage() {
         try {
             await apiClient.deleteWorkspaceFile(id, path);
             fetchFiles('.');
-            
+
             if (openFilesRef.current[path]) {
                 closeFileSilently(path);
             }
@@ -655,7 +791,7 @@ export default function WorkspacePage() {
     }));
 
     const activeFile = activePath ? openFiles[activePath] : null;
-    
+
     // Detect language for status bar
     const getLanguageLabel = (path: string) => {
         const ext = path.split('.').pop()?.toLowerCase();
@@ -690,36 +826,35 @@ export default function WorkspacePage() {
         status === 'running'
             ? 'emerald'
             : status === 'stopped'
-              ? 'periwinkle'
-              : status === 'error'
-                ? 'vermilion'
-                : 'amber';
+                ? 'periwinkle'
+                : status === 'error'
+                    ? 'vermilion'
+                    : 'amber';
 
     return (
         <div className="flex h-screen w-full flex-col overflow-hidden bg-[#07080D] text-[#EEF1FA]">
             {/* Transparent full-viewport drag shield prevents iframes/Monaco from swallowing resize events */}
             {activeResize && (
                 <div
-                    className={`fixed inset-0 z-50 select-none ${
-                        activeResize === 'terminal' ? 'cursor-ns-resize' : 'cursor-ew-resize'
-                    }`}
+                    className={`fixed inset-0 z-50 select-none ${activeResize === 'terminal' ? 'cursor-ns-resize' : 'cursor-ew-resize'
+                        }`}
                 />
             )}
 
             {/* Top 48px Non-Wrapping IDE Toolbar */}
-            <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-[#1F2233] bg-[#07080D] px-3 whitespace-nowrap overflow-x-auto no-scrollbar">
+            <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-slate-400/15 bg-[#070910] px-3 whitespace-nowrap overflow-x-auto no-scrollbar">
                 <div className="flex shrink-0 items-center gap-2.5">
                     <button
                         type="button"
                         onClick={() => router.push('/workspace')}
-                        className="inline-flex h-7 items-center gap-1.5 border border-[#323663] bg-[#0E1019] px-2.5 font-mono text-xs text-[#9BA3BC] transition-colors hover:border-[#6366F1] hover:text-[#EEF1FA]"
+                        className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-slate-400/20 bg-[#0E111A] px-2.5 font-mono text-xs text-[#9BA3BC] transition-colors hover:border-[#6366F1] hover:text-[#EEF1FA]"
                         title="Back to Workspaces"
                     >
                         <ArrowLeft className="h-3.5 w-3.5" />
                         <span>Workspaces</span>
                     </button>
 
-                    <div className="h-4 w-px bg-[#1F2233]" />
+                    <div className="h-4 w-px bg-slate-400/15" />
 
                     <div className="flex shrink-0 items-center gap-2">
                         <BrandMark size="sm" label="" />
@@ -729,42 +864,31 @@ export default function WorkspacePage() {
                     </div>
 
                     {workspace?.base_image ? (
-                        <span className="hidden border border-[#1F2233] bg-[#0E1019] px-2 py-0.5 font-mono text-[11px] text-[#9BA3BC] md:inline-block">
+                        <span className="hidden rounded-md border border-slate-400/15 bg-[#0E111A] px-2 py-0.5 font-mono text-[11px] text-[#9BA3BC] md:inline-block">
                             {workspace.base_image}
                         </span>
                     ) : null}
 
-                    <MonoBadge variant={statusBadgeVariant} pulseDot={status === 'running'}>
-                        {status.toUpperCase()}
-                    </MonoBadge>
+                    <div className="flex items-center gap-1.5">
+                        <RuntimeOrb3D status={status} size="sm" />
+                        <MonoBadge variant={statusBadgeVariant} pulseDot={status === 'running'}>
+                            {status.toUpperCase()}
+                        </MonoBadge>
+                    </div>
                 </div>
 
                 {/* Center Code | Split Preview Mode Switcher */}
                 {status === 'running' && (
-                    <div className="hidden h-7 shrink-0 items-center border border-[#1F2233] bg-[#0E1019] sm:flex">
-                        <button
-                            type="button"
-                            onClick={() => setShowPreview(false)}
-                            className={`h-full border-b-2 px-3 font-mono text-xs transition-colors ${
-                                !showPreview
-                                    ? 'border-[#6366F1] bg-[#07080D] text-[#EEF1FA]'
-                                    : 'border-transparent text-[#9BA3BC] hover:text-[#EEF1FA]'
-                            }`}
-                        >
-                            Code
-                        </button>
-                        <div className="h-full w-px bg-[#1F2233]" />
-                        <button
-                            type="button"
-                            onClick={() => setShowPreview(true)}
-                            className={`h-full border-b-2 px-3 font-mono text-xs transition-colors ${
-                                showPreview
-                                    ? 'border-[#6366F1] bg-[#07080D] text-[#EEF1FA]'
-                                    : 'border-transparent text-[#9BA3BC] hover:text-[#EEF1FA]'
-                            }`}
-                        >
-                            Split Preview
-                        </button>
+                    <div className="hidden shrink-0 sm:flex">
+                        <MotionSwitch
+                            layoutId="workspace-ide-preview-mode"
+                            value={showPreview ? 'split' : 'code'}
+                            onChange={(val) => setShowPreview(val === 'split')}
+                            options={[
+                                { value: 'code', label: 'Code' },
+                                { value: 'split', label: 'Split Preview' },
+                            ]}
+                        />
                     </div>
                 )}
 
@@ -773,7 +897,7 @@ export default function WorkspacePage() {
                         <button
                             type="button"
                             onClick={() => handleAction('start')}
-                            className="inline-flex h-7 items-center gap-1.5 bg-[#6366F1] px-3 font-mono text-xs font-medium text-[#FFFFFF] transition-colors hover:bg-[#7C3AED]"
+                            className="inline-flex h-7 items-center gap-1.5 rounded-lg bg-[#6366F1] px-3 font-mono text-xs font-medium text-[#EEF1FA] shadow-[0_0_16px_rgba(99,102,241,0.35)] transition-colors hover:bg-[#7C3AED]"
                         >
                             <Play className="h-3.5 w-3.5" /> Start
                         </button>
@@ -787,14 +911,14 @@ export default function WorkspacePage() {
                                     type="button"
                                     onClick={handleSaveFile}
                                     disabled={!activeFile || activeFile.content === activeFile.originalContent}
-                                    className="inline-flex h-7 items-center gap-1.5 border border-[#323663] bg-[#0E1019] px-2.5 font-mono text-xs text-[#EEF1FA] transition-colors hover:border-[#6366F1] disabled:cursor-not-allowed disabled:opacity-40"
+                                    className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-slate-400/20 bg-[#0E111A] px-2.5 font-mono text-xs text-[#EEF1FA] transition-colors hover:border-[#6366F1] disabled:cursor-not-allowed disabled:opacity-40"
                                     title="Save (Ctrl+S)"
                                 >
                                     Save (Ctrl+S)
                                 </button>
 
                                 {showSaveToast && (
-                                    <div className="animate-fade-in-down absolute -bottom-9 left-1/2 z-50 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap bg-[#34D399] px-3 py-1 font-mono text-xs font-bold text-[#07080D]">
+                                    <div className="animate-fade-in-down absolute -bottom-9 left-1/2 z-50 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-md bg-[#34D399] px-3 py-1 font-mono text-xs font-bold text-[#05060B]">
                                         <Check className="h-3.5 w-3.5" /> SAVED
                                     </div>
                                 )}
@@ -803,11 +927,10 @@ export default function WorkspacePage() {
                             <button
                                 type="button"
                                 onClick={() => setShowExplorer((prev) => !prev)}
-                                className={`inline-flex h-7 items-center gap-1.5 border px-2 font-mono text-xs transition-colors ${
-                                    showExplorer
+                                className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2 font-mono text-xs transition-colors ${showExplorer
                                         ? 'border-[#6366F1] bg-[#6366F1]/20 text-[#93C5FD]'
-                                        : 'border-[#1F2233] bg-[#0E1019] text-[#9BA3BC] hover:border-[#6366F1] hover:text-[#EEF1FA]'
-                                }`}
+                                        : 'border-slate-400/15 bg-[#0E111A] text-[#9BA3BC] hover:border-[#6366F1] hover:text-[#EEF1FA]'
+                                    }`}
                                 title={showExplorer ? 'Hide Explorer' : 'Show Explorer'}
                                 aria-label={showExplorer ? 'Hide Explorer' : 'Show Explorer'}
                             >
@@ -818,7 +941,7 @@ export default function WorkspacePage() {
                             <button
                                 type="button"
                                 onClick={() => fetchFiles('.')}
-                                className="inline-flex h-7 w-7 items-center justify-center border border-[#1F2233] bg-[#0E1019] text-[#9BA3BC] transition-colors hover:border-[#6366F1] hover:text-[#EEF1FA]"
+                                className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-400/15 bg-[#0E111A] text-[#9BA3BC] transition-colors hover:border-[#6366F1] hover:text-[#EEF1FA]"
                                 title="Refresh file tree"
                                 aria-label="Refresh file tree"
                             >
@@ -828,11 +951,10 @@ export default function WorkspacePage() {
                             <button
                                 type="button"
                                 onClick={() => setShowTerminal(!showTerminal)}
-                                className={`inline-flex h-7 items-center gap-1.5 border px-2.5 font-mono text-xs transition-colors ${
-                                    showTerminal
+                                className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 font-mono text-xs transition-colors ${showTerminal
                                         ? 'border-[#6366F1] bg-[#6366F1]/20 text-[#93C5FD]'
-                                        : 'border-[#1F2233] bg-[#0E1019] text-[#9BA3BC] hover:border-[#6366F1] hover:text-[#EEF1FA]'
-                                }`}
+                                        : 'border-slate-400/15 bg-[#0E111A] text-[#9BA3BC] hover:border-[#6366F1] hover:text-[#EEF1FA]'
+                                    }`}
                                 title={showTerminal ? 'Hide Terminal' : 'Show Terminal'}
                             >
                                 <TerminalIcon className="h-3.5 w-3.5" />
@@ -843,11 +965,10 @@ export default function WorkspacePage() {
                             <button
                                 type="button"
                                 onClick={() => setShowAI(!showAI)}
-                                className={`inline-flex h-7 items-center gap-1.5 border px-2.5 font-mono text-xs transition-colors ${
-                                    showAI
+                                className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 font-mono text-xs transition-colors ${showAI
                                         ? 'border-[#6366F1] bg-[#6366F1]/20 text-[#93C5FD]'
-                                        : 'border-[#1F2233] bg-[#0E1019] text-[#9BA3BC] hover:border-[#6366F1] hover:text-[#EEF1FA]'
-                                }`}
+                                        : 'border-slate-400/15 bg-[#0E111A] text-[#9BA3BC] hover:border-[#6366F1] hover:text-[#EEF1FA]'
+                                    }`}
                                 title={showAI ? 'Hide Agent Copilot' : 'Show Agent Copilot'}
                             >
                                 <Sparkles className="h-3.5 w-3.5" />
@@ -858,23 +979,22 @@ export default function WorkspacePage() {
                             <button
                                 type="button"
                                 onClick={() => setShowPreview(!showPreview)}
-                                className={`inline-flex h-7 items-center gap-1.5 border px-2.5 font-mono text-xs transition-colors sm:hidden ${
-                                    showPreview
+                                className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 font-mono text-xs transition-colors sm:hidden ${showPreview
                                         ? 'border-[#34D399] bg-[#34D399]/15 text-[#34D399]'
-                                        : 'border-[#1F2233] bg-[#0E1019] text-[#9BA3BC]'
-                                }`}
+                                        : 'border-slate-400/15 bg-[#0E111A] text-[#9BA3BC]'
+                                    }`}
                                 title={showPreview ? 'Hide Preview' : 'Show Preview'}
                             >
                                 <ExternalLink className="h-3.5 w-3.5" />
                                 <span>Preview</span>
                             </button>
 
-                            <div className="mx-0.5 h-4 w-px bg-[#1F2233]" />
+                            <div className="mx-0.5 h-4 w-px bg-slate-400/15" />
 
                             <button
                                 type="button"
                                 onClick={() => handleAction('stop')}
-                                className="inline-flex h-7 items-center gap-1.5 border border-[#1F2233] bg-[#0E1019] px-2.5 font-mono text-xs text-[#EEF1FA] transition-colors hover:border-[#F59E0B] hover:text-[#F59E0B]"
+                                className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-slate-400/15 bg-[#0E111A] px-2.5 font-mono text-xs text-[#EEF1FA] transition-colors hover:border-[#F59E0B] hover:text-[#F59E0B]"
                             >
                                 <Square className="h-3 w-3" /> Stop
                             </button>
@@ -884,7 +1004,7 @@ export default function WorkspacePage() {
                     <button
                         type="button"
                         onClick={() => handleAction('destroy')}
-                        className="inline-flex h-7 items-center gap-1.5 bg-[#FF5543] px-2.5 font-mono text-xs font-semibold text-[#FFFFFF] transition-colors hover:bg-[#E04332]"
+                        className="inline-flex h-7 items-center gap-1.5 rounded-lg bg-[#FF5543] px-2.5 font-mono text-xs font-semibold text-[#EEF1FA] transition-colors hover:bg-[#E04332]"
                         title="Delete Workspace Completely"
                     >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -904,6 +1024,26 @@ export default function WorkspacePage() {
                         onClick={() => setActionError(null)}
                         className="shrink-0 p-0.5 text-[#FFB4A9] transition-colors hover:text-[#EEF1FA]"
                         aria-label="Dismiss error"
+                    >
+                        <X className="h-3.5 w-3.5" />
+                    </button>
+                </div>
+            )}
+
+            {fileNotice && (
+                <div
+                    role="status"
+                    className="flex shrink-0 items-center justify-between gap-3 border-b border-[#22D3EE]/50 bg-[#0E1629] px-4 py-1.5 font-mono text-xs text-[#93C5FD]"
+                >
+                    <div className="flex items-center gap-2 min-w-0">
+                        <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#22D3EE]" />
+                        <span className="truncate">{fileNotice}</span>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => setFileNotice(null)}
+                        className="shrink-0 p-0.5 text-[#93C5FD] transition-colors hover:text-[#EEF1FA]"
+                        aria-label="Dismiss file notice"
                     >
                         <X className="h-3.5 w-3.5" />
                     </button>
@@ -961,9 +1101,8 @@ export default function WorkspacePage() {
 
                             {/* Center Editor + Split Live Preview */}
                             <div
-                                className={`h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[#090B12] ${
-                                    showAI ? 'hidden sm:flex' : 'flex'
-                                }`}
+                                className={`h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[#090B12] ${showAI ? 'hidden sm:flex' : 'flex'
+                                    }`}
                             >
                                 <EditorTabs
                                     tabs={tabs}
@@ -974,9 +1113,8 @@ export default function WorkspacePage() {
 
                                 <div className="relative flex min-h-0 flex-1 overflow-hidden">
                                     <div
-                                        className={`relative h-full min-h-0 min-w-0 flex-1 ${
-                                            showPreview ? 'hidden sm:block' : 'block'
-                                        }`}
+                                        className={`relative h-full min-h-0 min-w-0 flex-1 ${showPreview ? 'hidden sm:block' : 'block'
+                                            }`}
                                     >
                                         {activeFile ? (
                                             <CodeEditor
@@ -1118,5 +1256,19 @@ export default function WorkspacePage() {
                 )}
             </div>
         </div>
+    );
+}
+
+export default function WorkspacePage() {
+    return (
+        <Suspense
+            fallback={
+                <div className="flex h-screen items-center justify-center bg-[#07080D] text-[#9BA3BC]">
+                    <Loader2 className="h-7 w-7 animate-spin text-[#6366F1]" />
+                </div>
+            }
+        >
+            <WorkspacePageContent />
+        </Suspense>
     );
 }

@@ -22,6 +22,7 @@ import {
 import { apiClient } from "@/lib/api";
 import { getJwtPayload, useAuthToken } from "@/lib/auth";
 import { BrandMark, MonoBadge, SharpButton } from "@/components/ui";
+import { BorderBeam, StatusBarPill } from "@/components/motion";
 
 interface Suggestion {
     type: "recent" | "page" | "repo";
@@ -400,24 +401,31 @@ export default function TopNav() {
 
     if (isLanding) {
         return (
-            <div className="sticky top-0 z-50 w-full bg-[#07080D]/95 backdrop-blur-sm">
+            <div className="sticky top-0 z-50 w-full bg-[#05060B]/75 backdrop-blur-xl">
                 {/* 32px Top Announcement Strip */}
                 <Link
                     href="/execute"
-                    className="flex h-8 w-full items-center justify-center border-b border-[#FF5543]/30 bg-[#3A0B0B] px-4 text-center font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[#FFDAD5] transition-colors hover:bg-[#491010]"
+                    className="flex h-8 w-full items-center justify-center border-b border-[#6366F1]/25 bg-[#0B1024]/90 px-4 text-center font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[#93C5FD] transition-colors hover:bg-[#111936] hover:text-[#EEF1FA]"
                 >
                     <span className="truncate">
-                        AI CODE ENGINE V2.4 · ISOLATED DOCKER EXECUTION &amp; RAG CONTEXT LIVE -&gt;
+                        FRONTEND 2 // 3D MOTION FLOWS, DOCKER SANDBOX &amp; AST VECTOR RAG LIVE -&gt;
                     </span>
                 </Link>
 
-                {/* 56px Inset Architectural Navbar */}
-                <header className="w-full border-b border-[#1F2233]">
-                    <div className="mx-auto flex h-14 max-w-[1280px] items-center justify-between border-x border-[#1F2233] px-4 sm:px-6">
-                        <div className="flex items-center gap-8">
+                {/* 56px Translucent Dark Navbar */}
+                <header className="w-full border-b border-slate-400/15">
+                    <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6">
+                        <div className="flex items-center gap-6">
                             <Link href="/" aria-label="ICA Home">
                                 <BrandMark label="ICA" />
                             </Link>
+
+                            <StatusBarPill
+                                label="Workspace: Active"
+                                detail="Local RAG"
+                                status="online"
+                                className="hidden lg:inline-flex"
+                            />
 
                             <nav className="hidden items-center gap-6 md:flex" aria-label="Primary navigation">
                                 {LANDING_LINKS.map((item) => {
@@ -428,7 +436,7 @@ export default function TopNav() {
                                             href={item.href}
                                             className={`relative py-4 text-sm font-medium transition-colors ${
                                                 active
-                                                    ? "text-[#EEF1FA] after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-gradient-to-r after:from-[#8B5CF6] after:to-[#EC4899]"
+                                                    ? "text-[#EEF1FA] after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-gradient-to-r after:from-[#6366F1] after:to-[#22D3EE]"
                                                     : "text-[#9BA3BC] hover:text-[#EEF1FA]"
                                             }`}
                                         >
@@ -449,7 +457,7 @@ export default function TopNav() {
                                         setShowSuggestions(true);
                                     }, 20);
                                 }}
-                                className="hidden sm:inline-flex items-center gap-2 border border-[#1F2233] bg-[#0E1019] px-2.5 py-1.5 font-mono text-[11px] text-[#9BA3BC] transition-colors hover:border-[#6366F1] hover:text-[#EEF1FA]"
+                                className="hidden sm:inline-flex items-center gap-2 rounded-lg border border-slate-400/15 bg-[#0E111A]/90 px-2.5 py-1.5 font-mono text-[11px] text-[#9BA3BC] transition-colors hover:border-[#6366F1]/60 hover:text-[#EEF1FA]"
                                 aria-label="Open command search"
                             >
                                 <Search className="h-3.5 w-3.5" />
@@ -457,25 +465,29 @@ export default function TopNav() {
                             </button>
 
                             {isLoggedIn ? (
-                                <SharpButton href="/dashboard" variant="ghost" radius="sharp" size="sm">
+                                <SharpButton href="/dashboard" variant="ghost" radius="cta" size="sm">
                                     Command Hub
                                 </SharpButton>
                             ) : (
-                                <SharpButton href="/login" variant="ghost" radius="sharp" size="sm">
+                                <SharpButton href="/login" variant="ghost" radius="cta" size="sm">
                                     Log In
                                 </SharpButton>
                             )}
 
-                            <SharpButton href="/workspace" variant="vermilion" radius="cta" size="sm">
-                                Open Workspace
-                            </SharpButton>
+                            <Link
+                                href="/workspace"
+                                className="relative inline-flex h-8 items-center overflow-hidden rounded-lg bg-[#6366F1] px-3.5 font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-[#EEF1FA] shadow-[0_0_20px_rgba(99,102,241,0.38)] transition-colors hover:bg-[#7C3AED]"
+                            >
+                                <BorderBeam durationSec={4.5} colorFrom="#22D3EE" colorTo="#EEF1FA" />
+                                <span>Launch Studio</span>
+                            </Link>
                         </div>
                     </div>
 
                     {showLandingSearch ? (
-                        <div className="mx-auto max-w-[1280px] border-x border-t border-[#1F2233] bg-[#0E1019] px-6 py-3">
+                        <div className="mx-auto max-w-7xl border-t border-slate-400/15 bg-[#0E111A]/95 px-6 py-3 backdrop-blur-xl">
                             <div className="relative mx-auto max-w-2xl">
-                                <form onSubmit={handleSearch} className="relative flex items-center border border-[#323663] bg-[#07080D] px-3 py-2">
+                                <form onSubmit={handleSearch} className="relative flex items-center rounded-lg border border-[#6366F1]/40 bg-[#05060B] px-3 py-2">
                                     <Search className="mr-2.5 h-4 w-4 shrink-0 text-[#666F8D]" />
                                     <input
                                         ref={searchRef}
@@ -491,7 +503,7 @@ export default function TopNav() {
                                         onKeyDown={handleInputKeyDown}
                                         className="w-full border-0 bg-transparent p-0 text-xs text-[#EEF1FA] placeholder:text-[#666F8D] focus:outline-none"
                                     />
-                                    <kbd className="ml-2 border border-[#1F2233] bg-[#181C32] px-1.5 py-0.5 font-mono text-[10px] text-[#9BA3BC]">
+                                    <kbd className="ml-2 rounded border border-slate-400/20 bg-[#151A28] px-1.5 py-0.5 font-mono text-[10px] text-[#9BA3BC]">
                                         ESC
                                     </kbd>
                                 </form>
@@ -505,7 +517,7 @@ export default function TopNav() {
     }
 
     return (
-        <header className="fixed inset-x-0 top-0 z-50 flex h-14 items-center border-b border-[#1F2233] bg-[#07080D]">
+        <header className="fixed inset-x-0 top-0 z-50 flex h-14 items-center border-b border-slate-400/15 bg-[#05060B]/85 backdrop-blur-xl">
             {/* Left 224px Brand Cell Aligned Pixel-for-Pixel with AppSidebar Rail */}
             <div className="flex h-full w-auto shrink-0 items-center px-5 pl-14 md:w-56 md:border-r md:border-[#1F2233] md:pl-5">
                 <Link href="/" aria-label="ICA Platform">

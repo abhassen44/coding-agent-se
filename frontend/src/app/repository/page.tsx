@@ -1,27 +1,44 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import React, { useState, useEffect, useCallback } from 'react';
+import { motion } from 'motion/react';
 import {
+    Dialog,
+    DialogActions,
+    DialogContent,
+    DialogTitle,
+} from '@mui/material';
+import {
+    AlertCircle,
     ChevronDown,
     Code2,
     FolderGit2,
     FolderOpen,
+    Loader2,
     RefreshCw,
     Search,
     Sparkles,
     Trash2,
     Upload,
 } from 'lucide-react';
-import {
-    GridRailContainer,
-    MetricStrip,
-    MonoBadge,
-    SharpButton,
-    SpectralDivider,
-} from '../../components/ui';
+import { MonoBadge, SharpButton, SpectralDivider } from '../../components/ui';
 import { FileTree, CodeViewer, ContextPanel } from '../../components/repo';
 import type { FileNode, ChunkResult } from '../../components/repo';
+import {
+    CometCard,
+    DarkGradientBg,
+    GlyphMatrix,
+    StatusBarPill,
+} from '../../components/motion';
+import { VectorCloud3D } from '../../components/three/VectorCloud3D';
+import { apiClient, getErrorMessage, WorkspaceResponse } from '../../lib/api';
+import {
+    clearRecordedOpenFiles,
+    isFileRecordedOpen,
+    normalizeWorkspaceFilePath,
+} from '../../lib/workspaceTabs';
 
 interface Repository {
     id: number;
@@ -42,6 +59,7 @@ interface FileData {
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
 
 export default function RepositoryPage() {
+    const router = useRouter();
     const [repositories, setRepositories] = useState<Repository[]>([]);
     const [selectedRepo, setSelectedRepo] = useState<Repository | null>(null);
     const [files, setFiles] = useState<FileNode[]>([]);
@@ -56,6 +74,13 @@ export default function RepositoryPage() {
     const [highlightLines, setHighlightLines] = useState<number[]>([]);
     const [notice, setNotice] = useState<string | null>(null);
     const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+    const [openingRepoId, setOpeningRepoId] = useState<number | null>(null);
+    const [switchPrompt, setSwitchPrompt] = useState<{
+        targetRepo: Repository;
+        filePath?: string;
+        runningWorkspace: WorkspaceResponse;
+    } | null>(null);
+    const [switchingWorkspace, setSwitchingWorkspace] = useState(false);
 
     const getToken = () => {
         if (typeof window !== 'undefined') {
@@ -77,23 +102,6 @@ export default function RepositoryPage() {
             }
         } catch (err) {
             console.error('Failed to fetch repositories:', err);
-        }
-    }, []);
-
-    const fetchFiles = useCallback(async (repoId: number) => {
-        const token = getToken();
-        if (!token) return;
-        try {
-            const response = await fetch(`${API_BASE}/repo/${repoId}/files`, {
-                headers: { Authorization: `Bearer ${token}` },
-            });
-            if (response.ok) {
-                const data = await response.json();
-                const fileTree = buildFileTree(data.files || []);
-                setFiles(fileTree);
-            }
-        } catch {
-            setError('Failed to load repository files');
         }
     }, []);
 
@@ -129,6 +137,23 @@ export default function RepositoryPage() {
         });
         return root;
     };
+
+    const fetchFiles = useCallback(async (repoId: number) => {
+        const token = getToken();
+        if (!token) return;
+        try {
+            const response = await fetch(`${API_BASE}/repo/${repoId}/files`, {
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            if (response.ok) {
+                const data = await response.json();
+                const fileTree = buildFileTree(data.files || []);
+                setFiles(fileTree);
+            }
+        } catch {
+            setError('Failed to load repository files');
+        }
+    }, []);
 
     const handleFileSelect = async (file: FileNode) => {
         if (file.type !== 'file' || !selectedRepo) return;
@@ -170,7 +195,6 @@ export default function RepositoryPage() {
             if (response.ok) {
                 const data = await response.json();
                 const allChunks: ChunkResult[] = data.chunks || [];
-                // Deduplicate: keep only the highest-scored chunk per file
                 const seen = new Map<string, ChunkResult>();
                 for (const chunk of allChunks) {
                     const key = chunk.file_path || String(chunk.file_id);
@@ -208,28 +232,120 @@ export default function RepositoryPage() {
         }
     };
 
-    const handleOpenWorkspace = async (repo: Repository) => {
-        const token = getToken();
-        if (!token) return;
+    const buildWorkspaceRoute = (
+        workspaceId: number,
+        filePath?: string,
+        alreadyOpen?: boolean
+    ) => {
+        const normalized = filePath ? normalizeWorkspaceFilePath(filePath) : '';
+        if (!normalized) return `/workspace/${workspaceId}`;
+        const params = new URLSearchParams({ file: normalized });
+        if (alreadyOpen) {
+            params.set('alreadyOpen', '1');
+        }
+        return `/workspace/${workspaceId}?${params.toString()}`;
+    };
+
+    const handleOpenWorkspace = async (repo: Repository, explicitFilePath?: string) => {
+        if (openingRepoId === repo.id) return;
         setShowActionsDropdown(false);
+        setError(null);
+        setNotice(null);
+        setOpeningRepoId(repo.id);
+
+        const targetFile =
+            explicitFilePath ??
+            (selectedRepo?.id === repo.id ? selectedFile?.path : undefined);
+
         try {
-            const res = await fetch(`${API_BASE}/workspace/create`, {
-                method: 'POST',
-                headers: {
-                    Authorization: `Bearer ${token}`,
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({ repo_id: repo.id }),
-            });
-            if (res.ok) {
-                const data = await res.json();
-                window.location.href = `/workspace/${data.id}`;
-            } else {
-                const err = await res.json().catch(() => ({}));
-                setError(err.detail || 'Failed to create workspace');
+            const { workspaces } = await apiClient.listWorkspaces(50, 0);
+            const existing = workspaces.find(
+                (w) =>
+                    w.repo_id === repo.id &&
+                    w.status !== 'destroyed' &&
+                    w.status !== 'error'
+            );
+
+            if (existing) {
+                if (existing.status === 'stopped') {
+                    try {
+                        await apiClient.startWorkspace(existing.id);
+                        router.push(buildWorkspaceRoute(existing.id, targetFile, false));
+                        return;
+                    } catch (startErr) {
+                        const startMsg = getErrorMessage(startErr, '');
+                        if (!startMsg.toLowerCase().includes('no longer exists')) {
+                            setError(startMsg || 'Failed to start existing workspace');
+                            return;
+                        }
+                        try {
+                            await apiClient.destroyWorkspace(existing.id);
+                            clearRecordedOpenFiles(existing.id);
+                        } catch {
+                            setError(startMsg || 'Failed to start existing workspace');
+                            return;
+                        }
+                    }
+                } else {
+                    const alreadyOpen = Boolean(
+                        targetFile &&
+                            existing.status === 'running' &&
+                            isFileRecordedOpen(existing.id, targetFile)
+                    );
+                    if (alreadyOpen && targetFile) {
+                        setNotice(
+                            `File "${normalizeWorkspaceFilePath(targetFile)}" is already open in workspace "${existing.name}". Redirecting...`
+                        );
+                    }
+                    router.push(buildWorkspaceRoute(existing.id, targetFile, alreadyOpen));
+                    return;
+                }
             }
-        } catch {
-            setError('Failed to create workspace');
+
+            const activeOther = workspaces.find(
+                (w) =>
+                    w.repo_id !== repo.id &&
+                    ['running', 'creating', 'starting'].includes(w.status)
+            );
+
+            try {
+                const created = await apiClient.createWorkspace({ repo_id: repo.id });
+                router.push(buildWorkspaceRoute(created.id, targetFile, false));
+            } catch (createErr) {
+                const createMsg = getErrorMessage(createErr, 'Failed to create workspace');
+                if (createMsg.toLowerCase().includes('limit reached') && activeOther) {
+                    setSwitchPrompt({
+                        targetRepo: repo,
+                        filePath: targetFile,
+                        runningWorkspace: activeOther,
+                    });
+                } else {
+                    setError(createMsg);
+                }
+            }
+        } catch (err) {
+            setError(getErrorMessage(err, 'Failed to open workspace'));
+        } finally {
+            setOpeningRepoId(null);
+        }
+    };
+
+    const handleConfirmStopAndSwitch = async () => {
+        if (!switchPrompt || switchingWorkspace) return;
+        const { targetRepo, filePath, runningWorkspace } = switchPrompt;
+        setSwitchingWorkspace(true);
+        setError(null);
+        try {
+            await apiClient.stopWorkspace(runningWorkspace.id);
+            clearRecordedOpenFiles(runningWorkspace.id);
+            const created = await apiClient.createWorkspace({ repo_id: targetRepo.id });
+            setSwitchPrompt(null);
+            router.push(buildWorkspaceRoute(created.id, filePath, false));
+        } catch (err) {
+            setSwitchPrompt(null);
+            setError(getErrorMessage(err, 'Failed to switch workspace'));
+        } finally {
+            setSwitchingWorkspace(false);
         }
     };
 
@@ -289,12 +405,12 @@ export default function RepositoryPage() {
     };
 
     useEffect(() => {
-        fetchRepositories();
+        void fetchRepositories();
     }, [fetchRepositories]);
 
     useEffect(() => {
         if (selectedRepo) {
-            fetchFiles(selectedRepo.id);
+            void fetchFiles(selectedRepo.id);
             setSelectedFile(null);
             setFileContent('');
             setSearchResults([]);
@@ -303,189 +419,230 @@ export default function RepositoryPage() {
 
     const totalFilesCount = repositories.reduce((sum, r) => sum + (r.file_count || 0), 0);
 
+    const kpis = [
+        {
+            label: 'INDEXED REPOSITORIES',
+            value: repositories.length,
+            badge: 'AST + VECTOR',
+            accent: 'emerald' as const,
+            bars: [32, 54, 46, 78, 66, 92, 74, 88],
+        },
+        {
+            label: 'TOTAL TRACKED FILES',
+            value: totalFilesCount,
+            badge: 'EMBEDDED',
+            accent: 'indigo' as const,
+            bars: [44, 62, 74, 58, 86, 72, 94, 82],
+        },
+        {
+            label: 'ACTIVE REPO FILES',
+            value: selectedRepo ? selectedRepo.file_count : 0,
+            badge: selectedRepo ? 'SELECTED' : 'IDLE',
+            accent: 'cyan' as const,
+            bars: [28, 40, 62, 48, 70, 84, 76, 90],
+        },
+        {
+            label: 'SEMANTIC HITS',
+            value: searchResults.length,
+            badge: isSearching ? 'QUERYING' : 'READY',
+            accent: 'emerald' as const,
+            bars: [38, 68, 52, 82, 64, 96, 70, 88],
+        },
+    ];
+
     return (
-        <div className="min-h-[calc(100vh-3.5rem)] bg-[#07080D] text-[#EEF1FA]">
-            {/* Top Obsidian Repository Command Header */}
-            <GridRailContainer surface="obsidian" innerClassName="px-6 pt-7 pb-6">
+        <DarkGradientBg className="min-h-[calc(100vh-3.5rem)] text-[#EEF1FA]">
+            <div className="mx-auto max-w-7xl px-6 pt-7 pb-12">
+                {/* Header & Actions */}
                 <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
                     <div>
-                        <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#93C5FD]">
-                            REPOSITORY INDEX // PGVECTOR RAG BROWSER
-                        </div>
-                        <h1 className="mt-2 font-display text-3xl font-light tracking-tight text-[#EEF1FA] lg:text-4xl">
+                        <StatusBarPill
+                            label="REPOSITORY INDEX"
+                            detail="PGVECTOR RAG BROWSER"
+                            status={isSearching ? 'busy' : 'online'}
+                        />
+                        <h1 className="mt-3 font-display text-3xl font-medium tracking-tight text-[#EEF1FA] lg:text-4xl">
                             Indexed Repositories &amp; Code Explorer
                         </h1>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-3 shrink-0">
-                        <SharpButton href="/upload" variant="secondary" size="md" radius="ctrl">
+                        <SharpButton href="/upload" variant="secondary" size="md" radius="cta">
                             <Upload className="h-3.5 w-3.5" />
                             + Upload / Import
                         </SharpButton>
-                        <SharpButton href="/chat" variant="primary" size="md" radius="ctrl">
+                        <SharpButton href="/chat" variant="primary" size="md" radius="cta">
                             Ask RAG Assistant -&gt;
                         </SharpButton>
                     </div>
                 </div>
 
-                <MetricStrip
-                    className="mt-6"
-                    items={[
-                        {
-                            label: 'INDEXED REPOSITORIES',
-                            value: repositories.length,
-                            badge: 'AST + VECTOR',
-                            badgeVariant: 'emerald',
-                        },
-                        {
-                            label: 'TOTAL TRACKED FILES',
-                            value: totalFilesCount,
-                            badge: 'EMBEDDED',
-                            badgeVariant: 'indigo',
-                        },
-                        {
-                            label: 'ACTIVE REPO FILES',
-                            value: selectedRepo ? selectedRepo.file_count : 0,
-                            badge: selectedRepo ? 'SELECTED' : 'IDLE',
-                            badgeVariant: selectedRepo ? 'emerald' : 'periwinkle',
-                        },
-                        {
-                            label: 'SEMANTIC HITS',
-                            value: searchResults.length,
-                            badge: isSearching ? 'QUERYING' : 'READY',
-                            badgeVariant: 'emerald',
-                        },
-                    ]}
-                />
-            </GridRailContainer>
+                {/* Telemetry KPI Cards */}
+                <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    {kpis.map((item) => (
+                        <div
+                            key={item.label}
+                            className="flex flex-col justify-between rounded-xl border border-slate-400/15 bg-[#0E111A]/90 p-5 backdrop-blur-md"
+                        >
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#666F8D]">
+                                    {item.label}
+                                </span>
+                                <MonoBadge variant={item.accent === 'indigo' ? 'indigo' : 'emerald'}>
+                                    {item.badge}
+                                </MonoBadge>
+                            </div>
+                            <div className="mt-3 flex items-end justify-between gap-3">
+                                <span className="font-display text-3xl font-medium tracking-tight text-[#EEF1FA]">
+                                    {item.value.toLocaleString()}
+                                </span>
+                                <GlyphMatrix bars={item.bars} accent={item.accent} />
+                            </div>
+                        </div>
+                    ))}
+                </div>
 
-            <SpectralDivider />
+                <SpectralDivider className="my-7" />
 
-            {/* Lower Midnight Indigo Repository Grid & Split Explorer */}
-            <GridRailContainer surface="band" innerClassName="px-6 py-8">
-                {/* 01 // Repository Cards Grid */}
+                {/* 01 // Repository Fleet Grid using CometCard */}
                 <div className="mb-4 flex items-center justify-between gap-3">
                     <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#9BA3BC]">
                         01 // INDEXED WORKSPACE REPOSITORIES ({repositories.length})
                     </span>
                     <Link
                         href="/upload"
-                        className="font-mono text-[11px] text-[#93C5FD] transition-colors hover:text-[#34D399]"
+                        className="font-mono text-[11px] text-[#22D3EE] transition-colors hover:text-[#34D399]"
                     >
                         + Index new repo -&gt;
                     </Link>
                 </div>
 
                 {repositories.length === 0 ? (
-                    <div className="mb-8 flex flex-col items-center justify-center border border-[#2E2F5E] bg-[#0E1019] p-10 text-center">
-                        <FolderGit2 className="mb-3 h-8 w-8 text-[#93C5FD]" />
+                    <div className="mb-8 flex flex-col items-center justify-center rounded-2xl border border-slate-400/15 bg-[#0E111A]/90 p-10 text-center">
+                        <FolderGit2 className="mb-3 h-8 w-8 text-[#22D3EE]" />
                         <h2 className="font-display text-lg font-medium text-[#EEF1FA]">
                             No repositories indexed yet
                         </h2>
                         <p className="mt-1 max-w-md text-sm text-[#9BA3BC]">
                             Upload local source files or import a GitHub repository to enable AST browsing and semantic chunk search.
                         </p>
-                        <SharpButton href="/upload" variant="primary" size="md" radius="ctrl" className="mt-5">
+                        <SharpButton href="/upload" variant="primary" size="md" radius="cta" className="mt-5">
                             Import Repository -&gt;
                         </SharpButton>
                     </div>
                 ) : (
                     <div className="mb-8 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-                        {repositories.map((repo) => {
+                        {repositories.map((repo, idx) => {
                             const isActive = selectedRepo?.id === repo.id;
                             const confirmingDelete = confirmDeleteId === repo.id;
                             return (
-                                <article
+                                <motion.div
                                     key={repo.id}
-                                    className={`flex flex-col border bg-[#0E1019] transition-colors ${
-                                        isActive
-                                            ? 'border-[#6366F1]'
-                                            : 'border-[#2E2F5E] hover:border-[#6366F1]/70'
-                                    }`}
+                                    initial={{ opacity: 0, y: 12 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    transition={{ duration: 0.3, delay: idx * 0.04 }}
                                 >
-                                    <div className="flex items-center justify-between border-b border-[#2E2F5E] bg-[#1F2233]/60 px-4 py-3">
-                                        <MonoBadge variant="emerald">
-                                            RAG READY · {repo.file_count} FILES
-                                        </MonoBadge>
-                                        <span className="font-mono text-[10px] text-[#9BA3BC]">
-                                            ID #{repo.id}
-                                        </span>
-                                    </div>
-
-                                    <div className="flex flex-1 flex-col justify-between gap-4 p-4">
-                                        <div>
-                                            <h3 className="truncate font-display text-lg font-medium tracking-tight text-[#EEF1FA]">
-                                                {repo.name}
-                                            </h3>
-                                            <p className="mt-1 line-clamp-2 font-sans text-xs text-[#9BA3BC]">
-                                                {repo.description || 'AST-chunked repository stored in pgvector index.'}
-                                            </p>
+                                    <CometCard
+                                        spotlightColor={
+                                            isActive
+                                                ? 'rgba(34, 211, 238, 0.24)'
+                                                : 'rgba(99, 102, 241, 0.2)'
+                                        }
+                                        className={`h-full ${
+                                            isActive ? 'border-[#22D3EE]/60' : ''
+                                        }`}
+                                    >
+                                        <div className="flex items-center justify-between border-b border-slate-400/10 bg-[#151A28]/70 px-4 py-3">
+                                            <MonoBadge variant="emerald">
+                                                RAG READY · {repo.file_count} FILES
+                                            </MonoBadge>
+                                            <span className="font-mono text-[10px] text-[#9BA3BC]">
+                                                ID #{repo.id}
+                                            </span>
                                         </div>
 
-                                        <div className="flex flex-wrap items-center gap-2 border-t border-[#1F2233] pt-3">
-                                            <button
-                                                type="button"
-                                                onClick={() => selectRepository(repo)}
-                                                className={`h-8 border px-2.5 font-mono text-[11px] uppercase tracking-wider transition-colors ${
-                                                    isActive
-                                                        ? 'border-[#34D399] bg-[#34D399]/10 text-[#34D399]'
-                                                        : 'border-[#323663] bg-transparent text-[#9BA3BC] hover:border-[#6366F1] hover:text-[#EEF1FA]'
-                                                }`}
-                                            >
-                                                {isActive ? 'Browsing' : 'Browse'}
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => void handleReindexRepo(repo)}
-                                                className="h-8 border border-[#323663] bg-transparent px-2.5 font-mono text-[11px] uppercase tracking-wider text-[#9BA3BC] transition-colors hover:border-[#6366F1] hover:text-[#EEF1FA]"
-                                            >
-                                                Re-index
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => void handleOpenWorkspace(repo)}
-                                                className="h-8 flex-1 bg-[#6366F1] px-2.5 font-mono text-[11px] font-medium uppercase tracking-wider text-[#FFFFFF] transition-colors hover:bg-[#7C3AED]"
-                                            >
-                                                Open Workspace -&gt;
-                                            </button>
-                                            {confirmingDelete ? (
+                                        <div className="flex flex-1 flex-col justify-between gap-4 p-4">
+                                            <div>
+                                                <h3 className="truncate font-display text-lg font-medium tracking-tight text-[#EEF1FA]">
+                                                    {repo.name}
+                                                </h3>
+                                                <p className="mt-1 line-clamp-2 font-sans text-xs text-[#9BA3BC]">
+                                                    {repo.description || 'AST-chunked repository stored in pgvector index.'}
+                                                </p>
+                                            </div>
+
+                                            <div className="flex flex-wrap items-center gap-2 border-t border-slate-400/10 pt-3">
                                                 <button
                                                     type="button"
-                                                    onClick={() => void handleDeleteRepo(repo)}
-                                                    className="h-8 border border-[#FF5543] bg-[#FF5543] px-2 font-mono text-[10px] font-bold uppercase text-[#FFFFFF]"
+                                                    onClick={() => selectRepository(repo)}
+                                                    className={`h-8 rounded-lg border px-2.5 font-mono text-[11px] uppercase tracking-wider transition-colors ${
+                                                        isActive
+                                                            ? 'border-[#34D399] bg-[#34D399]/10 text-[#34D399]'
+                                                            : 'border-slate-400/20 bg-transparent text-[#9BA3BC] hover:border-[#6366F1] hover:text-[#EEF1FA]'
+                                                    }`}
                                                 >
-                                                    Confirm
+                                                    {isActive ? 'Browsing' : 'Browse'}
                                                 </button>
-                                            ) : (
                                                 <button
                                                     type="button"
-                                                    onClick={() => setConfirmDeleteId(repo.id)}
-                                                    title="Delete repository"
-                                                    aria-label={`Delete ${repo.name}`}
-                                                    className="flex h-8 w-8 items-center justify-center border border-[#323663] text-[#666F8D] transition-colors hover:border-[#FF5543] hover:text-[#FF5543]"
+                                                    onClick={() => void handleReindexRepo(repo)}
+                                                    className="h-8 rounded-lg border border-slate-400/20 bg-transparent px-2.5 font-mono text-[11px] uppercase tracking-wider text-[#9BA3BC] transition-colors hover:border-[#6366F1] hover:text-[#EEF1FA]"
                                                 >
-                                                    <Trash2 className="h-3.5 w-3.5" />
+                                                    Re-index
                                                 </button>
-                                            )}
+                                                <button
+                                                    type="button"
+                                                    disabled={openingRepoId === repo.id}
+                                                    onClick={() => void handleOpenWorkspace(repo)}
+                                                    className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#6366F1] px-2.5 font-mono text-[11px] font-medium uppercase tracking-wider text-[#EEF1FA] transition-colors hover:bg-[#7C3AED] disabled:cursor-wait disabled:opacity-70"
+                                                >
+                                                    {openingRepoId === repo.id ? (
+                                                        <>
+                                                            <Loader2 className="h-3 w-3 animate-spin" />
+                                                            <span>Opening...</span>
+                                                        </>
+                                                    ) : (
+                                                        <span>Open Workspace -&gt;</span>
+                                                    )}
+                                                </button>
+                                                {confirmingDelete ? (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => void handleDeleteRepo(repo)}
+                                                        className="h-8 rounded-lg border border-[#FF5543] bg-[#FF5543] px-2 font-mono text-[10px] font-bold uppercase text-[#FFFFFF]"
+                                                    >
+                                                        Confirm
+                                                    </button>
+                                                ) : (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setConfirmDeleteId(repo.id)}
+                                                        title="Delete repository"
+                                                        aria-label={`Delete ${repo.name}`}
+                                                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-400/20 text-[#666F8D] transition-colors hover:border-[#FF5543] hover:text-[#FF5543]"
+                                                    >
+                                                        <Trash2 className="h-3.5 w-3.5" />
+                                                    </button>
+                                                )}
+                                            </div>
                                         </div>
-                                    </div>
-                                </article>
+                                    </CometCard>
+                                </motion.div>
                             );
                         })}
                     </div>
                 )}
 
-                {/* 02 // Split Semantic Vector Search & Source Code Explorer */}
-                <div className="border border-[#323862] bg-[#181C32] text-[#EEF1FA]">
+                {/* 02 // Split Semantic Vector Search & Source Explorer */}
+                <div className="overflow-hidden rounded-2xl border border-slate-400/15 bg-[#0E111A]/95 text-[#EEF1FA] backdrop-blur-xl">
                     {/* Query & Repository Toolbar */}
-                    <div className="flex flex-col justify-between gap-3 border-b border-[#323862] bg-[#181C32] px-4 py-3 sm:flex-row sm:items-center">
+                    <div className="flex flex-col justify-between gap-3 border-b border-slate-400/15 bg-[#151A28]/80 px-4 py-3 sm:flex-row sm:items-center">
                         <div className="flex flex-wrap items-center gap-2 shrink-0">
-                            {/* Repository Dropdown */}
                             <div className="relative">
                                 <button
                                     type="button"
                                     onClick={() => setShowRepoDropdown(!showRepoDropdown)}
-                                    className="flex h-9 min-w-[200px] items-center justify-between gap-2 border border-[#323862] bg-[#0E1120] px-3 font-mono text-xs text-[#EEF1FA] transition-colors hover:border-[#6366F1]"
+                                    className="flex h-9 min-w-[200px] items-center justify-between gap-2 rounded-lg border border-slate-400/20 bg-[#05060B] px-3 font-mono text-xs text-[#EEF1FA] transition-colors hover:border-[#6366F1]"
                                 >
                                     <span className="flex items-center gap-2 truncate">
                                         <FolderOpen className="h-3.5 w-3.5 shrink-0 text-[#34D399]" />
@@ -501,11 +658,11 @@ export default function RepositoryPage() {
                                 </button>
 
                                 {showRepoDropdown ? (
-                                    <div className="absolute top-full left-0 z-50 mt-1 w-72 border border-[#323862] bg-[#0E1019] shadow-2xl">
-                                        <div className="border-b border-[#1F2233] px-3 py-2 font-mono text-[10px] uppercase tracking-[0.14em] text-[#666F8D]">
+                                    <div className="absolute top-full left-0 z-50 mt-1 w-72 overflow-hidden rounded-xl border border-slate-400/20 bg-[#0E111A] shadow-2xl">
+                                        <div className="border-b border-slate-400/10 px-3 py-2 font-mono text-[10px] uppercase tracking-[0.14em] text-[#666F8D]">
                                             Repositories
                                         </div>
-                                        <div className="max-h-64 overflow-y-auto divide-y divide-[#1F2233]">
+                                        <div className="max-h-64 overflow-y-auto divide-y divide-slate-400/10" data-lenis-prevent>
                                             {repositories.length === 0 ? (
                                                 <div className="px-3 py-3 font-mono text-xs text-[#666F8D]">
                                                     No repositories found
@@ -516,9 +673,9 @@ export default function RepositoryPage() {
                                                         key={repo.id}
                                                         type="button"
                                                         onClick={() => selectRepository(repo)}
-                                                        className={`flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left font-mono text-xs transition-colors hover:bg-[#181C32] ${
+                                                        className={`flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left font-mono text-xs transition-colors hover:bg-[#151A28] ${
                                                             selectedRepo?.id === repo.id
-                                                                ? 'border-l-2 border-l-[#6366F1] bg-[#212645] text-[#EEF1FA]'
+                                                                ? 'border-l-2 border-l-[#6366F1] bg-[#1A2033] text-[#EEF1FA]'
                                                                 : 'text-[#9BA3BC]'
                                                         }`}
                                                     >
@@ -534,13 +691,12 @@ export default function RepositoryPage() {
                                 ) : null}
                             </div>
 
-                            {/* Actions Dropdown */}
                             {selectedRepo ? (
                                 <div className="relative">
                                     <button
                                         type="button"
                                         onClick={() => setShowActionsDropdown(!showActionsDropdown)}
-                                        className="flex h-9 items-center gap-1.5 border border-[#323862] bg-[#0E1120] px-3 font-mono text-xs text-[#9BA3BC] transition-colors hover:border-[#6366F1] hover:text-[#EEF1FA]"
+                                        className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-400/20 bg-[#05060B] px-3 font-mono text-xs text-[#9BA3BC] transition-colors hover:border-[#6366F1] hover:text-[#EEF1FA]"
                                     >
                                         <span>Actions</span>
                                         <ChevronDown
@@ -551,19 +707,31 @@ export default function RepositoryPage() {
                                     </button>
 
                                     {showActionsDropdown ? (
-                                        <div className="absolute top-full left-0 z-50 mt-1 w-52 border border-[#323862] bg-[#0E1019] py-1 shadow-2xl">
+                                        <div className="absolute top-full left-0 z-50 mt-1 w-52 overflow-hidden rounded-xl border border-slate-400/20 bg-[#0E111A] py-1 shadow-2xl">
                                             <button
                                                 type="button"
-                                                onClick={() => void handleOpenWorkspace(selectedRepo)}
-                                                className="flex w-full items-center gap-2 px-3 py-2 font-mono text-xs text-[#34D399] transition-colors hover:bg-[#181C32]"
+                                                disabled={openingRepoId === selectedRepo.id}
+                                                onClick={() =>
+                                                    void handleOpenWorkspace(
+                                                        selectedRepo,
+                                                        selectedFile?.path
+                                                    )
+                                                }
+                                                className="flex w-full items-center gap-2 px-3 py-2 font-mono text-xs text-[#34D399] transition-colors hover:bg-[#151A28] disabled:opacity-60"
                                             >
-                                                <Sparkles className="h-3.5 w-3.5" />
-                                                Open Workspace
+                                                {openingRepoId === selectedRepo.id ? (
+                                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                                ) : (
+                                                    <Sparkles className="h-3.5 w-3.5" />
+                                                )}
+                                                {openingRepoId === selectedRepo.id
+                                                    ? 'Opening Workspace...'
+                                                    : 'Open Workspace'}
                                             </button>
                                             <button
                                                 type="button"
                                                 onClick={() => void handleReindexRepo(selectedRepo)}
-                                                className="flex w-full items-center gap-2 px-3 py-2 font-mono text-xs text-[#9BA3BC] transition-colors hover:bg-[#181C32] hover:text-[#EEF1FA]"
+                                                className="flex w-full items-center gap-2 px-3 py-2 font-mono text-xs text-[#9BA3BC] transition-colors hover:bg-[#151A28] hover:text-[#EEF1FA]"
                                             >
                                                 <RefreshCw className="h-3.5 w-3.5" />
                                                 Re-index for RAG
@@ -574,12 +742,12 @@ export default function RepositoryPage() {
                                                     setShowActionsDropdown(false);
                                                     window.location.href = '/upload';
                                                 }}
-                                                className="flex w-full items-center gap-2 px-3 py-2 font-mono text-xs text-[#9BA3BC] transition-colors hover:bg-[#181C32] hover:text-[#EEF1FA]"
+                                                className="flex w-full items-center gap-2 px-3 py-2 font-mono text-xs text-[#9BA3BC] transition-colors hover:bg-[#151A28] hover:text-[#EEF1FA]"
                                             >
                                                 <Upload className="h-3.5 w-3.5" />
                                                 Upload Files
                                             </button>
-                                            <div className="my-1 border-t border-[#1F2233]" />
+                                            <div className="my-1 border-t border-slate-400/10" />
                                             <button
                                                 type="button"
                                                 onClick={() => void handleDeleteRepo(selectedRepo)}
@@ -594,7 +762,6 @@ export default function RepositoryPage() {
                             ) : null}
                         </div>
 
-                        {/* Vector Search Bar */}
                         {selectedRepo ? (
                             <div className="flex flex-1 items-center gap-2 sm:max-w-xl">
                                 <div className="relative flex flex-1 items-center">
@@ -605,13 +772,13 @@ export default function RepositoryPage() {
                                         value={searchQuery}
                                         onChange={(e) => setSearchQuery(e.target.value)}
                                         onKeyDown={(e) => e.key === 'Enter' && void handleSearch()}
-                                        className="h-9 w-full rounded-[2px] border border-[#323862] bg-[#0E1120] pl-8 pr-3 font-mono text-xs text-[#EEF1FA] placeholder:text-[#666F8D] focus:border-[#6366F1] focus:outline-none"
+                                        className="h-9 w-full rounded-lg border border-slate-400/20 bg-[#05060B] pl-8 pr-3 font-mono text-xs text-[#EEF1FA] placeholder:text-[#666F8D] focus:border-[#6366F1] focus:outline-none"
                                     />
                                 </div>
                                 <SharpButton
                                     variant="primary"
                                     size="sm"
-                                    radius="ctrl"
+                                    radius="cta"
                                     onClick={() => void handleSearch()}
                                     disabled={isSearching}
                                     className="h-9 px-4"
@@ -622,18 +789,30 @@ export default function RepositoryPage() {
                         ) : null}
                     </div>
 
-                    {/* Split Content Panes */}
+                    {/* Split Content Panes + 3D Vector Constellation Sidebar */}
                     {selectedRepo ? (
-                        <div className="grid min-h-[520px] grid-cols-1 divide-y divide-[#323862] lg:h-[64vh] lg:grid-cols-[240px_minmax(0,1fr)_310px] lg:divide-x lg:divide-y-0">
-                            <div className="min-h-0 overflow-hidden">
-                                <FileTree
-                                    files={files}
-                                    onFileSelect={handleFileSelect}
-                                    selectedPath={selectedFile?.path}
-                                />
+                        <div className="grid min-h-[540px] grid-cols-1 divide-y divide-slate-400/15 lg:h-[66vh] lg:grid-cols-[250px_minmax(0,1fr)_320px] lg:divide-x lg:divide-y-0">
+                            <div className="flex min-h-0 flex-col overflow-hidden bg-[#0A0D16]" data-lenis-prevent>
+                                <div className="border-b border-slate-400/15 p-3">
+                                    <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-[#9BA3BC]">
+                                        <span>VECTOR INDEX</span>
+                                        <span className="text-[#34D399]">{selectedRepo.file_count} files</span>
+                                    </div>
+                                    <VectorCloud3D
+                                        pulse={isSearching}
+                                        className="mt-2 h-24 w-full rounded-lg border border-slate-400/10 bg-[#05060B]"
+                                    />
+                                </div>
+                                <div className="min-h-0 flex-1 overflow-hidden">
+                                    <FileTree
+                                        files={files}
+                                        onFileSelect={handleFileSelect}
+                                        selectedPath={selectedFile?.path}
+                                    />
+                                </div>
                             </div>
 
-                            <div className="flex min-h-0 flex-col bg-[#090B12] p-3">
+                            <div className="flex min-h-0 flex-col bg-[#070910] p-3" data-lenis-prevent>
                                 <div className="mb-2 flex items-center justify-between gap-2 px-1">
                                     <span className="truncate font-mono text-[11px] text-[#9BA3BC]">
                                         {selectedFile
@@ -642,14 +821,27 @@ export default function RepositoryPage() {
                                     </span>
                                     <button
                                         type="button"
-                                        onClick={() => void handleOpenWorkspace(selectedRepo)}
-                                        className="shrink-0 bg-[#6366F1] px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-wider text-[#FFFFFF] transition-colors hover:bg-[#7C3AED]"
+                                        disabled={openingRepoId === selectedRepo.id}
+                                        onClick={() =>
+                                            void handleOpenWorkspace(
+                                                selectedRepo,
+                                                selectedFile?.path
+                                            )
+                                        }
+                                        className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#6366F1] px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-wider text-[#EEF1FA] transition-colors hover:bg-[#7C3AED] disabled:cursor-wait disabled:opacity-70"
                                     >
-                                        Open in Workspace IDE -&gt;
+                                        {openingRepoId === selectedRepo.id ? (
+                                            <>
+                                                <Loader2 className="h-3 w-3 animate-spin" />
+                                                <span>Opening...</span>
+                                            </>
+                                        ) : (
+                                            <span>Open in Workspace IDE -&gt;</span>
+                                        )}
                                     </button>
                                 </div>
 
-                                <div className="min-h-0 flex-1 overflow-hidden">
+                                <div className="min-h-0 flex-1 overflow-hidden rounded-lg border border-slate-400/15">
                                     {selectedFile ? (
                                         <CodeViewer
                                             code={fileContent}
@@ -659,7 +851,7 @@ export default function RepositoryPage() {
                                             highlightLines={highlightLines}
                                         />
                                     ) : (
-                                        <div className="flex h-full flex-col items-center justify-center border border-[#1F2233] bg-[#07080D] p-8 text-center">
+                                        <div className="flex h-full flex-col items-center justify-center bg-[#05060B] p-8 text-center">
                                             <Code2 className="mb-3 h-10 w-10 text-[#323663]" />
                                             <p className="font-mono text-xs text-[#9BA3BC]">
                                                 Select a source file on the left or click a semantic chunk hit on the right.
@@ -669,7 +861,7 @@ export default function RepositoryPage() {
                                 </div>
                             </div>
 
-                            <div className="min-h-0 overflow-hidden">
+                            <div className="min-h-0 overflow-hidden" data-lenis-prevent>
                                 <ContextPanel
                                     chunks={searchResults}
                                     query={searchQuery || undefined}
@@ -679,8 +871,8 @@ export default function RepositoryPage() {
                             </div>
                         </div>
                     ) : (
-                        <div className="flex min-h-[320px] flex-col items-center justify-center bg-[#0E1019] p-8 text-center">
-                            <div className="mb-4 flex h-12 w-12 items-center justify-center border border-[#323663] bg-[#181C32] text-[#34D399]">
+                        <div className="flex min-h-[320px] flex-col items-center justify-center bg-[#0E111A] p-8 text-center">
+                            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl border border-slate-400/20 bg-[#151A28] text-[#34D399]">
                                 <FolderGit2 className="h-6 w-6" />
                             </div>
                             <h3 className="font-display text-xl font-medium text-[#EEF1FA]">
@@ -692,11 +884,10 @@ export default function RepositoryPage() {
                         </div>
                     )}
                 </div>
-            </GridRailContainer>
+            </div>
 
-            {/* Status / Error Toasts */}
             {notice ? (
-                <div className="fixed right-4 bottom-4 z-50 flex items-center gap-3 border border-[#34D399] bg-[#0E1019] px-4 py-3 font-mono text-xs text-[#34D399] shadow-2xl">
+                <div className="fixed right-4 bottom-20 z-50 flex items-center gap-3 rounded-xl border border-[#34D399]/60 bg-[#0E111A] px-4 py-3 font-mono text-xs text-[#34D399] shadow-2xl">
                     <span>{notice}</span>
                     <button
                         type="button"
@@ -709,18 +900,114 @@ export default function RepositoryPage() {
             ) : null}
 
             {error ? (
-                <div className="fixed right-4 bottom-4 z-50 flex items-center gap-3 border border-[#FF5543] bg-[#1E223D] px-4 py-3 font-mono text-xs text-[#FFB4A9] shadow-2xl">
-                    <span>{error}</span>
+                <div className="fixed right-4 bottom-20 z-50 flex max-w-md items-center gap-3 rounded-xl border border-[#FF5543]/70 bg-[#1A1118] px-4 py-3 font-mono text-xs text-[#FFB4A9] shadow-2xl">
+                    <span className="min-w-0 flex-1">{error}</span>
+                    <Link
+                        href="/workspace"
+                        className="shrink-0 rounded-md border border-[#6366F1]/50 bg-[#181E38] px-2 py-1 text-[10px] text-[#93C5FD] transition-colors hover:text-[#EEF1FA]"
+                    >
+                        Workspaces -&gt;
+                    </Link>
                     <button
                         type="button"
                         onClick={() => setError(null)}
-                        className="text-[#FFB4A9] hover:text-[#FFFFFF]"
+                        className="shrink-0 text-[#FFB4A9] hover:text-[#EEF1FA]"
                     >
                         ×
                     </button>
                 </div>
             ) : null}
-        </div>
+
+            <Dialog
+                open={Boolean(switchPrompt)}
+                onClose={() => {
+                    if (!switchingWorkspace) setSwitchPrompt(null);
+                }}
+                maxWidth="xs"
+                fullWidth
+                slotProps={{
+                    paper: {
+                        sx: {
+                            bgcolor: '#151A28',
+                            color: '#EEF1FA',
+                            border: '1px solid rgba(148, 163, 184, 0.22)',
+                            borderTop: '2px solid #22D3EE',
+                            borderRadius: '14px',
+                            backgroundImage: 'none',
+                        },
+                    },
+                }}
+            >
+                <DialogTitle sx={{ pb: 1 }}>
+                    <div className="mb-1 flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-[#22D3EE]">
+                        <AlertCircle className="h-3.5 w-3.5" />
+                        ACTIVE SANDBOX LIMIT REACHED
+                    </div>
+                    <span className="font-display text-lg font-medium text-[#EEF1FA]">
+                        Switch Running Workspace?
+                    </span>
+                </DialogTitle>
+                <DialogContent>
+                    <p className="text-sm text-[#9BA3BC]">
+                        Workspace{' '}
+                        <strong className="text-[#EEF1FA]">
+                            {switchPrompt?.runningWorkspace.name}
+                        </strong>{' '}
+                        is currently running (concurrent limit: 1). Stop it to launch{' '}
+                        <strong className="text-[#EEF1FA]">
+                            {switchPrompt?.targetRepo.name}
+                        </strong>
+                        , or open the running workspace directly.
+                    </p>
+                </DialogContent>
+                <DialogActions
+                    sx={{
+                        px: 3,
+                        pb: 2.5,
+                        pt: 1.5,
+                        gap: 1,
+                        flexWrap: 'wrap',
+                        borderTop: '1px solid rgba(148, 163, 184, 0.14)',
+                    }}
+                >
+                    <button
+                        type="button"
+                        disabled={switchingWorkspace}
+                        onClick={() => setSwitchPrompt(null)}
+                        className="rounded-lg border border-slate-400/20 bg-[#0E111A] px-3 py-1.5 font-mono text-xs text-[#9BA3BC] transition-colors hover:text-[#EEF1FA] disabled:opacity-50"
+                    >
+                        Cancel
+                    </button>
+                    <button
+                        type="button"
+                        disabled={switchingWorkspace}
+                        onClick={() => {
+                            if (!switchPrompt) return;
+                            const id = switchPrompt.runningWorkspace.id;
+                            setSwitchPrompt(null);
+                            router.push(`/workspace/${id}`);
+                        }}
+                        className="rounded-lg border border-[#22D3EE]/40 bg-[#0E111A] px-3 py-1.5 font-mono text-xs text-[#22D3EE] transition-colors hover:border-[#22D3EE] disabled:opacity-50"
+                    >
+                        Open {switchPrompt?.runningWorkspace.name}
+                    </button>
+                    <button
+                        type="button"
+                        disabled={switchingWorkspace}
+                        onClick={() => void handleConfirmStopAndSwitch()}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#6366F1] px-3.5 py-1.5 font-mono text-xs font-semibold text-[#EEF1FA] transition-colors hover:bg-[#7C3AED] disabled:opacity-60"
+                    >
+                        {switchingWorkspace ? (
+                            <>
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                <span>Switching...</span>
+                            </>
+                        ) : (
+                            <span>Stop &amp; Open {switchPrompt?.targetRepo.name}</span>
+                        )}
+                    </button>
+                </DialogActions>
+            </Dialog>
+        </DarkGradientBg>
     );
 }
-

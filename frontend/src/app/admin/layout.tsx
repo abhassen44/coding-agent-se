@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { BarChart3, ChevronLeft, ClipboardList, Users } from "lucide-react";
-import { BrandMark, MonoBadge } from "@/components/ui";
+import { BrandMark } from "@/components/ui";
+import { StatusBarPill } from "@/components/motion";
 import { getJwtPayload, isTokenExpired, useAuthToken } from "@/lib/auth";
 import { apiClient } from "@/lib/api";
 
@@ -85,24 +86,24 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     }
 
     return (
-        <div className="flex min-h-screen bg-[#07080D] text-[#EEF1FA]">
-            <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col justify-between border-r border-[#1F2233] bg-[#0E1019]">
+        <div className="flex min-h-screen bg-[#05060B] text-[#EEF1FA]">
+            <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col justify-between border-r border-slate-400/15 bg-[#0A0D16]/95 backdrop-blur-xl">
                 <div>
-                    <div className="border-b border-[#1F2233] p-5">
+                    <div className="border-b border-slate-400/15 p-5">
                         <BrandMark label="ICA // ADMIN" />
                         <div className="mt-3 mb-4 font-mono text-[10px] uppercase tracking-[0.14em] text-[#9BA3BC]">
                             ICA ADMIN // CONTROL PANEL
                         </div>
                         <Link
                             href="/dashboard"
-                            className="inline-flex items-center gap-1.5 font-mono text-xs text-[#93C5FD] transition-colors hover:text-[#EEF1FA]"
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-400/15 bg-[#121625] px-2.5 py-1.5 font-mono text-xs text-[#93C5FD] transition-colors hover:border-[#22D3EE]/50 hover:text-[#22D3EE]"
                         >
                             <ChevronLeft className="h-3.5 w-3.5" />
                             Back to App
                         </Link>
                     </div>
 
-                    <nav aria-label="Admin Navigation" className="flex flex-col divide-y divide-[#1F2233] border-b border-[#1F2233]">
+                    <nav aria-label="Admin Navigation" className="flex flex-col gap-1.5 p-3">
                         {NAV_ITEMS.map((item) => {
                             const Icon = item.icon;
                             const active = pathname.startsWith(item.href);
@@ -110,16 +111,16 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                                 <Link
                                     key={item.href}
                                     href={item.href}
-                                    className={`flex items-center justify-between border-l-2 px-5 py-3.5 text-sm transition-colors ${
+                                    className={`flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-sm transition-colors ${
                                         active
-                                            ? "border-l-[#6366F1] bg-[#181C32] font-medium text-[#EEF1FA]"
-                                            : "border-l-transparent text-[#9BA3BC] hover:bg-[#141538]/60 hover:text-[#EEF1FA]"
+                                            ? "border-[#6366F1]/50 bg-[#181E38] font-medium text-[#EEF1FA] shadow-[0_0_20px_rgba(99,102,241,0.2)]"
+                                            : "border-transparent text-[#9BA3BC] hover:border-slate-400/15 hover:bg-[#121625]/70 hover:text-[#EEF1FA]"
                                     }`}
                                 >
                                     <span className="flex items-center gap-2.5">
                                         <Icon
                                             className={`h-4 w-4 ${
-                                                active ? "text-[#6366F1]" : "text-[#666F8D]"
+                                                active ? "text-[#22D3EE]" : "text-[#666F8D]"
                                             }`}
                                         />
                                         <span>{item.label}</span>
@@ -137,15 +138,17 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                     </nav>
                 </div>
 
-                <div className="border-t border-[#1F2233] bg-[#07080D] p-4">
-                    <MonoBadge variant="emerald" pulseDot className="w-full justify-center py-1">
-                        ADMIN RBAC VERIFIED
-                    </MonoBadge>
+                <div className="border-t border-slate-400/15 bg-[#070910] p-4">
+                    <StatusBarPill
+                        label="ADMIN RBAC VERIFIED"
+                        status="online"
+                        className="w-full justify-center py-1.5"
+                    />
                 </div>
             </aside>
 
-            <main className="min-w-0 flex-1 overflow-auto bg-[#07080D]">
-                <div className="mx-auto min-h-screen max-w-[1280px] border-x border-[#1F2233]">
+            <main className="min-w-0 flex-1 overflow-auto bg-[#05060B]">
+                <div className="mx-auto min-h-screen max-w-[1280px] border-x border-slate-400/10">
                     {children}
                 </div>
             </main>

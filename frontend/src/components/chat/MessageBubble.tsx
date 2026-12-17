@@ -76,10 +76,10 @@ export default function MessageBubble({ message }: MessageBubbleProps) {
     return (
         <div className={`flex ${isUser ? "justify-end" : "justify-start"} animate-fadeIn`}>
             <div
-                className={`w-full border p-4 ${
+                className={`w-full rounded-xl border p-4 backdrop-blur-md ${
                     isUser
-                        ? "max-w-[82%] border-[#323663] bg-[#141538] text-[#EEF1FA]"
-                        : "max-w-[92%] border-[#1F2233] bg-[#0E1019] text-[#EEF1FA]"
+                        ? "max-w-[82%] border-[#6366F1]/40 bg-[#121735] text-[#EEF1FA]"
+                        : "max-w-[92%] border-slate-400/15 bg-[#0E111A]/95 text-[#EEF1FA]"
                 }`}
             >
                 <div className="mb-3 flex items-center justify-between border-b border-[#1F2233] pb-2">

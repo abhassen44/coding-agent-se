@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { Bot, Clock3, History, Loader2, Play, RefreshCw } from "lucide-react";
 import { MonoBadge, SpectralDivider } from "@/components/ui";
+import { BorderBeam, MotionSwitch, StatusBarPill } from "@/components/motion";
 import { apiClient, ExecuteResponse, getErrorMessage } from "@/lib/api";
 
 const Editor = dynamic(() => import("@monaco-editor/react").then((module) => module.default), { ssr: false });
@@ -127,53 +128,52 @@ export default function ExecutePage() {
     return (
         <div className="flex h-[calc(100vh-3.5rem)] bg-[#07080D] text-[#EEF1FA]">
             <div className="flex min-w-0 flex-1 flex-col">
-                {/* Top 44px Control Bar */}
-                <div className="flex h-11 shrink-0 items-center justify-between border-b border-[#323663] bg-[#0E1019] px-4">
-                    <div className="flex h-full items-center gap-1">
-                        {LANGUAGES.map((entry) => {
-                            const active = language === entry.id;
-                            return (
-                                <button
-                                    key={entry.id}
-                                    type="button"
-                                    onClick={() => setLanguage(entry.id)}
-                                    className={`flex h-full items-center border-b-2 px-3 font-mono text-xs uppercase tracking-wider transition-colors ${
-                                        active
-                                            ? "border-[#34D399] bg-[#181C32] font-semibold text-[#EEF1FA]"
-                                            : "border-transparent text-[#9BA3BC] hover:bg-[#141538]/40 hover:text-[#EEF1FA]"
-                                    }`}
-                                >
-                                    {entry.label}
-                                </button>
-                            );
-                        })}
+                {/* Top 48px Dark Glass Control Bar with MotionSwitch */}
+                <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-slate-400/15 bg-[#0E111A]/95 px-4 backdrop-blur-xl">
+                    <div className="flex items-center gap-3">
+                        <MotionSwitch
+                            value={language}
+                            onChange={(val) => setLanguage(val)}
+                            layoutId="execute-lang-switch"
+                            options={LANGUAGES.map((entry) => ({
+                                value: entry.id,
+                                label: entry.label,
+                            }))}
+                        />
+                        <StatusBarPill
+                            label={isRunning ? "EXECUTING" : "SANDBOX"}
+                            detail="ROOTLESS"
+                            status={isRunning ? "busy" : "online"}
+                            className="hidden lg:inline-flex"
+                        />
                     </div>
 
                     <div className="flex items-center gap-2">
                         <button
                             type="button"
                             onClick={() => setShowHistory((current) => !current)}
-                            className={`flex h-8 items-center gap-1.5 border px-2.5 font-mono text-xs transition-colors ${
+                            className={`flex h-8 items-center gap-1.5 rounded-lg border px-2.5 font-mono text-xs transition-colors ${
                                 showHistory
-                                    ? "border-[#6366F1] bg-[#181C32] text-[#EEF1FA]"
-                                    : "border-[#323663] bg-[#090B12] text-[#9BA3BC] hover:border-[#6366F1] hover:text-[#EEF1FA]"
+                                    ? "border-[#6366F1] bg-[#151A28] text-[#EEF1FA]"
+                                    : "border-slate-400/20 bg-[#05060B] text-[#9BA3BC] hover:border-[#6366F1] hover:text-[#EEF1FA]"
                             }`}
                             title="Toggle history"
                         >
-                            <History className="h-3.5 w-3.5 text-[#93C5FD]" />
+                            <History className="h-3.5 w-3.5 text-[#22D3EE]" />
                             <span className="hidden sm:inline">History ({history.length})</span>
                         </button>
                         <button
                             type="button"
                             onClick={() => void handleRun()}
                             disabled={isRunning || !code.trim()}
-                            className={`flex h-8 items-center gap-2 px-4 font-mono text-xs font-medium uppercase tracking-wider transition-colors ${
+                            className={`relative flex h-8 items-center gap-2 overflow-hidden rounded-lg px-4 font-mono text-xs font-medium uppercase tracking-wider transition-colors ${
                                 isRunning
-                                    ? "cursor-wait border border-[#F59E0B] bg-[#F59E0B] text-[#07080D]"
-                                    : "bg-[#6366F1] text-[#FFFFFF] hover:bg-[#7C3AED]"
+                                    ? "cursor-wait border border-[#22D3EE]/50 bg-[#151A28] text-[#22D3EE]"
+                                    : "bg-[#6366F1] text-[#FFFFFF] shadow-[0_0_18px_rgba(99,102,241,0.35)] hover:bg-[#7C3AED]"
                             } disabled:cursor-not-allowed disabled:opacity-45`}
                             title="Run code (Ctrl+Enter)"
                         >
+                            <BorderBeam active={isRunning} durationSec={2.5} colorFrom="#22D3EE" colorTo="#34D399" />
                             {isRunning ? (
                                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
                             ) : (
@@ -255,34 +255,19 @@ export default function ExecutePage() {
                     <SpectralDivider />
 
                     <div className="flex max-h-[350px] min-h-[200px] flex-col bg-[#090B12]">
-                        <div className="flex h-9 shrink-0 items-center justify-between border-b border-[#323663] bg-[#0E1019] px-4">
-                            <div className="flex h-full items-center gap-3">
-                                <button
-                                    type="button"
-                                    onClick={() => setActiveTab("stdout")}
-                                    className={`flex h-full items-center border-b-2 px-2 font-mono text-[11px] font-medium uppercase tracking-wider transition-colors ${
-                                        activeTab === "stdout"
-                                            ? "border-[#34D399] text-[#EEF1FA]"
-                                            : "border-transparent text-[#9BA3BC] hover:text-[#EEF1FA]"
-                                    }`}
-                                >
-                                    stdout
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setActiveTab("stderr")}
-                                    className={`flex h-full items-center gap-1.5 border-b-2 px-2 font-mono text-[11px] font-medium uppercase tracking-wider transition-colors ${
-                                        activeTab === "stderr"
-                                            ? "border-[#FF5543] text-[#FFB4A9]"
-                                            : "border-transparent text-[#9BA3BC] hover:text-[#EEF1FA]"
-                                    }`}
-                                >
-                                    <span>stderr</span>
-                                    {result?.stderr ? (
-                                        <span className="inline-block h-1.5 w-1.5 bg-[#FF5543]" />
-                                    ) : null}
-                                </button>
-                            </div>
+                        <div className="flex h-10 shrink-0 items-center justify-between border-b border-slate-400/15 bg-[#0E111A] px-4">
+                            <MotionSwitch
+                                value={activeTab}
+                                onChange={(val) => setActiveTab(val)}
+                                layoutId="execute-output-switch"
+                                options={[
+                                    { value: "stdout", label: "STDOUT" },
+                                    {
+                                        value: "stderr",
+                                        label: result?.stderr ? "STDERR •" : "STDERR",
+                                    },
+                                ]}
+                            />
 
                             {result ? (
                                 <div className="flex items-center gap-3 font-mono text-[11px]">
@@ -314,7 +299,7 @@ export default function ExecutePage() {
                             ) : null}
                         </div>
 
-                        <div className="flex-1 overflow-auto p-4">
+                        <div className="flex-1 overflow-auto p-4" data-lenis-prevent>
                             {isRunning ? (
                                 <div className="flex items-center gap-2 font-mono text-xs text-[#93C5FD]">
                                     <Loader2 className="h-4 w-4 animate-spin text-[#6366F1]" />

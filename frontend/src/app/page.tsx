@@ -1,345 +1,196 @@
+"use client";
+
+import React from "react";
 import Link from "next/link";
+import { ArrowRight, Github, ShieldCheck } from "lucide-react";
 import {
-    BrandMark,
-    CommandTerminal,
-    GridRailContainer,
-    MonoBadge,
-    SharpButton,
-    SpectralDivider,
-    TabFeatureSwitcher,
-} from "@/components/ui";
+    BorderBeam,
+    CardDealGrid,
+    CloudShaderBg,
+    DarkGradientBg,
+    DealCardItem,
+    DotNavDock,
+    DotSection,
+    OrbitCardsHero,
+    PipelineOrbSteps,
+    ScrollGradientReveal,
+    StackingCards,
+} from "@/components/motion";
 
-const BENTO_MODULES = [
+const DEAL_CAPABILITIES: DealCardItem[] = [
     {
-        num: "01",
-        badge: "STREAMING SSE",
-        codeTop: "event: token_stream",
-        codeBottom: 'data: {"diff": "+async with lock:"}',
-        codeAccent: "text-[#9BA3BC]",
-        title: "Conversational Coding",
-        description: "Low-latency token streaming grounded in live repository state.",
-        href: "/chat",
-        linkText: "Open Chat Studio ->",
+        badge: "01 // AST RAG",
+        metric: "14,820 nodes",
+        title: "Vector AST Indexing",
+        description:
+            "Parses repositories into semantic syntax trees along function and module boundaries with sub-second cosine recall.",
+        footerTag: "Tree-sitter + PGVector",
+        accent: "indigo",
     },
     {
-        num: "02",
-        badge: "AST + VECTOR RAG",
-        codeTop: 'index.query("auth_middleware")',
-        codeBottom: "hits: 18 symbols · 0.04s",
-        codeAccent: "text-[#9BA3BC]",
-        title: "Repository Context",
-        description: "Hybrid pgvector + AST symbol retrieval across full codebases.",
-        href: "/repository",
-        linkText: "Explore Vector Index ->",
+        badge: "02 // ROUTER",
+        metric: "13 Models",
+        title: "Multi-Model Free Routing",
+        description:
+            "Switches dynamically across Gemini 3.8 Flash, Gemma 4, Groq Qwen 3.8, OpenRouter Auto, and local Ollama over SSE.",
+        footerTag: "Adaptive SSE Router",
+        accent: "cyan",
     },
     {
-        num: "03",
-        badge: "SANDBOX RUNNER",
-        codeTop: "pytest tests/test_pool.py",
-        codeBottom: "42 passed · exit code 0",
-        codeAccent: "text-[#34D399]",
-        title: "Execution + Diagnosis",
-        description: "Deterministic multi-language sandboxes with automated trace diagnosis.",
-        href: "/execute",
-        linkText: "Open Sandbox Runner ->",
+        badge: "03 // SANDBOX",
+        metric: "Seccomp",
+        title: "Docker Live Sandbox",
+        description:
+            "Executes code, pytest suites, and full-stack dev servers inside isolated containers with XTerm streaming.",
+        footerTag: "ContainerFS + PTY",
+        accent: "emerald",
     },
     {
-        num: "04",
-        badge: "DOCKER IDE",
-        codeTop: "container: ica-exec-9f2a",
-        codeBottom: "status: workspace ready",
-        codeAccent: "text-[#34D399]",
-        title: "Workspace Agent",
-        description: "Autonomous file-edit, terminal, and live preview loops in isolated containers.",
-        href: "/workspace",
-        linkText: "Launch Workspace IDE ->",
+        badge: "04 // PREVIEW",
+        metric: "Zero-Leak",
+        title: "Token-Scoped Live Proxy",
+        description:
+            "Inspects running container web ports through sandboxed proxy iframes or local HMR without exposing host secrets.",
+        footerTag: "Iframe Isolated",
+        accent: "indigo",
     },
 ];
 
-const WORKFLOW_STEPS = [
-    {
-        num: "01",
-        title: "Search the repo",
-        description: "Query symbols, call graphs, and cross-file dependencies in milliseconds via pgvector.",
-    },
-    {
-        num: "02",
-        title: "Validate in Docker sandbox",
-        description: "Execute deterministic test suites inside isolated rootless containers with zero side effects.",
-    },
-    {
-        num: "03",
-        title: "Iterate in Workspace IDE",
-        description: "Inspect streaming diffs, live preview ports, and terminal output inside one split pane.",
-    },
+const DOCK_SECTIONS: DotSection[] = [
+    { id: "hero", label: "3D Orbital Hero" },
+    { id: "reveal", label: "Scroll Reveal" },
+    { id: "capabilities", label: "Card Deal Capabilities" },
+    { id: "architecture", label: "Architecture Deck" },
+    { id: "pipeline", label: "AST Execution Rail" },
+    { id: "cta", label: "Launch Studio" },
 ];
 
-export default function Home() {
+export default function LandingPage() {
     return (
-        <div className="min-h-screen bg-[#07080D] text-[#EEF1FA]">
-            {/* Band 1: Obsidian Perspective Corridor Hero */}
-            <section id="platform" className="obsidian-corridor w-full overflow-hidden">
-                <div className="relative z-10 mx-auto max-w-[1280px] border-x border-[#1F2233] px-6 py-16 lg:py-24">
-                    <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
-                        {/* Left Column (50%) */}
-                        <div className="space-y-6 lg:col-span-6">
-                            <div className="inline-block font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#34D399]">
-                                THE ORCHESTRATOR FOR CODEBASES
-                            </div>
+        <DarkGradientBg className="min-h-screen text-[#EEF1FA]">
+            {/* Ambient Cloud Shader Layer */}
+            <div className="pointer-events-none fixed inset-0 z-0 opacity-65">
+                <CloudShaderBg />
+            </div>
 
-                            <h1 className="font-display text-[38px] font-normal leading-[1.06] tracking-[-0.03em] text-[#EEF1FA] sm:text-[46px] lg:text-[52px]">
-                                Code intelligence and
-                                <br />
-                                sandboxed execution.
-                            </h1>
+            {/* Section Scroll Dots */}
+            <DotNavDock sections={DOCK_SECTIONS} />
 
-                            <p className="max-w-md font-sans text-base leading-relaxed text-[#9BA3BC]">
-                                ICA indexes your entire repository graph, synthesizes AST-aware patches,
-                                and executes deterministic verification inside isolated Docker sandboxes.
-                            </p>
+            {/* 1. 21st.dev Orbit Cards Hero + Interactive 3D Topology Mesh + Terminal */}
+            <div id="hero" className="relative z-10">
+                <OrbitCardsHero
+                    primaryHref="/workspace"
+                    primaryLabel="Launch Live Studio ->"
+                    secondaryHref="/dashboard"
+                    secondaryLabel="Explore Command Hub"
+                />
+            </div>
 
-                            <div className="space-y-4 pt-2">
-                                <div className="flex flex-wrap items-center gap-3">
-                                    <SharpButton href="/chat" variant="primary" size="lg" radius="ctrl">
-                                        Launch Chat -&gt;
-                                    </SharpButton>
-                                    <SharpButton href="/repository" variant="secondary" size="lg" radius="sharp">
-                                        Browse Repositories
-                                    </SharpButton>
-                                </div>
+            {/* 2. 21st.dev Scroll Gradient Reveal (Pinned Hill Bloom + Film Grain) */}
+            <div id="reveal" className="relative z-10">
+                <ScrollGradientReveal />
+            </div>
 
-                                <div className="flex flex-wrap items-center gap-5 font-mono text-[11px] uppercase tracking-wider text-[#9BA3BC]">
-                                    <Link href="/execute" className="transition-colors hover:text-[#34D399]">
-                                        Execution
-                                    </Link>
-                                    <span className="text-[#323663]" aria-hidden="true">/</span>
-                                    <Link href="/workspace" className="transition-colors hover:text-[#34D399]">
-                                        Workspace
-                                    </Link>
-                                    <span className="text-[#323663]" aria-hidden="true">/</span>
-                                    <Link href="/upload" className="transition-colors hover:text-[#34D399]">
-                                        Upload Docs
-                                    </Link>
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Right Column (50%): Coding-Agent-First CommandTerminal */}
-                        <div className="lg:col-span-6">
-                            <CommandTerminal />
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            {/* Spectral Gradient Transition + 1-Bit Halftone Band */}
-            <SpectralDivider withHalftone />
-
-            {/* Band 2: Elevated Midnight Slate Spotlight */}
-            <GridRailContainer
-                surface="spotlight"
-                railColor="indigo"
-                className="scroll-mt-14"
-                innerClassName="px-6 py-20 lg:py-24"
+            {/* 3. 21st.dev Card Deal Grid (Scroll-Dealt 3D Perspective Capabilities) */}
+            <section
+                id="capabilities"
+                className="relative z-10 px-6 py-24 sm:py-28"
             >
-                <div id="architecture" className="mb-12">
-                    <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#93C5FD]">
-                        CONTEXT ARCHITECTURE
-                    </span>
-                    <h2 className="mt-2 font-display text-3xl font-normal leading-[1.08] tracking-tight lg:text-[44px]">
-                        <span className="text-[#EEF1FA]">One context layer</span>{" "}
-                        <span className="text-[#9BA3BC]">across your codebase</span>
-                    </h2>
-                </div>
-
-                <TabFeatureSwitcher />
-            </GridRailContainer>
-
-            {/* Spectral Gradient Transition + 1-Bit Halftone Band */}
-            <SpectralDivider withHalftone />
-
-            {/* Band 3: Midnight Indigo Starfield — 4-Capability Hairline Bento Grid */}
-            <GridRailContainer surface="band" innerClassName="px-6 pt-20 pb-16 lg:pt-24 lg:pb-20">
-                <div id="benchmarks" className="mb-12">
-                    <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#34D399]">
-                        PRODUCTION MODULES
-                    </span>
-                    <h2 className="mt-2 font-display text-3xl font-normal tracking-tight text-[#EEF1FA] lg:text-4xl">
-                        Built for production engineering loops
-                    </h2>
-                </div>
-
-                <div className="grid grid-cols-1 divide-y divide-[#2E2F5E] border border-[#2E2F5E] md:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0">
-                    {BENTO_MODULES.map((mod) => (
-                        <article
-                            key={mod.num}
-                            className="flex flex-col justify-between bg-[#141538]/85"
-                        >
-                            <div className="space-y-4 p-6">
-                                <div className="flex items-center justify-between gap-2">
-                                    <MonoBadge variant="emerald">{mod.badge}</MonoBadge>
-                                    <span className="font-mono text-[11px] text-[#9BA3BC]">{mod.num}</span>
-                                </div>
-
-                                <div className="border border-[#2E2F5E] bg-[#07080D] p-4 font-mono text-xs">
-                                    <div className="truncate text-[#93C5FD]">{mod.codeTop}</div>
-                                    <div className={`mt-1 truncate ${mod.codeAccent}`}>{mod.codeBottom}</div>
-                                </div>
-                            </div>
-
-                            <div className="flex flex-1 flex-col justify-between border-t border-[#2E2F5E] bg-[#07080D] p-6">
-                                <div>
-                                    <h3 className="font-display text-xl font-medium text-[#EEF1FA]">
-                                        {mod.title}
-                                    </h3>
-                                    <p className="mt-2 font-sans text-sm leading-relaxed text-[#9BA3BC]">
-                                        {mod.description}
-                                    </p>
-                                </div>
-
-                                <Link
-                                    href={mod.href}
-                                    className="mt-5 inline-block font-mono text-xs text-[#34D399] hover:underline"
-                                >
-                                    {mod.linkText}
-                                </Link>
-                            </div>
-                        </article>
-                    ))}
-                </div>
-            </GridRailContainer>
-
-            {/* Band 4: Elevated Cool-Slate Workflow Proof Inset */}
-            <GridRailContainer surface="band" innerClassName="px-6 pb-20 lg:pb-24">
-                <div
-                    id="docs"
-                    className="border border-[#353C6B] bg-[#1E223D] p-8 text-[#EEF1FA] lg:p-12"
-                >
-                    <div className="flex flex-col justify-between gap-6 border-b border-[#323663] pb-8 sm:flex-row sm:items-center">
-                        <div className="space-y-2">
-                            <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#93C5FD]">
-                                ENGINEERING WORKFLOW
-                            </span>
-                            <h2 className="font-display text-2xl font-medium tracking-tight text-[#EEF1FA] lg:text-3xl">
-                                From repository indexing to verified pull request
-                            </h2>
-                        </div>
-
-                        <SharpButton href="/upload" variant="primary" size="lg" radius="ctrl">
-                            Upload Repository -&gt;
-                        </SharpButton>
+                <div className="mx-auto mb-14 max-w-6xl">
+                    <div className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#22D3EE]">
+                        02 // CORE SUBSYSTEMS
                     </div>
-
-                    <div className="mt-8 grid grid-cols-1 divide-y divide-[#323663] border border-[#323663] bg-[#232744] md:grid-cols-3 md:divide-x md:divide-y-0">
-                        {WORKFLOW_STEPS.map((step) => (
-                            <div key={step.num} className="p-6">
-                                <div className="font-mono text-xs font-bold text-[#93C5FD]">
-                                    {step.num}
-                                </div>
-                                <h3 className="mt-2 font-display text-lg font-medium text-[#EEF1FA]">
-                                    {step.title}
-                                </h3>
-                                <p className="mt-1.5 font-sans text-sm leading-relaxed text-[#9BA3BC]">
-                                    {step.description}
-                                </p>
-                            </div>
-                        ))}
-                    </div>
-                </div>
-            </GridRailContainer>
-
-            {/* Band 5: Architectural Obsidian Footer */}
-            <GridRailContainer
-                as="footer"
-                surface="obsidian"
-                className="border-t border-[#1F2233]"
-                innerClassName="px-6 py-12"
-            >
-                <div className="grid grid-cols-1 gap-8 md:grid-cols-4">
-                    <div className="space-y-3">
-                        <BrandMark label="ICA" />
-                        <p className="font-sans text-sm text-[#9BA3BC]">
-                            Intelligent Coding Agent. Semantic repository RAG, isolated execution, and split-pane IDE workflows.
+                    <div className="mt-3 flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+                        <h2 className="font-display text-3xl font-medium tracking-tight text-[#EEF1FA] sm:text-5xl">
+                            Engineered for Deterministic Autonomy
+                        </h2>
+                        <p className="max-w-md text-sm text-[#9BA3BC]">
+                            Each capability card deals cleanly into focus on scroll—connecting semantic retrieval directly to containerized verification.
                         </p>
                     </div>
+                </div>
 
-                    <div className="space-y-2.5 text-sm">
-                        <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#EEF1FA]">
-                            Modules
-                        </div>
-                        <ul className="space-y-2 text-[#9BA3BC]">
-                            <li>
-                                <Link href="/chat" className="transition-colors hover:text-[#EEF1FA]">
-                                    RAG Code Chat
-                                </Link>
-                            </li>
-                            <li>
-                                <Link href="/repository" className="transition-colors hover:text-[#EEF1FA]">
-                                    Repository Explorer
-                                </Link>
-                            </li>
-                            <li>
-                                <Link href="/execute" className="transition-colors hover:text-[#EEF1FA]">
-                                    Execution Sandbox
-                                </Link>
-                            </li>
-                            <li>
-                                <Link href="/workspace" className="transition-colors hover:text-[#EEF1FA]">
-                                    Workspace IDE
-                                </Link>
-                            </li>
-                        </ul>
+                <CardDealGrid items={DEAL_CAPABILITIES} />
+            </section>
+
+            {/* 4. 21st.dev Stacking Cards Architecture Deck */}
+            <section
+                id="architecture"
+                className="relative z-10 border-y border-slate-400/10 bg-[#070A14]/70 px-6 py-24"
+            >
+                <div className="mx-auto mb-12 max-w-4xl text-center">
+                    <div className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#34D399]">
+                        03 // DEEP STACK ARCHITECTURE
+                    </div>
+                    <h2 className="mt-2 font-display text-3xl font-medium tracking-tight text-[#EEF1FA] sm:text-4xl">
+                        Scroll Through Every Layer
+                    </h2>
+                </div>
+                <StackingCards />
+            </section>
+
+            {/* 5. Custom 21st.dev Pipeline Rail (AST Agent Core Drone, Zero Aeroplane) */}
+            <section id="pipeline" className="relative z-10 px-6 py-24 sm:py-28">
+                <PipelineOrbSteps />
+            </section>
+
+            {/* 6. Final Dark Glass CTA & Footer */}
+            <section id="cta" className="relative z-10 px-6 pb-20">
+                <div className="relative mx-auto max-w-5xl overflow-hidden rounded-2xl border border-slate-400/15 bg-[#0E111A]/90 p-8 text-center backdrop-blur-2xl sm:p-14">
+                    <BorderBeam durationSec={6} colorFrom="#6366F1" colorTo="#22D3EE" />
+                    <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-[#34D399]/35 bg-[#34D399]/10 px-3 py-1 font-mono text-[11px] text-[#34D399]">
+                        <ShieldCheck className="h-3.5 w-3.5" />
+                        <span>LOCAL-FIRST · SECURE · READY FOR REPOSITORY IMPORT</span>
                     </div>
 
-                    <div className="space-y-2.5 text-sm">
-                        <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#EEF1FA]">
-                            Platform
-                        </div>
-                        <ul className="space-y-2 text-[#9BA3BC]">
-                            <li>
-                                <Link href="/upload" className="transition-colors hover:text-[#EEF1FA]">
-                                    Index Repository
-                                </Link>
-                            </li>
-                            <li>
-                                <Link href="/dashboard" className="transition-colors hover:text-[#EEF1FA]">
-                                    Command Hub
-                                </Link>
-                            </li>
-                            <li>
-                                <Link href="/login" className="transition-colors hover:text-[#EEF1FA]">
-                                    Sign In
-                                </Link>
-                            </li>
-                            <li>
-                                <Link href="/register" className="transition-colors hover:text-[#EEF1FA]">
-                                    Create Account
-                                </Link>
-                            </li>
-                        </ul>
-                    </div>
+                    <h2 className="mt-5 font-display text-3xl font-medium tracking-tight text-[#EEF1FA] sm:text-5xl">
+                        Ship verified patches inside a live 3D workspace.
+                    </h2>
+                    <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-[#9BA3BC] sm:text-base">
+                        Clone a public repository, query semantic AST chunks across 13 free models, and test live inside isolated Docker containers.
+                    </p>
 
-                    <div className="space-y-2.5 text-sm">
-                        <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#EEF1FA]">
-                            Security &amp; Runtime
-                        </div>
-                        <div className="space-y-2 font-mono text-xs text-[#9BA3BC]">
-                            <div className="flex items-center gap-2">
-                                <span className="h-1.5 w-1.5 bg-[#2EFF7B]" aria-hidden="true" />
-                                <span>ROOTLESS DOCKER SANDBOX</span>
-                            </div>
-                            <div className="flex items-center gap-2">
-                                <span className="h-1.5 w-1.5 bg-[#6366F1]" aria-hidden="true" />
-                                <span>PGVECTOR AST INDEXING</span>
-                            </div>
-                            <div className="flex items-center gap-2">
-                                <span className="h-1.5 w-1.5 bg-[#34D399]" aria-hidden="true" />
-                                <span>RS256 TOKEN VERSIONING</span>
-                            </div>
-                        </div>
+                    <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
+                        <Link
+                            href="/upload"
+                            className="inline-flex h-11 items-center gap-2 rounded-lg bg-[#6366F1] px-6 font-mono text-xs font-semibold uppercase tracking-wider text-[#EEF1FA] shadow-[0_0_24px_rgba(99,102,241,0.45)] transition-colors hover:bg-[#7C3AED]"
+                        >
+                            <span>Ingest Repository</span>
+                            <ArrowRight className="h-4 w-4" />
+                        </Link>
+                        <Link
+                            href="/chat"
+                            className="inline-flex h-11 items-center gap-2 rounded-lg border border-slate-400/20 bg-[#05060B]/85 px-6 font-mono text-xs font-medium text-[#EEF1FA] transition-colors hover:border-[#22D3EE]"
+                        >
+                            <span>Open RAG Chat</span>
+                        </Link>
                     </div>
                 </div>
-            </GridRailContainer>
-        </div>
+
+                <footer className="mx-auto mt-12 flex max-w-7xl flex-col items-center justify-between gap-4 border-t border-slate-400/10 pt-8 font-mono text-xs text-[#666F8D] sm:flex-row">
+                    <span>ICA // INTELLIGENT CODING AGENT · FRONTEND 2</span>
+                    <div className="flex items-center gap-5">
+                        <Link href="/dashboard" className="hover:text-[#9BA3BC]">
+                            Command Hub
+                        </Link>
+                        <Link href="/repository" className="hover:text-[#9BA3BC]">
+                            Repositories
+                        </Link>
+                        <Link href="/workspace" className="hover:text-[#9BA3BC]">
+                            Workspaces
+                        </Link>
+                        <a
+                            href="https://github.com"
+                            target="_blank"
+                            rel="noreferrer"
+                            aria-label="GitHub"
+                            className="hover:text-[#EEF1FA]"
+                        >
+                            <Github className="h-4 w-4" />
+                        </a>
+                    </div>
+                </footer>
+            </section>
+        </DarkGradientBg>
     );
 }

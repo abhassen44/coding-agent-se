@@ -98,7 +98,7 @@ export default function LoginPage() {
                     <button
                         type="submit"
                         disabled={isLoading}
-                        className="flex h-11 w-full items-center justify-center gap-2 rounded-[2px] bg-[#6366F1] font-mono text-xs font-medium uppercase tracking-[0.1em] text-[#FFFFFF] transition-colors hover:bg-[#7C3AED] disabled:cursor-not-allowed disabled:opacity-50"
+                        className="relative flex h-11 w-full items-center justify-center gap-2 overflow-hidden rounded-lg bg-[#6366F1] font-mono text-xs font-medium uppercase tracking-[0.1em] text-[#FFFFFF] shadow-[0_0_22px_rgba(99,102,241,0.35)] transition-colors hover:bg-[#7C3AED] disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         {isLoading ? (
                             <>

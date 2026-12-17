@@ -9,21 +9,22 @@ module.exports = {
     theme: {
         extend: {
             colors: {
-                // Architectural Obsidian-Indigo Zero-White Dark Tokens
-                'canvas': '#07080D',
-                'surface': '#0E1019',
-                'band': '#141538',
-                'elevated': '#181C32',
-                'focus-card': '#1E223D',
-                'inset-soft': '#232744',
+                // Volumetric Obsidian-Indigo-Cyan Dark Tokens (Frontend 2)
+                'canvas': '#05060B',
+                'surface': '#0E111A',
+                'band': '#101426',
+                'elevated': '#151A28',
+                'focus-card': '#1A2033',
+                'inset-soft': '#1E253D',
                 'code-well': '#090B12',
-                'hairline': '#1F2233',
-                'rail-indigo': '#323663',
+                'hairline': '#1D2234',
+                'rail-indigo': '#2E3658',
                 'ink': '#EEF1FA',
                 'ink-secondary': '#9BA3BC',
                 'ink-muted': '#666F8D',
                 'indigo-cta': '#6366F1',
                 'indigo-hover': '#7C3AED',
+                'cyan-glow': '#22D3EE',
                 'vermilion': '#FF5543',
                 'emerald-tag': '#34D399',
                 'emerald-dot': '#2EFF7B',
@@ -48,8 +49,9 @@ module.exports = {
             },
             borderRadius: {
                 sharp: '0px',
-                ctrl: '2px',
-                cta: '4px',
+                ctrl: '6px',
+                cta: '8px',
+                glass: '12px',
             },
         },
     },

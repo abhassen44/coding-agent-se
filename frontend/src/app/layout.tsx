@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 import { AppShell } from "@/components/layout";
+import { Frontend2Providers } from "@/components/providers/Frontend2Providers";
 
 const spaceGrotesk = Space_Grotesk({
   subsets: ["latin"],
@@ -38,7 +39,9 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <body className="min-h-screen bg-[var(--bg-canvas)] font-sans text-[var(--text-primary)] antialiased overflow-x-hidden">
-        <AppShell>{children}</AppShell>
+        <Frontend2Providers>
+          <AppShell>{children}</AppShell>
+        </Frontend2Providers>
       </body>
     </html>
   );

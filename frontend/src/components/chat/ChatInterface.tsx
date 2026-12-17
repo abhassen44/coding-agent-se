@@ -1,9 +1,12 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
+import { motion } from "motion/react";
 import MessageBubble from "./MessageBubble";
 import { apiClient, ChatMessage as ApiChatMessage, ChatProvider, ChatStreamMeta, ConversationMessage } from "@/lib/api";
+import { BorderBeam, ScrollToBottomButton } from "@/components/motion";
+import { VectorCloud3D } from "@/components/three/VectorCloud3D";
 
 interface Message {
     id: string;
@@ -51,7 +54,9 @@ export default function ChatInterface() {
     const [repositories, setRepositories] = useState<Repository[]>([]);
     const [selectedRepoId, setSelectedRepoId] = useState<number | null>(null);
     const [showRepoDropdown, setShowRepoDropdown] = useState(false);
+    const [showScrollAnchor, setShowScrollAnchor] = useState(false);
     const [provider, setProvider] = useState<ChatProvider>("gemini");
+    const messagesContainerRef = useRef<HTMLDivElement>(null);
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLTextAreaElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -146,13 +151,21 @@ export default function ChatInterface() {
         void fetchRepos();
     }, []);
 
-    const scrollToBottom = () => {
+    const scrollToBottom = useCallback(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-    };
+        setShowScrollAnchor(false);
+    }, []);
+
+    const handleScroll = useCallback(() => {
+        const el = messagesContainerRef.current;
+        if (!el) return;
+        const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+        setShowScrollAnchor(distanceFromBottom > 120);
+    }, []);
 
     useEffect(() => {
         scrollToBottom();
-    }, [messages, streamingContent]);
+    }, [messages, streamingContent, scrollToBottom]);
 
     // Auto-submit query from global search bar (?q=...)
     useEffect(() => {
@@ -411,16 +424,16 @@ export default function ChatInterface() {
     const selectedRepo = repositories.find(r => r.id === selectedRepoId);
 
     return (
-        <div className="flex h-full flex-col bg-[#07080D] text-[#EEF1FA]">
-            {/* Unwrapped 44px Context Bar */}
-            <div className="flex h-11 shrink-0 items-center justify-between gap-2 sm:gap-3 border-b border-[#323663] bg-[#0E1019] px-3 sm:px-4 whitespace-nowrap">
+        <div className="flex h-full flex-col bg-[#05060B] text-[#EEF1FA]">
+            {/* Unwrapped 48px Dark Glass Context Bar */}
+            <div className="flex h-12 shrink-0 items-center justify-between gap-2 sm:gap-3 border-b border-slate-400/15 bg-[#0E111A]/90 px-3 sm:px-4 whitespace-nowrap backdrop-blur-xl">
                 <div className="flex min-w-0 flex-1 items-center gap-2 whitespace-nowrap">
                     {/* Repository Dropdown */}
                     <div className="relative shrink-0">
                         <button
                             type="button"
                             onClick={() => setShowRepoDropdown(!showRepoDropdown)}
-                            className="flex h-8 w-[142px] sm:w-auto sm:min-w-[160px] sm:max-w-[220px] items-center gap-2 border border-[#323663] bg-[#181C32] px-2.5 font-mono text-xs text-[#EEF1FA] transition-colors hover:border-[#6366F1]"
+                            className="flex h-8 w-[142px] sm:w-auto sm:min-w-[160px] sm:max-w-[220px] items-center gap-2 rounded-lg border border-slate-400/20 bg-[#151A28] px-2.5 font-mono text-xs text-[#EEF1FA] transition-colors hover:border-[#6366F1]"
                         >
                             <span className="text-[#666F8D]">REPO:</span>
                             <span className="flex-1 truncate text-left">
@@ -483,7 +496,7 @@ export default function ChatInterface() {
                         <select
                             value={provider}
                             onChange={(e) => setProvider(e.target.value as ChatProvider)}
-                            className="h-8 w-full truncate cursor-pointer appearance-none rounded-[2px] border border-[#323663] bg-[#181C32] px-2.5 pr-7 font-mono text-xs font-medium text-[#EEF1FA] transition-colors hover:border-[#6366F1] focus:border-[#6366F1] focus:outline-none"
+                            className="h-8 w-full truncate cursor-pointer appearance-none rounded-lg border border-slate-400/20 bg-[#151A28] px-2.5 pr-7 font-mono text-xs font-medium text-[#EEF1FA] transition-colors hover:border-[#6366F1] focus:border-[#6366F1] focus:outline-none"
                             aria-label="AI model"
                         >
                             <option value="gemini">✦ Gemini 3.8 Flash (Free)</option>
@@ -532,45 +545,78 @@ export default function ChatInterface() {
             </div>
 
             {/* Scrollable Dialogue Stream */}
-            <div className="flex-1 space-y-5 overflow-y-auto bg-[#07080D] p-5">
-                {messages.map((message) => (
-                    <MessageBubble key={message.id} message={message} />
-                ))}
-
-                {streamingContent && (
-                    <MessageBubble
-                        message={{
-                            id: "streaming",
-                            role: "assistant",
-                            content: streamingContent,
-                            timestamp: new Date(),
-                        }}
-                    />
-                )}
-
-                {isLoading && !streamingContent && (
-                    <div className="max-w-sm border border-[#323663] bg-[#0E1019] p-4">
-                        <div className="mb-2 flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-[#93C5FD]">
-                            <span className="inline-block h-2 w-2 animate-pulse bg-[#6366F1]" />
-                            ICA // SYNTHESIZING
+            <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-[#05060B]">
+                {selectedRepoId ? (
+                    <div className="hidden items-center justify-between border-b border-slate-400/10 bg-[#0A0D16] px-4 py-2 sm:flex">
+                        <div className="flex items-center gap-3">
+                            <VectorCloud3D pulse={isLoading} className="h-9 w-9 rounded-lg border border-slate-400/15 bg-[#05060B]" />
+                            <div className="font-mono text-[11px] text-[#9BA3BC]">
+                                Grounded Vector Index · <span className="text-[#22D3EE]">{selectedRepo?.name}</span>
+                            </div>
                         </div>
-                        <div className="flex gap-1.5">
-                            <span className="h-2 w-2 animate-bounce bg-[#6366F1]" style={{ animationDelay: "0ms" }} />
-                            <span className="h-2 w-2 animate-bounce bg-[#34D399]" style={{ animationDelay: "150ms" }} />
-                            <span className="h-2 w-2 animate-bounce bg-[#93C5FD]" style={{ animationDelay: "300ms" }} />
-                        </div>
+                        <span className="font-mono text-[10px] text-[#34D399]">COSINE STREAM ACTIVE</span>
                     </div>
-                )}
+                ) : null}
 
-                <div ref={messagesEndRef} />
+                <div
+                    ref={messagesContainerRef}
+                    onScroll={handleScroll}
+                    data-lenis-prevent
+                    className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5"
+                >
+                    {messages.map((message) => (
+                        <motion.div
+                            key={message.id}
+                            initial={{ opacity: 0, y: 8 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.2 }}
+                        >
+                            <MessageBubble message={message} />
+                        </motion.div>
+                    ))}
+
+                    {streamingContent && (
+                        <MessageBubble
+                            message={{
+                                id: "streaming",
+                                role: "assistant",
+                                content: streamingContent,
+                                timestamp: new Date(),
+                            }}
+                        />
+                    )}
+
+                    {isLoading && !streamingContent && (
+                        <div className="max-w-sm rounded-xl border border-[#6366F1]/40 bg-[#0E111A] p-4">
+                            <div className="mb-2 flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-[#22D3EE]">
+                                <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-[#22D3EE]" />
+                                ICA // SYNTHESIZING
+                            </div>
+                            <div className="flex gap-1.5">
+                                <span className="h-2 w-2 animate-bounce rounded-full bg-[#6366F1]" style={{ animationDelay: "0ms" }} />
+                                <span className="h-2 w-2 animate-bounce rounded-full bg-[#22D3EE]" style={{ animationDelay: "150ms" }} />
+                                <span className="h-2 w-2 animate-bounce rounded-full bg-[#34D399]" style={{ animationDelay: "300ms" }} />
+                            </div>
+                        </div>
+                    )}
+
+                    <div ref={messagesEndRef} />
+                </div>
+
+                <div className="pointer-events-none absolute right-6 bottom-3 z-20 flex justify-end">
+                    <div className="pointer-events-auto">
+                        <ScrollToBottomButton visible={showScrollAnchor} onClick={scrollToBottom} />
+                    </div>
+                </div>
             </div>
 
-            {/* Bottom Prompt Composer */}
-            <div className="shrink-0 border-t border-[#323663] bg-[#090B12] p-4">
+            {/* Bottom Floating Glass InputBar Composer with Active BorderBeam */}
+            <div className="shrink-0 border-t border-slate-400/15 bg-[#05060B] px-4 py-3">
                 <form
                     onSubmit={handleSubmit}
-                    className="flex flex-col rounded-[2px] border border-[#323663] bg-[#0E1019]"
+                    className="relative flex flex-col overflow-hidden rounded-2xl border border-slate-400/20 bg-[#0E111A]/95 shadow-[0_12px_40px_rgba(0,0,0,0.65)] backdrop-blur-xl"
                 >
+                    <BorderBeam active={isLoading} durationSec={3.5} colorFrom="#6366F1" colorTo="#22D3EE" />
                     {/* Hidden file input */}
                     <input
                         ref={fileInputRef}
@@ -676,7 +722,7 @@ export default function ChatInterface() {
                                 type="submit"
                                 aria-label="Send message"
                                 disabled={!input.trim() || isLoading || attachedFiles.some((f) => f.status === "extracting")}
-                                className="inline-flex h-8 items-center gap-1.5 bg-[#6366F1] px-3.5 font-mono text-xs font-medium text-[#FFFFFF] transition-colors hover:bg-[#7C3AED] disabled:cursor-not-allowed disabled:bg-[#181C32] disabled:text-[#666F8D]"
+                                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#6366F1] px-3.5 font-mono text-xs font-medium text-[#FFFFFF] shadow-[0_0_16px_rgba(99,102,241,0.35)] transition-colors hover:bg-[#7C3AED] disabled:cursor-not-allowed disabled:bg-[#151A28] disabled:text-[#666F8D] disabled:shadow-none"
                             >
                                 <span>{isLoading ? "Streaming..." : "Send Prompt ->"}</span>
                             </button>
