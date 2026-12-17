@@ -209,7 +209,7 @@ export default function LandingPage() {
             {/* 1. Monochrome Stippled Asteroid Belt Hero (#000000 stage) */}
             <div id="hero" className="relative bg-[#000000]">
                 <AsteroidBeltPlanet
-                    height="min(100svh, 880px)"
+                    height="min(calc(100svh - 69px), 840px)"
                     params={{
                         ink: "#f2f0ea",
                         background: "#000000",
@@ -238,9 +238,9 @@ export default function LandingPage() {
                         </span>
                     </div>
 
-                    {/* Foreground Editorial Overlay (bottom-left calibrated to Akai cadence) */}
-                    <div className="pointer-events-none flex h-full w-full items-end">
-                        <div className="mx-auto w-full max-w-[1440px] px-6 pb-12 sm:px-10 sm:pb-16">
+                    {/* Foreground Editorial Overlay (vertically level with planet center) */}
+                    <div className="pointer-events-none flex h-full w-full items-center">
+                        <div className="mx-auto w-full max-w-[1440px] px-6 pt-6 pb-10 sm:px-10 sm:pt-4 sm:pb-14">
                             <p
                                 data-shatter
                                 className="w-fit font-mono text-[11px] uppercase tracking-[0.2em] text-[#F5F5F5]/45"
@@ -634,7 +634,7 @@ export default function LandingPage() {
                         <div>
                             <div className="flex items-center gap-2 font-display text-lg font-medium tracking-tight text-[#F5F5F5]">
                                 <Terminal className="h-4 w-4 text-[#C2EAE0]" />
-                                <span>ica</span>
+                                <span>ICA</span>
                             </div>
                             <p className="mt-2 font-mono text-xs text-[#F5F5F5]/40">
                                 Local-first AST Retrieval, Multi-Model Inference &amp; Docker Workspace IDE.

@@ -402,16 +402,6 @@ export default function TopNav() {
     if (isLanding) {
         return (
             <div className="sticky top-0 z-50 w-full bg-[#090802]/85 backdrop-blur-xl">
-                {/* 36px Warm Charcoal Announcement Strip */}
-                <Link
-                    href="/execute"
-                    className="flex h-9 w-full items-center justify-center border-b border-white/[0.06] bg-[#1C1B16] px-4 text-center font-sans text-xs font-medium tracking-[-0.01em] text-[#F5F5F5]/80 transition-colors hover:text-[#C2EAE0]"
-                >
-                    <span className="truncate">
-                        AST RAG + 13 free inference models + isolated Docker sandboxes live on ICA →
-                    </span>
-                </Link>
-
                 {/* 68px Akai 3-Column Editorial Navbar */}
                 <header className="w-full border-b border-white/[0.08]">
                     <div className="mx-auto grid h-[68px] max-w-[1440px] grid-cols-[1fr_auto_1fr] items-center px-5 sm:px-10">
@@ -441,9 +431,9 @@ export default function TopNav() {
                         <Link
                             href="/"
                             aria-label="ICA Home"
-                            className="flex items-center justify-center font-display text-lg font-medium tracking-[-0.03em] text-[#F5F5F5]"
+                            className="flex items-center justify-center font-display text-lg font-medium tracking-[0.04em] text-[#F5F5F5]"
                         >
-                            ica
+                            ICA
                         </Link>
 
                         <div className="flex items-center justify-end gap-4">
