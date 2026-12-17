@@ -1,6 +1,6 @@
 # Intelligent Coding Agent (ICA) — Progress Tracker
 
-> Last updated: 2026-04-11
+> Updated: 2026-12-17 (Branch `exp3` — Agent Harness Phases 1–7)
 
 ---
 
@@ -15,20 +15,20 @@
 | **Phase 4A** | Sandbox Workspace — Container per project | ✅ Completed | Workspace model, WorkspaceService with Docker lifecycle + file API, 11 REST endpoints, Open Workspace button |
 | **Phase 4B** | Web Code Editor — Monaco/VS Code in browser | ✅ Completed | Monaco editor, multi-tab editing, file tree, create/edit/save/delete |
 | **Phase 4C** | Terminal & Commands — Shell inside sandbox | ✅ Completed | WebSocket terminal via Docker exec, xterm.js UI, toggle panel |
-| **Phase 4D** | AI Agent in Sandbox — AI reads/writes/runs in workspace | ✅ Completed | Smart multi-provider routing, 16 workspace tools, live streaming edits, workspace chat panel |
-| **Phase 5** | Admin Panel — User management, Logs & monitoring, System settings | ✅ Completed | User CRUD, activity logs, admin dashboard, JWT role guard |
-| **Phase 6** | Agent Memory — Persistent context across sessions | 🔶 In Progress | Redis session buffer + Postgres conversations complete; Qdrant episodic memory pending |
+| **Phase 4D** | AI Agent in Sandbox — Unified Harness & Guardrails | ✅ Completed | 12 clean ACI tools (`apply_patch`, paginated `read_file`, log spooling, `semantic_search`), Pre/PostToolUse hooks, HITL approvals, Shadow Git `/undo`/`/redo` |
+| **Phase 5** | Admin Panel & 2026 Hybrid AST RAG | ✅ Completed | User CRUD/logs + Tree-sitter AST chunks, MRL `gemini-embedding-2`/OpenRouter/Ollama, Qdrant Hybrid RRF (`ica_code_chunks_v2`), PageRank Repo Map |
+| **Phase 6** | Agent Memory & Durable Event Runtime | ✅ Completed | Redis (`60` msgs / `4h` TTL) + Postgres incremental `AgentRun`/`AgentEvent` (`0003_agent_runs_events`), server Stop & SSE replay, `.ica/task_state.json` + Context Resets |
 
 ## Additional Features
 | Phase | Name | Status | Details |
 |-------|------|---------|---------|
-| **Phase 7** | Automation — Task definitions, Workflow execution, Scheduling | ❌ Not Started | Multi-step tasks, background execution, cron triggers |
+| **Phase 7** | Harness² Automated Benchmark (Lightweight) | ✅ Completed | 10 seeded coding-harness tasks + trace scorer (`pass@1`, token ratios, unintended mutations); multi-agent sub-agents intentionally skipped |
 | **Phase 4E** | Live Preview — See the app running | ✅ Completed | Port publishing, backend HTTP/WS reverse proxy, signed preview tokens, iframe preview |
 
 
 ---
 
-## Current Position: 🎯 Phase 6 — Agent Memory
+## Current Position: 🎯 Agent Harness Phases 1–7 Complete (`exp3`)
 
 ---
 
@@ -40,31 +40,29 @@
 - ▶ Run button on code blocks in chat
 - AI error diagnostics
 
-### Phase 4A — Sandbox Workspace Foundation 🔶
-- **Docker container per project** — persistent workspace from an imported repo
+### Phase 4A — Sandbox Workspace Foundation ✅
+- **Docker container per project** — persistent hardened workspace (`cap_drop=ALL`, `no-new-privileges`, `pids_limit=128`) from an imported repo
 - **File system API** — list, read, write, create, delete files inside the container
-- **Workspace lifecycle** — create, start, stop, destroy workspaces
+- **Workspace lifecycle** — create, start, stop, destroy workspaces (`1` per user / `2` global quota)
 - **Mount imported repo** into the container with read/write access
 
-### Phase 4B — Web Code Editor
+### Phase 4B — Web Code Editor ✅
 - **Monaco Editor** integration (VS Code in browser)
 - **File tree** connected to the sandbox filesystem
 - **Multi-tab editing** with syntax highlighting
 - **Save** changes back to the sandbox container
 - **Create/rename/delete** files and folders
 
-### Phase 4C — Terminal & Command Execution
-- **WebSocket-based terminal** connected to the sandbox shell
+### Phase 4C — Terminal & Command Execution ✅
+- **Ticketed WebSocket terminal** (`?ticket=` single-use 60s ticket) connected to the sandbox shell
 - **Run commands** — `npm install`, `pip install`, `build`, `test`, etc.
 - **Live streaming output** via WebSocket
-- **Process management** — start/stop/restart processes
 
-### Phase 4D — AI Agent in Sandbox
-- **AI reads workspace files** — understands the full project
-- **AI writes/modifies files** — generates code changes directly
-- **AI runs commands** — install deps, build, test
-- **Accept/reject/edit flow** — user reviews AI changes before applying
-- **Context-aware from RAG + live files**
+### Phase 4D — AI Agent Harness in Sandbox ✅
+- **12 clean ACI tools** — paginated `read_file`, multi-hunk `apply_patch`, `semantic_search` (Hybrid RRF RAG), `run_tests`, etc.
+- **Live verified writes & Shadow Git rollback** — immediate container writes backed by `/workspace/.ica/shadow.git` `/undo` & `/redo`
+- **Deterministic hooks** — `PreToolUse` policy gate & interactive HITL approvals (`allow`/`ask`/`deny`) + `PostToolUse` Tree-sitter/compiler diagnostics
+- **Structured context** — PageRank Repo Map (`~1,100` tokens), `AGENTS.md`/`SKILL.md` discovery, and `.ica/artifacts/` log spooling
 
 ### Phase 4E — Live Preview ✅
 - **Port publishing** for 3000, 5000, 5173, 8000, 8080 (loopback by default)
@@ -90,35 +88,23 @@
 ### Phase 6.1 — Multi-Modal Context Extraction ✅
 - **Inline Text Extraction** — Extracted contents from text/code files directly without DB storage bloat.
 - **Rich Document Support** — Integrated `pypdf` (PDFs) and `python-docx` (Word Docs) for rich extraction.
-- **Ollama Vision Integration** — Migrated image parsing to local `Ollama` using the `gemma4:31b-cloud` multimodal model instead of Gemini.
-- **Frontend Context Injection** — Dynamically attaches extracted contents as a preamble into the active `ChatRequest`.
+- **Multimodal Vision Integration** — Uses Gemini Vision first, falling back to local Ollama cleanly.
+- **Frontend Context Injection** — Dynamically attaches extracted contents as a preamble into the active `ChatRequest` / `AgentRequest`.
 
-### Tier 1 — Hot Memory (Redis Session Buffer) ✅
-- **Sliding window** of last 10-15 messages per active session
-- **TTL: 2 hours** — auto-expires idle sessions
-- **Use:** Injected into every LLM call for immediate conversational context
-- **Covers:** Both RAG chat (`/chat`) and Workspace agent (`/workspace`)
+### Tier 1 — Hot Memory (Redis Session & Run Buffer) ✅
+- **Sliding window** of last `60` messages (`SESSION_TTL = 14400s` / 4 hours) + `run:{run_id}:events` replay cache & `run:{run_id}:cancel` flag.
+- **Covers:** Both RAG chat (`/chat`) and durable Workspace agent runs (`/agent/stream`, `/agent/runs/*`).
 
-### Tier 2 — Warm Memory (PostgreSQL Conversations) ✅
-- **`conversations` table** — `id`, `user_id`, `workspace_id` (nullable), `title`, `created_at`
-- **`chat_messages` table** — `id`, `conversation_id`, `role`, `content`, `metadata` (JSONB)
-- **ConversationService** — CRUD for conversations + messages, history API loading.
-- **JWT Auth Injection** — Accurate user tracking by extracting `user_id` from the Auth token header. 
-- **Dynamic Sidebar UI** — "New Chat" idempotency, live event-driven `Recent Chats` list.
-- **Chat Management** — Inline Rename mapping (`PATCH`) and conversation Deletion (`DELETE`).
-- **One conversation per workspace** — agent remembers everything it did in that workspace
+### Tier 2 — Warm Memory (PostgreSQL Conversations & Durable Run Log) ✅
+- **`conversations` & `chat_messages`** — Incremental per-step `user`, `tool_summary` (600-char + structured metadata), and `assistant` persistence.
+- **`agent_runs` & `agent_events`** (`0003_agent_runs_events`) — Monotonic `seq_id` event stream powering server-side `/agent/stop`, detached runs, and browser reconnect replay.
+- **Context Engineering** — Staged compaction + `.ica/task_state.json` controlled context resets across up to `60` iterations.
 
-### Tier 3 — Cold Memory (Qdrant Episodic Memory)
-- **Embed resolved conversations** as searchable episodes in Qdrant
-- **Semantic retrieval** — "I solved something similar last week" recall
-- **Auto-embed** successful agent sessions (file edits that weren't reverted)
-- **Cross-workspace knowledge** — solutions from Workspace A inform Workspace B
+### Tier 3 — Episodic Cold Memory (Future Enhancement)
+- Semantic recall across historical solved tasks (past non-reverted patches indexed in Qdrant) remains an optional next extension on top of `task_state.json` and `agent_events`.
 
-### Advanced — Self-Built Memory Engine (Memori-style)
-- **Custom implementation** — no third-party library, built on top of Tier 2 Postgres
-- **Automatic context injection** — intercept LLM calls, inject relevant historical facts
-- **User preference learning** — store patterns like "always uses TypeScript", "prefers functional style"
-- **Agent personality persistence** — coding style, naming conventions, project-specific knowledge
+### Advanced — Cross-Repo Preference Memory (Future Enhancement)
+- **Optional extension on Tier 2/Qdrant** — extract cross-repo coding style, naming conventions, and historical patch outcomes when Tier 3 episodic search is added.
 
 ---
 

@@ -22,9 +22,14 @@ class Settings(BaseSettings):
     refresh_token_expire_days: int = 30
     preview_token_expire_minutes: int = 10
     
-    # Gemini AI
+    # Gemini AI & Modern RAG Embeddings (Phase 5)
     gemini_api_key: str = ""
     gemini_chat_model: str = "gemini-3.8-flash"
+    embedding_provider: str = "gemini"  # gemini | openrouter | ollama
+    embedding_model: str = "gemini-embedding-2"
+    embedding_dimension: int = 1536
+    openrouter_embedding_model: str = "qwen/qwen3-embedding-8b"
+    ollama_embedding_model: str = "qwen3-embedding"
 
     # OpenRouter & Groq (Free Cloud APIs)
     openrouter_api_key: str = ""
@@ -34,7 +39,7 @@ class Settings(BaseSettings):
     # Vector DB
     qdrant_host: str = "127.0.0.1"
     qdrant_port: int = 6333
-    qdrant_collection: str = "ica_code_chunks"
+    qdrant_collection: str = "ica_code_chunks_v2"
     
     # File Storage
     file_storage_path: str = "./storage/files"

@@ -1,6 +1,6 @@
 """Pydantic schemas for the AI Agent system."""
 from pydantic import BaseModel, Field
-from typing import Optional, List, Literal
+from typing import Any, Dict, List, Literal, Optional
 
 
 class AgentRequest(BaseModel):
@@ -43,6 +43,46 @@ class AgentApprovalResponse(BaseModel):
     """Response after resolving a pending tool approval."""
     resolved: bool
     decision: Literal["allow_once", "allow_session", "deny"]
+
+
+class AgentStopRequest(BaseModel):
+    """Request body to stop/cancel an active agent run."""
+    run_id: str = Field(..., min_length=1, max_length=64)
+
+
+class AgentStopResponse(BaseModel):
+    """Response after cancelling an active agent run."""
+    stopped: bool
+    run_id: str
+    status: str
+
+
+class AgentRunStartResponse(BaseModel):
+    """Response when starting a detached durable agent run."""
+    run_id: str
+    conversation_id: int
+    status: str
+
+
+class AgentRunStatusResponse(BaseModel):
+    """Durable agent run metadata returned by active-run lookup."""
+    run_id: str
+    conversation_id: int
+    workspace_id: Optional[int] = None
+    status: str
+    model_used: Optional[str] = None
+    last_seq: int = 0
+    can_undo: bool = False
+    can_redo: bool = False
+    error_message: Optional[str] = None
+
+
+class AgentRunEventsResponse(BaseModel):
+    """Ordered replay events for a durable agent run."""
+    run_id: str
+    status: str
+    last_seq: int
+    events: List[Dict[str, Any]]
 
 
 class AgentAction(BaseModel):

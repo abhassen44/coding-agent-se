@@ -93,6 +93,8 @@ class ChunkResponse(BaseModel):
     end_line: int
     file_path: Optional[str] = None
     file_name: Optional[str] = None
+    symbol_name: Optional[str] = None
+    symbol_kind: Optional[str] = None
     relevance_score: float = 0.0
 
     model_config = {"from_attributes": True}

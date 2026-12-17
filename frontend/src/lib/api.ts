@@ -437,7 +437,7 @@ class ApiClient {
         return this.request<WorkspaceUndoResponse>(`/workspace/${workspaceId}/redo`, { method: "POST" });
     }
 
-    // Agent endpoints (Phase 4D)
+    // Agent endpoints (Phase 4D + Phase 6 Durable Run Controls)
     async agentAct(request: AgentRequest): Promise<AgentResponse> {
         return this.request<AgentResponse>("/agent/act", {
             method: "POST",
@@ -452,6 +452,28 @@ class ApiClient {
         });
     }
 
+    async stopAgentRun(runId: string): Promise<AgentStopResponse> {
+        return this.request<AgentStopResponse>("/agent/stop", {
+            method: "POST",
+            body: JSON.stringify({ run_id: runId }),
+        });
+    }
+
+    async startDetachedAgentRun(request: AgentRequest): Promise<AgentRunStartResponse> {
+        return this.request<AgentRunStartResponse>("/agent/runs/start", {
+            method: "POST",
+            body: JSON.stringify(request),
+        });
+    }
+
+    async getActiveWorkspaceRun(workspaceId: number): Promise<AgentRunStatusResponse | null> {
+        return this.request<AgentRunStatusResponse | null>(`/agent/runs/workspace/${workspaceId}/active`);
+    }
+
+    async getAgentRunEvents(runId: string, afterSeq: number = 0): Promise<AgentRunEventsResponse> {
+        return this.request<AgentRunEventsResponse>(`/agent/runs/${runId}/events?after_seq=${afterSeq}`);
+    }
+
     async agentApply(workspaceId: number, actions: AgentAction[]): Promise<AgentApplyResponse> {
         return this.request<AgentApplyResponse>("/agent/apply", {
             method: "POST",
@@ -459,21 +481,18 @@ class ApiClient {
         });
     }
 
-    // Agent SSE streaming (Phase 4D+)
-    agentStream(
-        request: AgentRequest,
+    private _consumeAgentSse(
+        path: string,
+        init: RequestInit,
+        controller: AbortController,
         onEvent: (event: AgentStreamEvent) => void,
         onError: (error: Error) => void,
         onComplete: () => void,
-    ): AbortController {
-        const controller = new AbortController();
-
+    ): void {
         (async () => {
             try {
-                const response = await this.fetchWithAuth("/agent/stream", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify(request),
+                const response = await this.fetchWithAuth(path, {
+                    ...init,
                     signal: controller.signal,
                 });
 
@@ -494,7 +513,6 @@ class ApiClient {
 
                     buffer += decoder.decode(value, { stream: true });
                     const lines = buffer.split("\n");
-                    // Keep the last potentially incomplete line in the buffer
                     buffer = lines.pop() || "";
 
                     for (const line of lines) {
@@ -509,7 +527,6 @@ class ApiClient {
                     }
                 }
 
-                // Process remaining buffer
                 if (buffer.startsWith("data: ")) {
                     try {
                         const event = JSON.parse(buffer.slice(6)) as AgentStreamEvent;
@@ -524,7 +541,47 @@ class ApiClient {
                 }
             }
         })();
+    }
 
+    // Agent SSE streaming (Phase 4D+)
+    agentStream(
+        request: AgentRequest,
+        onEvent: (event: AgentStreamEvent) => void,
+        onError: (error: Error) => void,
+        onComplete: () => void,
+    ): AbortController {
+        const controller = new AbortController();
+        this._consumeAgentSse(
+            "/agent/stream",
+            {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(request),
+            },
+            controller,
+            onEvent,
+            onError,
+            onComplete,
+        );
+        return controller;
+    }
+
+    streamAgentRunReplay(
+        runId: string,
+        afterSeq: number,
+        onEvent: (event: AgentStreamEvent) => void,
+        onError: (error: Error) => void,
+        onComplete: () => void,
+    ): AbortController {
+        const controller = new AbortController();
+        this._consumeAgentSse(
+            `/agent/runs/${runId}/stream?after_seq=${afterSeq}`,
+            { method: "GET" },
+            controller,
+            onEvent,
+            onError,
+            onComplete,
+        );
         return controller;
     }
 
@@ -787,12 +844,19 @@ export interface AgentApplyResponse {
     all_succeeded: boolean;
 }
 
-// Agent SSE stream event types (Phase 4D+)
-export type AgentStreamEvent =
+// Agent SSE stream event types (Phase 4D+ / Phase 6 Durable Runs)
+export type AgentStreamEvent = (
     | { type: "status"; status: string; model?: string }
     | { type: "token"; content: string }
     | { type: "tool_start"; name: string; args: Record<string, unknown> }
-    | { type: "tool_result"; name: string; output: string }
+    | { type: "tool_result"; name: string; output: string; args?: Record<string, unknown> }
+    | {
+        type: "context_reset";
+        reset_count: number;
+        iteration: number;
+        steps_completed: number;
+        modified_files?: string[];
+    }
     | {
         type: "approval_required";
         run_id: string;
@@ -804,7 +868,7 @@ export type AgentStreamEvent =
         risk: string;
     }
     | {
-        type: "done";
+        type: "done" | "cancelled";
         model_used: string;
         context_tokens_approx: number;
         actions: AgentAction[];
@@ -812,7 +876,40 @@ export type AgentStreamEvent =
         can_undo?: boolean;
         can_redo?: boolean;
     }
-    | { type: "error"; message: string };
+    | { type: "heartbeat" }
+    | { type: "error"; message: string }
+) & { run_id?: string; seq_id?: number };
+
+export interface AgentStopResponse {
+    stopped: boolean;
+    run_id: string;
+    status: string;
+}
+
+export interface AgentRunStartResponse {
+    run_id: string;
+    conversation_id: number;
+    status: string;
+}
+
+export interface AgentRunStatusResponse {
+    run_id: string;
+    conversation_id: number;
+    workspace_id: number | null;
+    status: string;
+    model_used: string | null;
+    last_seq: number;
+    can_undo: boolean;
+    can_redo: boolean;
+    error_message: string | null;
+}
+
+export interface AgentRunEventsResponse {
+    run_id: string;
+    status: string;
+    last_seq: number;
+    events: AgentStreamEvent[];
+}
 
 // ── Admin Panel types (Phase 5) ────────────────────────────────────────────
 

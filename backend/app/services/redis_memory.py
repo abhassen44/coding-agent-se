@@ -77,6 +77,66 @@ class RedisMemory:
         except Exception as e:
             logger.warning(f"Redis clear failed (non-fatal): {e}")
 
+    # ── Durable Run Event Stream & Cancellation (Phase 6) ────────
+
+    RUN_EVENT_TTL: int = 14400  # 4 hours, matching SESSION_TTL
+    MAX_RUN_EVENTS: int = 500
+
+    def _run_events_key(self, run_id: str) -> str:
+        return f"run:{run_id}:events"
+
+    def _run_cancel_key(self, run_id: str) -> str:
+        return f"run:{run_id}:cancel"
+
+    async def push_run_event(self, run_id: str, event: dict) -> None:
+        """Append a sequenced agent run event to the hot Redis run buffer."""
+        try:
+            r = await self._get_redis()
+            key = self._run_events_key(run_id)
+            pipe = r.pipeline()
+            pipe.rpush(key, json.dumps(event))
+            pipe.ltrim(key, -self.MAX_RUN_EVENTS, -1)
+            pipe.expire(key, self.RUN_EVENT_TTL)
+            await pipe.execute()
+        except Exception as e:
+            logger.warning(f"Redis push_run_event failed (non-fatal): {e}")
+
+    async def get_run_events(self, run_id: str, after_seq: int = 0) -> list[dict]:
+        """Return buffered run events with seq_id > after_seq in chronological order."""
+        try:
+            r = await self._get_redis()
+            raw = await r.lrange(self._run_events_key(run_id), 0, -1)
+            events: list[dict] = []
+            for item in raw:
+                try:
+                    ev = json.loads(item)
+                except Exception:
+                    continue
+                if int(ev.get("seq_id") or 0) > after_seq:
+                    events.append(ev)
+            return events
+        except Exception as e:
+            logger.warning(f"Redis get_run_events failed (non-fatal): {e}")
+            return []
+
+    async def set_run_cancelled(self, run_id: str) -> None:
+        """Set a short-lived cooperative cancellation flag for a run."""
+        try:
+            r = await self._get_redis()
+            await r.setex(self._run_cancel_key(run_id), self.RUN_EVENT_TTL, "1")
+        except Exception as e:
+            logger.warning(f"Redis set_run_cancelled failed (non-fatal): {e}")
+
+    async def is_run_cancelled(self, run_id: str) -> bool:
+        """Check whether a run has been flagged for cancellation in Redis."""
+        try:
+            r = await self._get_redis()
+            val = await r.get(self._run_cancel_key(run_id))
+            return bool(val)
+        except Exception as e:
+            logger.warning(f"Redis is_run_cancelled failed (non-fatal): {e}")
+            return False
+
     # ── Cleanup ──────────────────────────────────────────────────
 
     async def close(self) -> None:

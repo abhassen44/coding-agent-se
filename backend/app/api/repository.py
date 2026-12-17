@@ -443,6 +443,8 @@ async def search_repository(
             end_line=cws.chunk.end_line,
             file_path=cws.file_path,
             file_name=cws.file_name,
+            symbol_name=cws.symbol_name,
+            symbol_kind=cws.symbol_kind,
             relevance_score=cws.score
         )
         for cws in chunks_with_scores
@@ -538,12 +540,14 @@ async def reindex_repository(
                     )
                     await session.commit()
 
-                # Remove old vectors before re-indexing
-                await RAGService(session).delete_repository_vectors(repo_id)
+                # Remove old vectors and ensure hybrid collection schema before re-indexing
+                rag_init = RAGService(session)
+                rag_init._ensure_collection(recreate_on_mismatch=True)
+                await rag_init.delete_repository_vectors(repo_id)
 
                 # 3. Re-index each file
                 file_service = FileService(session)
-                rag_service = RAGService(session)
+                rag_service = rag_init
                 indexed_count = 0
 
                 for file in files:

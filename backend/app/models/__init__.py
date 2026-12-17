@@ -3,11 +3,11 @@ from app.models.file import Repository, File, FileChunk
 from app.models.execution import Execution
 from app.models.workspace import Workspace
 from app.models.activity_log import ActivityLog
-from app.models.conversation import Conversation, ChatMessageRecord
+from app.models.conversation import Conversation, ChatMessageRecord, AgentRun, AgentEvent
 
 __all__ = [
     "User", "UserRole", "Repository", "File", "FileChunk",
     "Execution", "Workspace", "ActivityLog",
-    "Conversation", "ChatMessageRecord",
+    "Conversation", "ChatMessageRecord", "AgentRun", "AgentEvent",
 ]
 

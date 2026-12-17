@@ -204,4 +204,129 @@ describe("Workspace UI state transitions", () => {
             expect(onFileChanged).toHaveBeenCalledWith(["src/app.py"], { refreshOpenEditors: true });
         });
     });
+
+    it("stops an active run server-side using run_id and renders context_reset badge", async () => {
+        vi.spyOn(apiClient, "listConversations").mockResolvedValue({ conversations: [] });
+        vi.spyOn(apiClient, "getWorkspaceCheckpoints").mockResolvedValue({
+            available: false,
+            can_undo: false,
+            can_redo: false,
+            undo_count: 0,
+            redo_count: 0,
+            changed_files: [],
+            diff: "",
+        });
+        vi.spyOn(apiClient, "getActiveWorkspaceRun").mockResolvedValue(null);
+        const stopSpy = vi.spyOn(apiClient, "stopAgentRun").mockResolvedValue({
+            stopped: true,
+            run_id: "run_stop_99",
+            status: "cancelled",
+        });
+
+        let emitEvent: ((ev: AgentStreamEvent) => void) | null = null;
+        vi.spyOn(apiClient, "agentStream").mockImplementation((_req, onEvent) => {
+            emitEvent = onEvent;
+            return new AbortController();
+        });
+
+        render(<WorkspaceChat workspaceId={1} isVisible />);
+
+        fireEvent.change(screen.getByPlaceholderText("Ask anything ..."), {
+            target: { value: "run long migration" },
+        });
+        fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+
+        act(() => {
+            emitEvent!({
+                type: "status",
+                status: "thinking",
+                model: "gemini",
+                run_id: "run_stop_99",
+                seq_id: 1,
+            });
+            emitEvent!({
+                type: "context_reset",
+                reset_count: 1,
+                iteration: 18,
+                steps_completed: 5,
+                run_id: "run_stop_99",
+                seq_id: 2,
+            });
+        });
+
+        await waitFor(() => {
+            expect(screen.getByText(/Context reset #1/i)).toBeInTheDocument();
+        });
+
+        fireEvent.click(screen.getByRole("button", { name: "Stop generation" }));
+        await waitFor(() => {
+            expect(stopSpy).toHaveBeenCalledWith("run_stop_99");
+        });
+    });
+
+    it("reconnects to an active workspace run on mount and replays events via SSE", async () => {
+        vi.spyOn(apiClient, "listConversations").mockResolvedValue({ conversations: [] });
+        vi.spyOn(apiClient, "getWorkspaceCheckpoints").mockResolvedValue({
+            available: false,
+            can_undo: false,
+            can_redo: false,
+            undo_count: 0,
+            redo_count: 0,
+            changed_files: [],
+            diff: "",
+        });
+        vi.spyOn(apiClient, "getActiveWorkspaceRun").mockResolvedValue({
+            run_id: "active_r1",
+            conversation_id: 5,
+            workspace_id: 1,
+            status: "running",
+            model_used: "gemini",
+            last_seq: 1,
+            can_undo: false,
+            can_redo: false,
+            error_message: null,
+        });
+
+        let emitReplay: ((ev: AgentStreamEvent) => void) | null = null;
+        const replaySpy = vi
+            .spyOn(apiClient, "streamAgentRunReplay")
+            .mockImplementation((_runId, _afterSeq, onEvent) => {
+                emitReplay = onEvent;
+                return new AbortController();
+            });
+
+        render(<WorkspaceChat workspaceId={1} isVisible />);
+
+        await waitFor(() => {
+            expect(replaySpy).toHaveBeenCalledWith(
+                "active_r1",
+                0,
+                expect.any(Function),
+                expect.any(Function),
+                expect.any(Function),
+            );
+        });
+
+        act(() => {
+            emitReplay!({
+                type: "token",
+                content: "Recovered response",
+                run_id: "active_r1",
+                seq_id: 2,
+            });
+            emitReplay!({
+                type: "done",
+                model_used: "gemini",
+                context_tokens_approx: 100,
+                actions: [],
+                conversation_id: 5,
+                run_id: "active_r1",
+                seq_id: 3,
+            });
+        });
+
+        await waitFor(() => {
+            expect(screen.getByText("Recovered response")).toBeInTheDocument();
+        });
+    });
 });

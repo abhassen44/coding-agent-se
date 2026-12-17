@@ -118,10 +118,13 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
     const [canRedo, setCanRedo] = useState(false);
     const [isApplyingUndoRedo, setIsApplyingUndoRedo] = useState(false);
     const [undoNotice, setUndoNotice] = useState<string | null>(null);
+    const [contextResetNotice, setContextResetNotice] = useState<string | null>(null);
 
     const [provider, setProvider] = useState<AgentProvider>('gemini');
     const isStreamingRef = useRef(false);
     const abortControllerRef = useRef<AbortController | null>(null);
+    const activeRunIdRef = useRef<string | null>(null);
+    const lastSeqRef = useRef<number>(0);
     const streamingContentRef = useRef('');
     const streamingToolsRef = useRef<ToolCallCard[]>([]);
     const onFileChangedRef = useRef(onFileChanged);
@@ -135,6 +138,8 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
     const clearStreamingState = useCallback(() => {
         abortControllerRef.current?.abort();
         abortControllerRef.current = null;
+        activeRunIdRef.current = null;
+        lastSeqRef.current = 0;
         setStreamingContent('');
         streamingContentRef.current = '';
         setStreamingTools([]);
@@ -213,6 +218,156 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
         setShowHistory(false);
     }, [clearStreamingState, mapConversationMessages]);
 
+    const handleStreamEvent = useCallback((event: AgentStreamEvent) => {
+        if (typeof event.run_id === 'string' && event.run_id) {
+            activeRunIdRef.current = event.run_id;
+        }
+        if (typeof event.seq_id === 'number') {
+            if (event.seq_id <= lastSeqRef.current) return;
+            lastSeqRef.current = event.seq_id;
+        }
+
+        switch (event.type) {
+            case 'status':
+                setStreamingModel(event.model || '');
+                break;
+            case 'context_reset':
+                setContextResetNotice(
+                    `Context reset #${event.reset_count} (${event.steps_completed} steps preserved)`
+                );
+                break;
+            case 'heartbeat':
+                break;
+            case 'approval_required':
+                setPendingApproval({
+                    run_id: event.run_id,
+                    approval_id: event.approval_id,
+                    tool_name: event.tool_name,
+                    args: event.args,
+                    category: event.category,
+                    reason: event.reason,
+                    risk: event.risk,
+                });
+                setIsSubmittingApproval(false);
+                break;
+            case 'token':
+                streamingContentRef.current += event.content;
+                setStreamingContent(streamingContentRef.current);
+                break;
+            case 'tool_start': {
+                setPendingApproval(null);
+                const newTool: ToolCallCard = { name: event.name, args: event.args, status: 'running' };
+                streamingToolsRef.current = [...streamingToolsRef.current, newTool];
+                setStreamingTools(streamingToolsRef.current);
+                break;
+            }
+            case 'tool_result': {
+                let matched = false;
+                streamingToolsRef.current = streamingToolsRef.current.map((tool) => {
+                    if (!matched && tool.name === event.name && tool.status === 'running') {
+                        matched = true;
+                        return { ...tool, status: 'done' as const, output: event.output };
+                    }
+                    return tool;
+                });
+                setStreamingTools(streamingToolsRef.current);
+                break;
+            }
+            case 'done':
+            case 'cancelled': {
+                if (!isStreamingRef.current && !streamingContentRef.current && streamingToolsRef.current.length === 0) {
+                    break;
+                }
+                const finalContent = streamingContentRef.current;
+                const finalTools = streamingToolsRef.current;
+                const fallbackText = event.type === 'cancelled' ? '(Generation stopped)' : 'Agent completed.';
+                setMessages((prev) => [
+                    ...prev,
+                    {
+                        role: 'agent',
+                        content: finalContent || fallbackText,
+                        modelUsed: event.model_used,
+                        tokensApprox: event.context_tokens_approx,
+                        toolCalls: finalTools.length > 0 ? finalTools : undefined,
+                    },
+                ]);
+                setStreamingContent('');
+                streamingContentRef.current = '';
+                setStreamingTools([]);
+                streamingToolsRef.current = [];
+                setStreamingModel('');
+                setPendingApproval(null);
+                setIsSubmittingApproval(false);
+                setIsStreaming(false);
+                isStreamingRef.current = false;
+                abortControllerRef.current = null;
+                activeRunIdRef.current = null;
+                lastSeqRef.current = 0;
+                if (typeof event.can_undo === 'boolean') setCanUndo(event.can_undo);
+                if (typeof event.can_redo === 'boolean') setCanRedo(event.can_redo);
+                setAttachedFiles((prev) =>
+                    prev.some((file) => file.status === 'ready')
+                        ? prev.filter((file) => file.status !== 'ready')
+                        : prev
+                );
+                if (event.conversation_id) {
+                    setConversationId(event.conversation_id);
+                    void refreshConversations();
+                    if (typeof window !== 'undefined') {
+                        window.dispatchEvent(new CustomEvent('conversation-updated'));
+                    }
+                }
+                if (event.actions && event.actions.length > 0) {
+                    const changedPaths = event.actions
+                        .filter((action): action is AgentAction & { path: string } =>
+                            ['file_edit', 'file_create', 'file_delete'].includes(action.type) && typeof action.path === 'string'
+                        )
+                        .map((action) => {
+                            let cleaned = action.path;
+                            if (cleaned.startsWith('/workspace/')) cleaned = cleaned.replace('/workspace/', '');
+                            if (cleaned.startsWith('./')) cleaned = cleaned.substring(2);
+                            if (cleaned.startsWith('/')) cleaned = cleaned.substring(1);
+                            return cleaned;
+                        })
+                        .filter((path) => path.length > 0);
+                    const refreshOpenEditors = event.actions.some((action) => action.type === 'run_command');
+                    if ((changedPaths.length > 0 || refreshOpenEditors) && onFileChangedRef.current) {
+                        void onFileChangedRef.current(
+                            changedPaths.length > 0 ? changedPaths : undefined,
+                            { refreshOpenEditors }
+                        );
+                    }
+                }
+                break;
+            }
+            case 'error': {
+                const errContent = streamingContentRef.current;
+                const errTools = streamingToolsRef.current;
+                setMessages((prev) => [
+                    ...prev,
+                    {
+                        role: 'agent',
+                        content: errContent || `[ERROR] ${event.message}`,
+                        toolCalls: errTools.length > 0 ? errTools : undefined,
+                    },
+                ]);
+                setStreamingContent('');
+                streamingContentRef.current = '';
+                setStreamingTools([]);
+                streamingToolsRef.current = [];
+                setStreamingModel('');
+                setPendingApproval(null);
+                setIsSubmittingApproval(false);
+                setIsStreaming(false);
+                isStreamingRef.current = false;
+                abortControllerRef.current = null;
+                activeRunIdRef.current = null;
+                lastSeqRef.current = 0;
+                break;
+            }
+        }
+    }, [refreshConversations]);
+
     useEffect(() => {
         let cancelled = false;
         (async () => {
@@ -232,9 +387,48 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
             } catch (err) {
                 console.warn('Failed to load conversation history:', err);
             }
+
+            try {
+                if (
+                    !cancelled
+                    && typeof apiClient.getActiveWorkspaceRun === 'function'
+                    && typeof apiClient.streamAgentRunReplay === 'function'
+                ) {
+                    const activeRun = await apiClient.getActiveWorkspaceRun(workspaceId);
+                    if (!cancelled && activeRun && !isStreamingRef.current) {
+                        activeRunIdRef.current = activeRun.run_id;
+                        lastSeqRef.current = 0;
+                        setIsStreaming(true);
+                        isStreamingRef.current = true;
+                        setStreamingContent('');
+                        streamingContentRef.current = '';
+                        setStreamingTools([]);
+                        streamingToolsRef.current = [];
+                        setStreamingModel(activeRun.model_used || '');
+                        if (activeRun.conversation_id) {
+                            setConversationId(activeRun.conversation_id);
+                        }
+                        abortControllerRef.current = apiClient.streamAgentRunReplay(
+                            activeRun.run_id,
+                            0,
+                            handleStreamEvent,
+                            (error: Error) => {
+                                setMessages((prev) => [...prev, { role: 'agent', content: `Error: ${error.message}` }]);
+                                clearStreamingState();
+                            },
+                            () => { /* SSE replay stream closed */ }
+                        );
+                    }
+                }
+            } catch (err) {
+                console.warn('Failed to recover active workspace run:', err);
+            }
         })();
-        return () => { cancelled = true; };
-    }, [mapConversationMessages, refreshConversations, workspaceId]);
+        return () => {
+            cancelled = true;
+            abortControllerRef.current?.abort();
+        };
+    }, [clearStreamingState, handleStreamEvent, mapConversationMessages, refreshConversations, workspaceId]);
 
     const refreshCheckpointStatus = useCallback(async () => {
         if (typeof apiClient.getWorkspaceCheckpoints !== 'function') return;
@@ -270,6 +464,12 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
     }, [isVisible]);
 
     const handleStop = useCallback(() => {
+        const activeRunId = activeRunIdRef.current;
+        if (activeRunId && typeof apiClient.stopAgentRun === 'function') {
+            void apiClient.stopAgentRun(activeRunId).catch(() => {
+                // Ignore best-effort stop failures on network/abort races
+            });
+        }
         const content = streamingContentRef.current;
         const tools = streamingToolsRef.current;
         if (content || tools.length > 0) {
@@ -307,6 +507,9 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
         setMessages((prev) => [...prev, { role: 'user', content: prompt }]);
         setIsStreaming(true);
         isStreamingRef.current = true;
+        setContextResetNotice(null);
+        activeRunIdRef.current = null;
+        lastSeqRef.current = 0;
         setStreamingContent('');
         streamingContentRef.current = '';
         setStreamingTools([]);
@@ -322,145 +525,16 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
                 provider,
                 approval_mode: approvalMode,
             },
-            (event: AgentStreamEvent) => {
-                switch (event.type) {
-                    case 'status':
-                        setStreamingModel(event.model || '');
-                        break;
-                    case 'approval_required':
-                        setPendingApproval({
-                            run_id: event.run_id,
-                            approval_id: event.approval_id,
-                            tool_name: event.tool_name,
-                            args: event.args,
-                            category: event.category,
-                            reason: event.reason,
-                            risk: event.risk,
-                        });
-                        setIsSubmittingApproval(false);
-                        break;
-                    case 'token':
-                        streamingContentRef.current += event.content;
-                        setStreamingContent(streamingContentRef.current);
-                        break;
-                    case 'tool_start': {
-                        setPendingApproval(null);
-                        const newTool: ToolCallCard = { name: event.name, args: event.args, status: 'running' };
-                        streamingToolsRef.current = [...streamingToolsRef.current, newTool];
-                        setStreamingTools(streamingToolsRef.current);
-                        break;
-                    }
-                    case 'tool_result': {
-                        let matched = false;
-                        streamingToolsRef.current = streamingToolsRef.current.map((tool) => {
-                            if (!matched && tool.name === event.name && tool.status === 'running') {
-                                matched = true;
-                                return { ...tool, status: 'done' as const, output: event.output };
-                            }
-                            return tool;
-                        });
-                        setStreamingTools(streamingToolsRef.current);
-                        break;
-                    }
-                    case 'done': {
-                        const finalContent = streamingContentRef.current;
-                        const finalTools = streamingToolsRef.current;
-                        setMessages((prev) => [
-                            ...prev,
-                            {
-                                role: 'agent',
-                                content: finalContent || 'Agent completed.',
-                                modelUsed: event.model_used,
-                                tokensApprox: event.context_tokens_approx,
-                                toolCalls: finalTools.length > 0 ? finalTools : undefined,
-                            },
-                        ]);
-                        setStreamingContent('');
-                        streamingContentRef.current = '';
-                        setStreamingTools([]);
-                        streamingToolsRef.current = [];
-                        setStreamingModel('');
-                        setPendingApproval(null);
-                        setIsSubmittingApproval(false);
-                        setIsStreaming(false);
-                        isStreamingRef.current = false;
-                        abortControllerRef.current = null;
-                        if (typeof event.can_undo === 'boolean') setCanUndo(event.can_undo);
-                        if (typeof event.can_redo === 'boolean') setCanRedo(event.can_redo);
-                        if (readyFiles.length > 0) {
-                            setAttachedFiles((prev) => prev.filter((file) => file.status !== 'ready'));
-                        }
-                        if (event.conversation_id) {
-                            setConversationId(event.conversation_id);
-                            void refreshConversations();
-                            if (typeof window !== 'undefined') {
-                                window.dispatchEvent(new CustomEvent('conversation-updated'));
-                            }
-                        }
-                        if (event.actions && event.actions.length > 0) {
-                            const changedPaths = event.actions
-                                .filter((action): action is AgentAction & { path: string } =>
-                                    ['file_edit', 'file_create', 'file_delete'].includes(action.type) && typeof action.path === 'string'
-                                )
-                                .map((action) => {
-                                    let cleaned = action.path;
-                                    if (cleaned.startsWith('/workspace/')) cleaned = cleaned.replace('/workspace/', '');
-                                    if (cleaned.startsWith('./')) cleaned = cleaned.substring(2);
-                                    if (cleaned.startsWith('/')) cleaned = cleaned.substring(1);
-                                    return cleaned;
-                                })
-                                .filter((path) => path.length > 0);
-                            const refreshOpenEditors = event.actions.some((action) => action.type === 'run_command');
-                            if ((changedPaths.length > 0 || refreshOpenEditors) && onFileChangedRef.current) {
-                                void onFileChangedRef.current(
-                                    changedPaths.length > 0 ? changedPaths : undefined,
-                                    { refreshOpenEditors }
-                                );
-                            }
-                        }
-                        break;
-                    }
-                    case 'error': {
-                        const errContent = streamingContentRef.current;
-                        const errTools = streamingToolsRef.current;
-                        setMessages((prev) => [
-                            ...prev,
-                            {
-                                role: 'agent',
-                                content: errContent || `[ERROR] ${event.message}`,
-                                toolCalls: errTools.length > 0 ? errTools : undefined,
-                            },
-                        ]);
-                        setStreamingContent('');
-                        streamingContentRef.current = '';
-                        setStreamingTools([]);
-                        streamingToolsRef.current = [];
-                        setStreamingModel('');
-                        setPendingApproval(null);
-                        setIsSubmittingApproval(false);
-                        setIsStreaming(false);
-                        isStreamingRef.current = false;
-                        abortControllerRef.current = null;
-                        break;
-                    }
-                }
-            },
+            handleStreamEvent,
             (error: Error) => {
                 setMessages((prev) => [...prev, { role: 'agent', content: `Error: ${error.message}` }]);
-                setStreamingContent('');
-                streamingContentRef.current = '';
-                setStreamingTools([]);
-                streamingToolsRef.current = [];
-                setStreamingModel('');
-                setIsStreaming(false);
-                isStreamingRef.current = false;
-                abortControllerRef.current = null;
+                clearStreamingState();
             },
             () => { /* SSE stream closed — done handles finalization */ }
         );
 
         abortControllerRef.current = controller;
-    }, [attachedFiles, approvalMode, input, workspaceId, contextFilePaths, provider, conversationId, refreshConversations]);
+    }, [attachedFiles, approvalMode, clearStreamingState, contextFilePaths, conversationId, handleStreamEvent, input, provider, workspaceId]);
 
     const handleApprovalDecision = useCallback(async (decision: 'allow_once' | 'allow_session' | 'deny') => {
         if (!pendingApproval || isSubmittingApproval) return;
@@ -1002,8 +1076,13 @@ export const WorkspaceChat: React.FC<WorkspaceChatProps> = ({
                     {/* Streaming message */}
                     {isStreaming && (
                         <div className="rounded-xl border border-white/[0.12] bg-[#0B0B0B] p-3 text-xs">
-                            <div className="mb-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#C2EAE0]">
-                                ICA COPILOT · STREAMING
+                            <div className="mb-1.5 flex items-center justify-between gap-2 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#C2EAE0]">
+                                <span>ICA COPILOT · STREAMING</span>
+                                {contextResetNotice && (
+                                    <span className="rounded border border-[#C2EAE0]/30 bg-[#141414] px-1.5 py-0.5 text-[9px] font-normal normal-case tracking-normal text-[#C2EAE0]">
+                                        {contextResetNotice}
+                                    </span>
+                                )}
                             </div>
                             {streamingTools.length > 0 && (
                                 <div className="mb-2.5 space-y-1.5">
